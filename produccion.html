@@ -7,6 +7,11 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
 <style>
+/* v76 · lo marcado como oculto se oculta siempre, aunque su clase le ponga
+   display: flex o grid. Así una ventana o panel no puede quedar abierta sin
+   poder cerrarse. */
+[hidden]{display:none!important}
+
 /* ══════════════════════════════════════════════════════════════
    Pensado para alguien que no es de computadores, con guantes, en
    una bodega fría y con una mano ocupada.

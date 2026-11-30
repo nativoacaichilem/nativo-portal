@@ -7,6 +7,11 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
 <style>
+/* v76 · lo marcado como oculto se oculta siempre, aunque su clase le ponga
+   display: flex o grid. Así una ventana o panel no puede quedar abierta sin
+   poder cerrarse. */
+[hidden]{display:none!important}
+
 :root{
   --mora:#6b35b8;--mora-d:#4a1f7a;--mora-l:#9b6fd4;--mora-xl:#f0e6ff;
   --am:#f5c842;--am-l:#fef9c3;
@@ -616,6 +621,8 @@ tr.row-bloq > td:first-child{box-shadow:inset 4px 0 0 var(--rd)}
 .pt-nuevo-g label{display:block;font-size:11px;font-weight:800;color:var(--texto-medio);text-transform:uppercase;letter-spacing:.04em;margin-bottom:3px}
 .pt-nuevo-g input,.pt-nuevo-g select{width:100%;padding:7px 9px;border:1.5px solid #d8cdea;border-radius:8px;font:600 13px 'Nunito',sans-serif;box-sizing:border-box}
 .pt-extra{display:inline-block;font-size:10.5px;font-weight:900;color:#166534;background:#dcfce7;border-radius:6px;padding:1px 6px;margin-left:6px}
+.pt-bod-falta{display:block;margin-top:3px;border:1px solid #fca5a5;background:#fef2f2;color:#991b1b;font:800 11px 'Nunito',sans-serif;
+  border-radius:6px;padding:2px 7px;cursor:pointer}
 .pt-quitar{border:0;background:none;color:#b91c1c;font:800 11px 'Nunito',sans-serif;cursor:pointer;padding:0 0 0 6px}
 @media(max-width:760px){.pt-nuevo-g{grid-template-columns:1fr 1fr}}
 .pt-precio{display:flex;align-items:center;gap:4px;border:1.5px solid #d8cdea;border-radius:8px;padding:0 8px;background:#fff}
@@ -762,6 +769,16 @@ body.panel-abierto .fact-inline input{width:78px}
 .mp-prod.tot{background:#faf7fd;font-size:12.5px;color:var(--textl)}
 .mp-prod.tot .q{font-size:13px;color:var(--text)}
 .mp-prod .sinq{color:var(--textl)}
+.mp-despacho{background:#faf6ff;border:1.5px solid #e4d8f3;border-radius:12px;padding:10px 12px;margin-bottom:14px;
+  display:flex;flex-direction:column;gap:6px;font-size:14px}
+.mp-despacho .md-fila{display:flex;align-items:flex-start;gap:8px}
+.mp-despacho .md-ico{flex-shrink:0;width:20px;text-align:center}
+.mp-despacho .md-txt{flex:1;min-width:0;font-weight:800;overflow-wrap:anywhere}
+.mp-despacho .md-txt small{display:block;font-size:11px;font-weight:800;color:var(--texto-medio);text-transform:uppercase;letter-spacing:.04em}
+.mp-despacho .md-falta{color:#991b1b}
+.mp-despacho button{flex-shrink:0;border:1px solid #c4b5fd;background:#fff;color:var(--mora-d);font:800 11.5px 'Nunito',sans-serif;
+  border-radius:6px;padding:3px 8px;cursor:pointer}
+.mp-despacho button.ok{background:#dcfce7;border-color:#86efac;color:#166534}
 .mp-ag{margin-top:8px;padding:10px;border:1.5px dashed var(--mora);border-radius:10px;background:#faf6ff;display:flex;flex-direction:column;gap:8px}
 .mp-ag input,.mp-ag select{padding:7px 9px;border:1.5px solid #d8cdea;border-radius:8px;font:600 13px 'Nunito',sans-serif;background:#fff}
 .mp-ag-fila{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -1454,8 +1471,8 @@ details.mp-mas summary{cursor:pointer;padding:12px 0;font-weight:900;color:var(-
           <div><label for="pn-cat">Categoría *</label><select id="pn-cat"></select></div>
         </div>
         <div class="pcl-nota" style="margin:8px 0 10px">Queda <b>oculto en las tres listas</b> (portal general, Pichilemu y
-          pedidos a mano) hasta que lo actives donde corresponda. Para que se descuente de bodega, tiene que existir en
-          Bodega con el mismo nombre.</div>
+          pedidos a mano) hasta que lo actives donde corresponda. Se crea también en Bodega › Productos, con el mismo
+          nombre, para darle stock; ahí completas su costo y sus códigos.</div>
         <div class="pcl-acc" style="margin-top:0">
           <button class="btn bmora bsm" id="pn-guardar" onclick="ptCrearProducto()">Crear producto</button>
           <button class="btn-mini" onclick="ptFormProducto(false)">Cancelar</button>
@@ -1649,6 +1666,8 @@ details.mp-mas summary{cursor:pointer;padding:12px 0;font-weight:900;color:var(-
 
     <div class="mp-cuerpo">
       <div id="m-alert"></div>
+      <!-- v76 · lo primero que ve quien factura o arma la ruta: a dónde va y quién recibe -->
+      <div class="mp-despacho" id="mp-despacho"></div>
 
       <!-- Lo que se toca al despachar: estado, factura, día y quién recibe. -->
       <div class="modal-section" id="m-titulo-fact" style="margin-top:0">Facturación y Entrega</div>
@@ -1658,7 +1677,7 @@ details.mp-mas summary{cursor:pointer;padding:12px 0;font-weight:900;color:var(-
         <div><label for="mfact">N° Factura</label>
           <input id="mfact" type="text" inputmode="numeric" placeholder="Al escribirla pasa a Facturado" oninput="facturaEscrita()"></div>
         <div><label id="mrecibe-lbl" for="mrecibe">Recibe</label>
-          <input id="mrecibe" type="text" placeholder="Nombre de quien recibe"></div>
+          <input id="mrecibe" type="text" placeholder="Nombre de quien recibe" oninput="pintarDespachoModal()"></div>
       </div>
       <div style="margin-bottom:6px">
         <label id="mfentrega-lbl" for="mfentrega-dia">Fecha de Entrega</label>
@@ -1711,12 +1730,12 @@ details.mp-mas summary{cursor:pointer;padding:12px 0;font-weight:900;color:var(-
         <input id="memp" type="text" oninput="document.getElementById('mp-emp').textContent = this.value || 'Pedido'"></div>
       <div class="fg" style="margin-bottom:12px">
         <div><label for="mrut">RUT</label><input id="mrut" type="text" placeholder="12.345.678-9" oninput="fmtR(this)"></div>
-        <div><label for="mcontacto">Nombre de Contacto</label><input id="mcontacto" type="text" placeholder="Opcional"></div>
+        <div><label for="mcontacto">Nombre de Contacto</label><input id="mcontacto" type="text" placeholder="Opcional" oninput="pintarDespachoModal()"></div>
       </div>
       <div style="margin-bottom:12px"><label for="mtel">Teléfono</label>
-        <input id="mtel" type="text" placeholder="Opcional" oninput="pintarTelModal()">
+        <input id="mtel" type="text" placeholder="Opcional" oninput="pintarTelModal(); pintarDespachoModal()">
         <div class="mp-tel" id="mp-tel"></div></div>
-      <div style="margin-bottom:12px"><label for="mdir">Dirección</label><input id="mdir" type="text"></div>
+      <div style="margin-bottom:12px"><label for="mdir">Dirección</label><input id="mdir" type="text" oninput="pintarDespachoModal()"></div>
       <div style="margin-bottom:12px" id="mzona-box">
         <label for="mzona">Zona</label>
         <select id="mzona">
@@ -3100,6 +3119,26 @@ async function cargarClientesPortal() {
     clientesPortal = new Map(filas.map(c => [String(c.id), c]));
   } catch (_) { /* sin la tabla (SQL de la v66 sin correr), el panel sigue igual */ }
 }
+// v76 · el nombre y el teléfono de quien recibe un pedido. Primero lo que
+// dice el pedido; si no trae teléfono, el de la ficha del cliente en el
+// portal (por el perfil del pedido o por su RUT).
+function fichaClienteDe(p) {
+  if (!p) return null;
+  if (p.portal_cliente_id && clientesPortal.has(String(p.portal_cliente_id))) return clientesPortal.get(String(p.portal_cliente_id));
+  const r = String(p.rut || '').replace(/[^0-9kK]/g, '').toUpperCase();
+  if (!r) return null;
+  for (const c of clientesPortal.values())
+    if (String(c.rut || '').replace(/[^0-9kK]/g, '').toUpperCase() === r) return c;
+  return null;
+}
+function contactoDe(p) {
+  const c = fichaClienteDe(p) || {};
+  return {
+    nombre:   String((p && (p.recibe || p.contacto)) || c.encargado_nombre || '').trim(),
+    telefono: String((p && p.telefono) || c.encargado_telefono || '').trim()
+  };
+}
+
 const rutConPuntos = r => { const [c, d] = String(r || '').split('-'); return d ? `${c.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}-${d}` : String(r || ''); };
 
 // Los siete datos, listos para pegar en el sistema de facturación.
@@ -5071,6 +5110,7 @@ function abrir(id) {
   document.getElementById('mfecha').value    = p.fecha         || '';
   document.getElementById('mcontacto').value = p.contacto      || '';
   document.getElementById('mtel').value      = p.telefono      || '';
+  setTimeout(pintarDespachoModal, 0);
   document.getElementById('mfentrega-dia').value  = diaEntrega(p);
   document.getElementById('mfentrega-hora').value = horaEntrega(p);
   // Si había algo escrito que no es una fecha —"la próxima semana"—, se
@@ -5141,6 +5181,32 @@ function lineasPedido(det) {
     return m ? { nombre: m[1].trim(), cant: Number(m[2].replace(',', '.')), txt, muestra }
              : { nombre: base, cant: null, txt, muestra };
   }).filter(l => l.nombre);
+}
+
+// La dirección de despacho y quién recibe, arriba de la tarjeta, con lo que
+// esté escrito en los campos (se actualiza al editarlos).
+function pintarDespachoModal() {
+  const caja = document.getElementById('mp-despacho');
+  if (!caja) return;
+  const p = pedidos.find(x => String(x.id) === String(eid)) || {};
+  const dir = document.getElementById('mdir').value.trim();
+  const c = contactoDe({ ...p, recibe: document.getElementById('mrecibe').value.trim(),
+    contacto: document.getElementById('mcontacto').value.trim(), telefono: document.getElementById('mtel').value.trim() });
+  const boton = txt => txt ? `<button type="button" data-copiar="${hesc(txt)}" onclick="copiarDato(this)">Copiar</button>` : '';
+  caja.innerHTML = `
+    <div class="md-fila"><span class="md-ico">📍</span><span class="md-txt"><small>Dirección de despacho</small>${
+      dir ? hesc(dir) : '<span class="md-falta">Sin dirección: escríbela en «Cliente y despacho»</span>'}</span>${boton(dir)}</div>
+    <div class="md-fila"><span class="md-ico">📞</span><span class="md-txt"><small>Recibe</small>${
+      c.nombre || c.telefono ? hesc([c.nombre, c.telefono].filter(Boolean).join(' · ')) : '<span class="md-falta">Sin contacto</span>'}</span>${boton(c.telefono)}</div>`;
+}
+
+async function copiarDato(btn) {
+  const t = btn.dataset.copiar || '';
+  try { await navigator.clipboard.writeText(t); }
+  catch (_) { prompt('Copia:', t); return; }
+  btn.classList.add('ok'); btn.textContent = '✓ Copiado';
+  clearTimeout(btn._t);
+  btn._t = setTimeout(() => { btn.classList.remove('ok'); btn.textContent = 'Copiar'; }, 1400);
 }
 
 function pintarProductosModal() {
@@ -6274,7 +6340,7 @@ function tarjetaCheckRuta(p) {
           ${noEsVenta(p) ? `<span class="badge bcort">🎁 ${hesc(p.razon || 'sin venta')}</span>` : ''}
         </div>
         <div style="font-size:12px;color:var(--textl);margin-top:2px;font-weight:600">📍 ${hesc(p.dir)}</div>
-        ${p.telefono ? `<div style="font-size:12px;color:var(--textl);font-weight:600">📞 ${hesc(p.telefono)}</div>` : ''}
+        ${(() => { const c = contactoDe(p); return c.telefono ? `<div style="font-size:12px;color:var(--textl);font-weight:600">📞 ${hesc([c.nombre, c.telefono].filter(Boolean).join(' · '))}</div>` : ''; })()}
         <div style="font-size:12px;color:var(--textl);margin-top:2px;font-weight:600">
           📦 ${hesc((p.detalle||'').slice(0,100))}${(p.detalle||'').length > 100 ? '…' : ''}
         </div>
@@ -6391,9 +6457,9 @@ function genPrompt() {
     (p.estado === 'en-ruta' ? `- Ya va en el camión\n` : '') +
     (p.rut ? `- RUT: ${p.rut}\n` : '') +
     (p.folio ? `- Folio: ${p.folio}\n` : '') +
-    (p.contacto ? `- Contacto: ${p.contacto}\n` : '') +
-    (p.telefono ? `- Teléfono: ${p.telefono}\n` : '') +
-    `- Dirección: ${p.dir}${p.zona ? ' (' + p.zona + ')' : ''}\n` +
+    `- Dirección de despacho: ${p.dir || 'SIN DIRECCIÓN'}${p.zona ? ' (' + p.zona + ')' : ''}\n` +
+    (() => { const c = contactoDe(p);
+      return `- Recibe: ${c.nombre || 'sin nombre'} · Teléfono: ${c.telefono || 'sin teléfono'}\n`; })() +
     `- Productos: ${p.detalle || 'Sin detalle'}\n` +
     (String(p.mensaje||'').trim() ? `- Mensaje del cliente: ${p.mensaje}\n` : '') +
     `- Fecha: ${p.fecha || 'N/A'}` +
@@ -6415,7 +6481,8 @@ function genPrompt() {
     `2. Para cada parada:\n\n` +
     `📍 PARADA [N] — [CLIENTE]\n` +
     `Cliente: [Nombre]\n` +
-    `Dirección: [Dirección]\n` +
+    `Dirección: [Dirección de despacho]\n` +
+    `📞 Recibe: [Nombre] · [Teléfono]\n` +
     `Productos: [Detalle]\n` +
     `🗺 Google Maps: https://www.google.com/maps/dir/?api=1&destination=[DIRECCIÓN CODIFICADA]&travelmode=driving\n\n` +
     `3. Al final: total por zona, estimación del recorrido y justificación del orden.`;
@@ -8057,6 +8124,7 @@ let ptStock = { general: null, pichilemu: null }; // lo que respondió /disponib
 async function renderPortal() {
   pintarPortal();
   try {
+    if (!bodListo) cargarBodega().then(() => { if (extras.length) pintarPortal(); });
     const filas = await sbJson(`bod_config?select=clave,valor&clave=in.(${PT_CLAVE},${PT_PRECIOS},${SKU_CLAVE},${EXTRA_CLAVE})`);
     leerSkus(filas.find(f => f.clave === SKU_CLAVE));
     leerExtras(filas.find(f => f.clave === EXTRA_CLAVE));
@@ -8133,7 +8201,8 @@ function pintarPortal() {
       const ojo = e === 'agotado' && s && s.disponible > 0 ? '<span class="ojo">volvió a haber</span>' : '';
       return `<div class="pt-fila${e ? ' ' + e : ''}">
         <div class="pt-nom"><b>${hesc(it.n)}${it.extra ? '<span class="pt-extra">creado</span>' : ''}</b><span>${hesc(it.f || '')}${
-          it.extra ? `<button class="pt-quitar" data-k="${hesc(k)}" onclick="ptQuitarProducto(this.dataset.k)">Quitar</button>` : ''}</span></div>
+          it.extra ? `<button class="pt-quitar" data-k="${hesc(k)}" onclick="ptQuitarProducto(this.dataset.k)">Quitar</button>` : ''}${
+          it.extra && bodListo && !enBodega(it) ? `<button class="pt-bod-falta" data-k="${hesc(k)}" onclick="ptCrearEnBodega(this.dataset.k)">⚠️ No está en bodega · Crear en bodega</button>` : ''}</span></div>
         <div class="pt-st${s && !s.disponible ? ' cero' : ''}">${s ? `${num(s.disponible)} ${ptUnidad(it, s.disponible)}` : '—'}${ojo}</div>
         <label class="pt-precio" title="Precio neto (sin IVA). Vacío: sin precio en el portal">
           <span>$</span><input inputmode="numeric" data-k="${hesc(k)}" value="${ptPrecios[k] ? Number(ptPrecios[k]).toLocaleString('es-CL') : ''}"
@@ -8276,13 +8345,48 @@ async function ptCrearProducto() {
     extras = lista;
     aplicarExtras();
     ptFormProducto(false);
+    let enBod = true;
+    try { await crearEnBodega(nuevo); } catch (_) { enBod = false; }
     pintarPortal();
-    toast(`${n} creado. Está oculto en las tres listas: actívalo donde corresponda.`);
+    if (enBod) toast(`${n} creado, también en Bodega. Está oculto en las tres listas: actívalo donde corresponda.`);
+    else avisoLargo(`${n} quedó en el catálogo, pero no se pudo crear en Bodega. Usa «Crear en bodega» en su fila.`);
   } catch (e) {
     ptEstados = estadosAntes;
     toastRojo('No se pudo crear el producto: ' + e.message);
   }
   b.disabled = false;
+}
+
+// v77 · el producto del catálogo y el de bodega son el mismo: al crear uno
+// en el panel se crea también en Bodega › Productos, con el mismo nombre,
+// formato y unidades por caja, para poder darle stock y para que se
+// descuente al entregar. Lo demás (costo, códigos, frío) se completa en
+// Bodega. Si ya existe uno con ese nombre (aunque esté inactivo), no se
+// duplica.
+const enBodega = it => bodProductos.some(b => normTxt(b.nombre) === normTxt(it.n));
+
+async function crearEnBodega(e) {
+  if (!bodListo) await cargarBodega();
+  if (enBodega(e)) return false;
+  const cat = CATS.find(c => c.id === e.cat);
+  await sbSend(T_BOD_P, 'POST', {
+    nombre: e.n, formato: e.f || null, familia: cat ? cat.label : null, unidad: 'un',
+    unidades_caja: Number(e.u) > 1 ? Number(e.u) : 1, costo: null, ean: null, ean_caja: null,
+    materia_prima: false, congelado: false, activo: true
+  });
+  await cargarBodega(true);
+  return true;
+}
+
+// Para los productos creados antes de la v77, o si al crearlo falló bodega.
+async function ptCrearEnBodega(k) {
+  const e = extras.find(x => normTxt(x.n) === k);
+  if (!e) return;
+  try {
+    await crearEnBodega(e);
+    pintarPortal();
+    toast(`${e.n} ya está en Bodega: ahí le puedes dar stock.`);
+  } catch (err) { toastRojo('No se pudo crear en bodega: ' + err.message); }
 }
 
 // Quitar un producto creado: sale del catálogo. Los pedidos que ya lo
