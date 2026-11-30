@@ -371,7 +371,7 @@ body.con-accion .tabs-abajo{display:none}
 
     <div class="pistola">
       <label style="color:var(--mora-d)">Pasa la pistola por cada caja</label>
-      <input id="cg-ean" type="text" inputmode="numeric" autocomplete="off"
+      <input id="cg-ean" type="text" autocomplete="off"
         placeholder="o escribe el código"
         onkeydown="if(event.key==='Enter'){event.preventDefault();leerCodigo()}">
       <div class="gris" id="cg-ean-msg" style="margin-top:8px"></div>
@@ -1285,19 +1285,15 @@ function pintarDifCarga() {
 //
 // Cada producto tiene dos códigos, el de la caja y el de la unidad: eso evita
 // preguntarle qué escaneó. Lo dice el código.
-function ean13Valido(p) {
-  const v = String(p || '').replace(/[^0-9]/g, '');
-  if (v.length !== 13) return false;
-  let s = 0;
-  for (let i = 1; i <= 12; i++) s += Number(v[i - 1]) * (i % 2 === 0 ? 3 : 1);
-  return ((10 - (s % 10)) % 10) === Number(v[12]);
-}
+// v74 · cualquier tipo de código: se compara tal como lo guarda la oficina
+// (sin espacios, en mayúsculas).
+const normCodigo = v => String(v || '').toUpperCase().replace(/[^0-9A-Z-]/g, '').slice(0, 40);
 function porCodigo(cod) {
-  const v = String(cod || '').replace(/[^0-9]/g, '');
+  const v = normCodigo(cod);
   if (!v) return null;
-  const c = productos.find(p => p.ean_caja && p.ean_caja === v);
+  const c = productos.find(p => p.ean_caja && normCodigo(p.ean_caja) === v);
   if (c) return { producto: c, medida: 'caja' };
-  const u = productos.find(p => p.ean && p.ean === v);
+  const u = productos.find(p => p.ean && normCodigo(p.ean) === v);
   if (u) return { producto: u, medida: 'unidad' };
   return null;
 }
@@ -1314,12 +1310,10 @@ function pistolaMsg(clase, msg) {
 }
 function leerCodigo() {
   const campo = document.getElementById('cg-ean');
-  const cod = String(campo.value || '').replace(/[^0-9]/g, '');
+  const cod = normCodigo(campo.value);
   campo.value = ''; campo.focus();
   if (!cod || !cgPed) return;
 
-  if (!ean13Valido(cod))
-    return pistolaMsg('mal', '❌ No se leyó bien. Pásalo otra vez.');
   const hit = porCodigo(cod);
   if (!hit)
     return pistolaMsg('mal', '❓ Este código no lo conozco.<br>Súbelo igual y avisa.');
@@ -1401,7 +1395,13 @@ const descontado  = p => conMov.has(String(p.id)) || p.estado === 'en-ruta';
 // Para la salida cuenta como cargado, así no queda marcado «no subió».
 const esTraslado  = p => (p.tipo || '') === 'traslado';
 const cargado     = p => esTraslado(p) || descontado(p) || (Array.isArray(p.carga) && p.carga.length > 0);
-const esVentaB    = p => !p.tipo || p.tipo === 'venta';
+// v75 · un pedido de venta con SOLO muestras no se factura: al entregarse
+// queda entregado, no «entregado sin facturar».
+const soloMuestrasB = p => {
+  const ls = String(p.detalle || '').split(/,\s*(?=[A-ZÁÉÍÓÚÑ])/).map(x => x.trim()).filter(Boolean);
+  return ls.length > 0 && ls.every(x => /\[muestra\]\s*$/i.test(x));
+};
+const esVentaB    = p => (!p.tipo || p.tipo === 'venta') && !soloMuestrasB(p);
 function cajasPed(p) {
   const l = Array.isArray(p.carga) && p.carga.length ? p.carga
     : prepararLineas(p).out.map(x => ({ cantidad: x.pedida, medida: x.medida }));

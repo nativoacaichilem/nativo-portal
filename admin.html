@@ -762,6 +762,14 @@ body.panel-abierto .fact-inline input{width:78px}
 .mp-prod.tot{background:#faf7fd;font-size:12.5px;color:var(--textl)}
 .mp-prod.tot .q{font-size:13px;color:var(--text)}
 .mp-prod .sinq{color:var(--textl)}
+.mp-ag{margin-top:8px;padding:10px;border:1.5px dashed var(--mora);border-radius:10px;background:#faf6ff;display:flex;flex-direction:column;gap:8px}
+.mp-ag input,.mp-ag select{padding:7px 9px;border:1.5px solid #d8cdea;border-radius:8px;font:600 13px 'Nunito',sans-serif;background:#fff}
+.mp-ag-fila{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.mp-ag-fila #mp-ag-cant{width:80px}
+.mp-ag-fila label{font-size:12px;font-weight:800;color:var(--texto-medio)}
+.mp-ag-mu{display:flex;align-items:center;gap:6px;cursor:pointer}
+.mp-ag-acc{display:flex;gap:8px}
+.pf-mu{font-size:10.5px;font-weight:900;color:#9a3412;background:#ffedd5;border-radius:5px;padding:1px 5px;white-space:nowrap}
 .mp-enlace{background:none;border:0;color:var(--mora);font-weight:900;font-size:12.5px;cursor:pointer;padding:4px 0;font-family:'Nunito',sans-serif}
 .mp-mensaje{border-left:4px solid var(--mora)}
 .mp-tel{display:flex;gap:12px;margin-top:5px;font-size:12px;font-weight:800}
@@ -926,7 +934,6 @@ details.mp-mas summary{cursor:pointer;padding:12px 0;font-weight:900;color:var(-
         ['📦', 'Stock',                'bodega.html', 'panorama'],
         ['📖', 'Movimientos',          'bodega.html', 'movimientos'],
         ['🔁', 'Traslados',            'bodega.html', 'traslados'],
-        ['✅', 'Aprobaciones',         'admin.html',  'aprobar'],
         ['🔢', 'Conteos',              'bodega.html', 'conteo'],
         ['🧾', 'Cuadratura de ventas', 'bodega.html', 'ventas'],
         ['🛒', 'Compras',              'compras.html', '']]],
@@ -1016,7 +1023,6 @@ details.mp-mas summary{cursor:pointer;padding:12px 0;font-weight:900;color:var(-
     <button class="sec"     id="sec-nuevo"    onclick="goTab('nuevo',this)">➕ Agregar</button>
     <button class="sec"     id="sec-rutas"    onclick="goTab('rutas',this)">🚚 Ruta</button>
     <button class="sec"     id="sec-clientes" onclick="goTab('clientes',this)">👥 Clientes</button>
-    <button class="sec"     id="sec-aprobar"  onclick="goTab('aprobar',this)">✅ <span id="sec-aprobar-n">Aprobar</span></button>
     <button class="sec"     id="sec-produccion" onclick="goTab('produccion',this)">🏭 <span id="sec-produccion-n">Producción</span></button>
     <button class="sec"     id="sec-portal"   onclick="goTab('portal',this)">🛍️ Portal</button>
     <button class="sec"     id="sec-zonas"    onclick="goTab('zonas',this)">🗺️ Zonas</button>
@@ -1402,23 +1408,6 @@ details.mp-mas summary{cursor:pointer;padding:12px 0;font-weight:900;color:var(-
     </div>
   </div>
 
-  <!-- ══ APROBAR LO DE BODEGA ══ -->
-  <div id="page-aprobar" class="page">
-    <div class="card">
-      <h2>✅ Esperando tu visto bueno</h2>
-      <div class="sub">
-        Lo que se anotó en la bodega y todavía no toca el stock: entradas,
-        conteos, mermas y traslados.
-        <br>
-        <b>Mientras no apruebes, el sistema no sabe que eso pasó.</b> Una entrada
-        sin aprobar hace que la bodega muestre que ese producto no llegó, y la
-        pantalla de reposición lo va a pedir de nuevo.
-      </div>
-      <div id="ap-alert"></div>
-      <div id="ap-lista" style="margin-top:12px"></div>
-    </div>
-  </div>
-
   <!-- ── PORTAL DE CLIENTES (v65) ── -->
   <div id="page-portal" class="page">
     <div class="pt-vistas" role="tablist" aria-label="Portal de clientes">
@@ -1686,6 +1675,22 @@ details.mp-mas summary{cursor:pointer;padding:12px 0;font-weight:900;color:var(-
           title="Copia razón social, RUT, dirección y productos">📋 Copiar para facturar</button></div>
       <div class="mp-prods" id="mp-prods"></div>
       <button type="button" class="mp-enlace" id="mp-edit-prods" onclick="editarProductosModal()">✏️ Editar productos</button>
+      <button type="button" class="mp-enlace" id="mp-ag-btn" onclick="mpAgregarAbrir(true)">➕ Agregar producto del catálogo</button>
+      <!-- v74 · agregar un producto del catálogo, y marcarlo como muestra -->
+      <div class="mp-ag" id="mp-ag" hidden>
+        <input id="mp-ag-q" placeholder="Buscar producto" autocomplete="off" oninput="mpAgregarLista()" aria-label="Buscar producto">
+        <select id="mp-ag-prod" size="6" onchange="mpAgregarMedida()" aria-label="Producto"></select>
+        <div class="mp-ag-fila">
+          <label for="mp-ag-cant">Cantidad</label>
+          <input id="mp-ag-cant" type="number" min="1" step="1" value="1">
+          <select id="mp-ag-med" aria-label="Medida"><option value="caja">cajas</option><option value="unidad">unidades</option></select>
+          <label class="mp-ag-mu"><input id="mp-ag-muestra" type="checkbox"> Es muestra</label>
+        </div>
+        <div class="mp-ag-acc">
+          <button type="button" class="btn bmora bsm" onclick="mpAgregar()">Agregar al pedido</button>
+          <button type="button" class="btn bol bsm" onclick="mpAgregarAbrir(false)">Cerrar</button>
+        </div>
+      </div>
       <div id="mp-det-box" hidden>
         <textarea id="mdet" placeholder="Balde Acai Nativo (3,6 L) x2, Granola Avena Miel (2 kg) x3" oninput="pintarProductosModal()"></textarea>
         <div style="font-size:11px;color:var(--textl);font-weight:700;margin-top:5px;line-height:1.5">
@@ -2249,7 +2254,6 @@ function pintarPestana(id) {
     return;
   }
   if (id === 'clientes') { renderClientes(); return; }
-  if (id === 'aprobar')  { renderAprobar(); return; }
   if (id === 'produccion') { renderProduccion(); return; }
   if (id === 'zonas')    { renderZonas(); return; }
   if (id === 'portal')   { renderPortal(); if (ptVistaSel === 'cli') renderClientesPortal(); else pintarClientesPortal(); return; }
@@ -2798,7 +2802,6 @@ async function cargar() {
     cargarClientesPortal().then(() => render());
     cargarSkus().then(() => render());
     cargarCatalogoPanel().then(() => render());
-    cargarPropuestas();
     cargarAgenda();
     cargarProduccion();
   } catch(e) {
@@ -3332,7 +3335,7 @@ function filaPed(p) {
         const sku = skuDe(l.nombre);
         return `<div class="pf-linea">
           <span class="pf-q">${l.cant != null ? Number(l.cant).toLocaleString('es-CL') : ''}</span>
-          <span class="pf-n">${hesc(l.nombre)}</span>
+          <span class="pf-n">${hesc(l.nombre)}${l.muestra ? ' <span class="pf-mu">🎁 muestra</span>' : ''}</span>
           ${sku ? `<button class="pf-sku" title="Copiar SKU" data-sku="${hesc(sku)}"
                     onclick="event.stopPropagation();copiarSku(this)">${hesc(sku)} <span>📋</span></button>`
                 : '<span class="pf-nosku">sin SKU</span>'}
@@ -3343,7 +3346,7 @@ function filaPed(p) {
         const sel = bodegaSalidaDe(p, l.txt) || (bodCamion() || {}).id;
         return `<div class="pf-linea">
           <span class="pf-q">${l.cant != null ? Number(l.cant).toLocaleString('es-CL') : ''}</span>
-          <span class="pf-n">${hesc(l.nombre)}</span>
+          <span class="pf-n">${hesc(l.nombre)}${l.muestra ? ' <span class="pf-mu">🎁 muestra</span>' : ''}</span>
           <select class="pf-bod" title="De qué bodega sale" data-k="${hesc(claveLinea(l.txt))}"
             onclick="event.stopPropagation()" onchange="cambiarSalida(${Number(p.id)}, this.dataset.k, this.value)">${
             bodVivas().map(b => `<option value="${b.id}"${String(b.id) === String(sel) ? ' selected' : ''}>${hesc(b.nombre)}</option>`).join('')}</select>
@@ -3808,6 +3811,12 @@ async function cargarBodega(forzar) {
 function bodVivas()    { return bodBodegas.filter(b => b.activa !== false); }
 function bodVigentes() { return bodProductos.filter(p => p.activo !== false); }
 function bodSalidas()  { return bodMotivos.filter(m => m.activo !== false && m.tipo === 'salida'); }
+// v74 · el motivo de una línea marcada como muestra: el que se llama
+// «muestra», o si no hay, el primero sin venta que no sea pérdida.
+function bodMotivoMuestra() {
+  const sinVenta = bodSalidas().filter(m => !m.es_venta);
+  return sinVenta.find(m => /muestra/i.test(String(m.nombre || ''))) || sinVenta.find(m => !m.es_perdida) || null;
+}
 
 // Cuántas unidades trae una caja de este producto. bod_saldos ya devuelve el
 // saldo en unidades base, así que sin esto el descargo restaría cajas de un
@@ -3866,7 +3875,8 @@ const bodPropuesta = pid => bodCamion() || bodMejor(pid);
 // camión, en «Por despachar». Se guarda en el pedido, columna
 // `salida_bodegas`: { "balde acai nativo (3,6 l)": 1 }. Lo que no aparece
 // ahí sale de la bodega del camión. La llave es la línea sin la cantidad.
-const claveLinea = txt => normTxt(String(txt || '').replace(/\s*[x×]\s*\d+(?:[.,]\d+)?\s*(?:cajas?|un\.?|unidades?)?\s*$/i, ''));
+const claveLinea = txt => normTxt(String(txt || '').replace(/\s*\[muestra\]\s*$/i, '')
+  .replace(/\s*[x×]\s*\d+(?:[.,]\d+)?\s*(?:cajas?|un\.?|unidades?)?\s*$/i, ''));
 function bodegaSalidaDe(p, txt) {
   const m = (p && p.salida_bodegas && typeof p.salida_bodegas === 'object') ? p.salida_bodegas : {};
   const id = m[claveLinea(txt)];
@@ -3914,13 +3924,18 @@ async function descargarAuto(p) {
   // Una venta sin factura no se descuenta sola: el motivo propuesto sería
   // «sin venta» y la salida quedaría mal clasificada.
   if (!noEsVenta(p) && !factura) return { ok: false, motivo: 'falta el número de factura' };
-  const mot = bodMotivoPropuesto(p);
-  if (!mot) return { ok: false, motivo: 'no hay motivo de salida para este tipo de pedido' };
-  if (mot.es_venta && !factura) return { ok: false, motivo: 'falta el número de factura' };
+  // Las líneas marcadas como muestra salen con su motivo, sin venta; el
+  // motivo general hace falta solo si hay alguna que no sea muestra.
+  const hayNormales = lineas.some(l => !l.muestra);
+  const mot = hayNormales ? bodMotivoPropuesto(p) : null;
+  if (hayNormales && !mot) return { ok: false, motivo: 'no hay motivo de salida para este tipo de pedido' };
+  if (mot && mot.es_venta && !factura) return { ok: false, motivo: 'falta el número de factura' };
+  const mu = bodMotivoMuestra();
+  if (lineas.some(l => l.muestra) && !mu) return { ok: false, motivo: 'no hay motivo de salida para muestras' };
   const filas = lineas.map(l => ({
     fecha: fechaHoyISO(), tipo: 'salida', producto_id: Number(l.producto_id), bodega_id: Number(l.bodega_id),
     bodega_destino_id: null, cantidad: Math.round((Number(l.cantidad) || 0) * 1000) / 1000,
-    medida: l.medida === 'unidad' ? 'unidad' : 'caja', motivo_id: Number(mot.id), doc: factura || null,
+    medida: l.medida === 'unidad' ? 'unidad' : 'caja', motivo_id: Number(l.muestra ? mu.id : mot.id), doc: factura || null,
     nota: (noEsVenta(p) ? 'Sin venta · ' + (p.razon || 'cortesía') + ' · ' : '') +
           'Pedido #' + p.id + (p.folio ? ' · ' + p.folio : '') + ' · al entregar',
     usuario: quienDescarga(), pedido_id: Number(p.id)
@@ -3929,6 +3944,87 @@ async function descargarAuto(p) {
   await sbSend(T_BOD_MV, 'POST', filas);
   bodPedidosConMov.set(String(p.id), filas.length);
   return { ok: true, hechas: filas.length };
+}
+
+// ══════════════════════════════════════════
+//  AJUSTE AL CAMBIAR UN PEDIDO YA DESCONTADO (v75)
+//
+//  Se puede sumar o quitar productos en cualquier momento. Si el pedido ya
+//  descontó bodega, el cambio se anota al instante, sin botón: se compara
+//  lo que salió por este pedido (salidas menos entradas, por producto y
+//  medida) con lo que dice ahora, y se registra solo la diferencia.
+//    · Lo que se suma sale de la bodega elegida para ese producto, con su
+//      motivo (venta o muestra).
+//    · Lo que se quita vuelve a la bodega de donde salió, con el motivo
+//      «Devolución de ruta».
+//  Si el pedido todavía no descontó y ya está entregado, se descuenta entero.
+//  Todo o nada, como el descuento al entregar.
+// ══════════════════════════════════════════
+async function ajustarBodega(p) {
+  if (!bodListo) return { ok: false, motivo: 'la bodega todavía no carga' };
+  if (nadaQueDescontar(p) || antesDelCorte(p)) return { ok: true, hechas: 0 };
+  const mv = await sbJson(`${T_BOD_MV}?select=*&pedido_id=eq.${Number(p.id)}`);
+  if (!mv.length) return yaEntregado(p.estado) ? descargarAuto(p) : { ok: true, hechas: 0 };
+  const { lineas, fuera } = bodPreparar(p);
+  if (fuera.length) return { ok: false, motivo: 'no calza con bodega: ' + fuera.join(', ') };
+
+  const clave = (pid, med) => `${pid}|${med || 'caja'}`;
+  const salio = new Map(), deDonde = new Map();
+  mv.forEach(x => {
+    const signo = x.tipo === 'salida' ? 1 : x.tipo === 'entrada' ? -1 : 0;
+    if (!signo) return;
+    const k = clave(x.producto_id, x.medida);
+    salio.set(k, (salio.get(k) || 0) + signo * (Number(x.cantidad) || 0));
+    if (x.tipo === 'salida' && !deDonde.has(k)) deDonde.set(k, x.bodega_id);
+  });
+  const quiere = new Map(), linea = new Map();
+  lineas.forEach(l => {
+    const k = clave(l.producto_id, l.medida);
+    quiere.set(k, (quiere.get(k) || 0) + (Number(l.cantidad) || 0));
+    // Si el producto va vendido en alguna línea, lo que se suma sale como venta.
+    if (!linea.has(k) || !l.muestra) linea.set(k, l);
+  });
+
+  const factura = String(p.factura_num || '').trim();
+  const mot = bodMotivoPropuesto(p), mu = bodMotivoMuestra(), dev = motivoDevolucion();
+  const filas = [];
+  for (const k of new Set([...salio.keys(), ...quiere.keys()])) {
+    const d = Math.round(((quiere.get(k) || 0) - (salio.get(k) || 0)) * 1000) / 1000;
+    if (Math.abs(d) < 0.001) continue;
+    const [pid, med] = k.split('|');
+    const base = { fecha: fechaHoyISO(), producto_id: Number(pid), bodega_destino_id: null,
+      medida: med === 'unidad' ? 'unidad' : 'caja', usuario: quienDescarga(), pedido_id: Number(p.id),
+      nota: 'Pedido #' + p.id + (p.folio ? ' · ' + p.folio : '') + ' · cambio en el pedido' };
+    if (d > 0) {
+      const l = linea.get(k);
+      const m = l.muestra ? mu : mot;
+      if (!m) return { ok: false, motivo: 'no hay motivo de salida para lo que se sumó' };
+      if (m.es_venta && !factura) return { ok: false, motivo: 'falta el número de factura' };
+      filas.push({ ...base, tipo: 'salida', bodega_id: Number(l.bodega_id || deDonde.get(k)),
+        cantidad: d, motivo_id: Number(m.id), doc: factura || null });
+    } else {
+      if (!dev) return { ok: false, motivo: 'falta el motivo «Devolución de ruta» en Bodega › Configuración' };
+      filas.push({ ...base, tipo: 'entrada', bodega_id: Number(deDonde.get(k)),
+        cantidad: -d, motivo_id: Number(dev.id), doc: null });
+    }
+  }
+  if (!filas.length) return { ok: true, hechas: 0 };
+  if (filas.some(f => !f.bodega_id)) return { ok: false, motivo: 'no se sabe de qué bodega salió un producto' };
+  await sbSend(T_BOD_MV, 'POST', filas);
+  bodPedidosConMov.set(String(p.id), (bodPedidosConMov.get(String(p.id)) || 0) + filas.length);
+  return { ok: true, hechas: filas.length, ajuste: true };
+}
+
+async function ajustarBodegaYAvisar(p) {
+  try {
+    const r = await ajustarBodega(p);
+    if (!r.ok) avisoLargo(`⚠️ ${p.emp}: el cambio no se anotó en bodega (${r.motivo}). Hazlo en Bodega › Movimientos.`);
+    else if (r.hechas) toast(`${p.emp}: bodega ${r.ajuste ? 'ajustada' : 'descontada'} (${r.hechas} movimiento${r.hechas === 1 ? '' : 's'})`);
+    return r;
+  } catch (e) {
+    avisoLargo(`⚠️ ${p.emp}: no se pudo anotar el cambio en bodega: ${e.message}. Hazlo en Bodega › Movimientos.`);
+    return { ok: false };
+  }
 }
 
 async function descargarAutoYAvisar(p) {
@@ -3982,7 +4078,7 @@ function bodPreparar(p) {
     const b = bodPropuesta(prod.id);
     const elegida = bodegaSalidaDe(p, it);
     lineas.push({ producto_id: prod.id, bodega_id: elegida || (b ? b.id : ''), cantidad: cant,
-                  medida: L ? L.medida : 'caja', motivo_id: '', texto: it });
+                  medida: L ? L.medida : 'caja', motivo_id: '', texto: it, muestra: !!(L && L.muestra) });
   });
   return { lineas, fuera };
 }
@@ -4077,7 +4173,8 @@ async function abrirDescargo(pedidoId, tras) {
     ds.lineas = prep.lineas;
     ds.fuera  = prep.fuera;
     const def = bodMotivoPropuesto(p);
-    ds.lineas.forEach(l => { l.motivo_id = def ? def.id : ''; });
+    const mu = bodMotivoMuestra();
+    ds.lineas.forEach(l => { l.motivo_id = l.muestra ? (mu ? mu.id : '') : (def ? def.id : ''); });
   }
   document.getElementById('ds-alert').innerHTML = '';
   pintarDescargo();
@@ -4868,7 +4965,14 @@ const tipoDe = p => TIPOS_PEDIDO[p && p.tipo] ? p.tipo : 'venta';
 // sino "¿esto se cobra?". No facturar, no mostrar el aviso de pendiente de
 // facturación y pedir la razón valen igual para una muestra, una merma y una
 // tarea. Por eso la función se llama así y no por un tipo en particular.
-const noEsVenta = p => tipoDe(p) !== 'venta';
+// v75 · un pedido de venta cuyas líneas son TODAS muestras no se factura:
+// pasa directo a «Por despachar», como las tareas, y se descuenta como
+// muestra. Basta una línea vendida para que vaya a «Por facturar».
+function soloMuestras(p) {
+  const ls = lineasPedido(p && p.detalle);
+  return ls.length > 0 && ls.every(l => l.muestra);
+}
+const noEsVenta = p => tipoDe(p) !== 'venta' || soloMuestras(p);
 
 // Una tarea no entrega producto, así que no tiene nada que descargar de
 // bodega. Distinguirla importa: ofrecer "descargar stock" en una parada que
@@ -5011,6 +5115,7 @@ function abrir(id) {
   document.getElementById('mrut').value = p.rut || '';
   document.getElementById('mp-emp').textContent = p.emp || 'Pedido';
   document.getElementById('mp-det-box').hidden = true;
+  mpAgregarAbrir(false);
   document.getElementById('mp-edit-prods').hidden = false;
   document.getElementById('mp-mas').open = false;
   pintarSeguimientoModal(p);
@@ -5029,9 +5134,12 @@ function abrir(id) {
 function lineasPedido(det) {
   return splitDet(det).map(t => {
     const txt = String(t || '').trim();
-    const m = txt.match(/^(.*?)\s*[x×]\s*(\d+(?:[.,]\d+)?)\s*(?:cajas?|un\.?|unidades?)?\s*$/i);
-    return m ? { nombre: m[1].trim(), cant: Number(m[2].replace(',', '.')), txt }
-             : { nombre: txt, cant: null, txt };
+    // v74 · «[muestra]» al final marca la línea como muestra.
+    const muestra = /\[muestra\]\s*$/i.test(txt);
+    const base = txt.replace(/\s*\[muestra\]\s*$/i, '');
+    const m = base.match(/^(.*?)\s*[x×]\s*(\d+(?:[.,]\d+)?)\s*(?:cajas?|un\.?|unidades?)?\s*$/i);
+    return m ? { nombre: m[1].trim(), cant: Number(m[2].replace(',', '.')), txt, muestra }
+             : { nombre: base, cant: null, txt, muestra };
   }).filter(l => l.nombre);
 }
 
@@ -5040,10 +5148,67 @@ function pintarProductosModal() {
   const tot = ls.reduce((a, l) => a + (l.cant || 0), 0);
   document.getElementById('mp-prods').innerHTML = ls.length
     ? ls.map(l => `<div class="mp-prod"><span class="q">${l.cant != null ? Number(l.cant).toLocaleString('es-CL') : ''}</span>
-        <span class="${l.cant != null ? '' : 'sinq'}">${hesc(l.nombre)}</span></div>`).join('') +
+        <span class="${l.cant != null ? '' : 'sinq'}">${hesc(l.nombre)}${l.muestra ? ' <span class="pf-mu">🎁 muestra</span>' : ''}</span></div>`).join('') +
       (ls.length > 1 && tot ? `<div class="mp-prod tot"><span class="q">${tot.toLocaleString('es-CL')}</span><span>en total</span></div>` : '')
     : '<div class="mp-prod"><span class="sinq">Sin productos anotados</span></div>';
 }
+// ══════════════════════════════════════════
+//  AGREGAR DEL CATÁLOGO EN LA TARJETA (v74)
+//
+//  En vez de escribir la línea a mano, se elige el producto del catálogo
+//  (lo visible en «Pedidos a mano»), la cantidad y si va como muestra. La
+//  línea se escribe en el detalle con el mismo formato que el resto, y la
+//  muestra lleva «[muestra]» al final, como en el pedido nuevo. Se guarda al
+//  guardar la tarjeta.
+// ══════════════════════════════════════════
+function mpAgregarAbrir(ver) {
+  const caja = document.getElementById('mp-ag');
+  if (!caja) return;
+  caja.hidden = !ver;
+  document.getElementById('mp-ag-btn').hidden = ver;
+  if (!ver) return;
+  document.getElementById('mp-ag-q').value = '';
+  document.getElementById('mp-ag-cant').value = '1';
+  document.getElementById('mp-ag-muestra').checked = false;
+  mpAgregarLista();
+  document.getElementById('mp-ag-q').focus();
+}
+
+function mpAgregarLista() {
+  const q = normTxt(document.getElementById('mp-ag-q').value);
+  const panel = ptEstados.panel || {};
+  const lista = PRODS.filter(p => panel[normTxt(p.n)] !== 'oculto' && (!q || normTxt(p.n + ' ' + p.f).includes(q)));
+  const sel = document.getElementById('mp-ag-prod');
+  sel.innerHTML = lista.map(p => `<option value="${hesc(p.id)}">${hesc(p.n)} · ${hesc(p.f)}</option>`).join('');
+  if (lista.length) sel.selectedIndex = 0;
+  mpAgregarMedida();
+}
+
+// Cajas o unidades solo tiene sentido en lo que viene por caja.
+function mpAgregarMedida() {
+  const p = prodById(document.getElementById('mp-ag-prod').value);
+  const med = document.getElementById('mp-ag-med');
+  med.hidden = !(p && Number(p.u) > 1);
+  if (med.hidden) med.value = 'caja';
+}
+
+function mpAgregar() {
+  const p = prodById(document.getElementById('mp-ag-prod').value);
+  if (!p) return toastRojo('Elige un producto de la lista.');
+  const cant = Number(document.getElementById('mp-ag-cant').value);
+  if (!(cant > 0)) return toastRojo('Escribe la cantidad.');
+  const med = document.getElementById('mp-ag-med').hidden ? 'caja' : document.getElementById('mp-ag-med').value;
+  const muestra = document.getElementById('mp-ag-muestra').checked;
+  const linea = escribirLinea(p, cant, med) + (muestra ? ' [muestra]' : '');
+  const t = document.getElementById('mdet');
+  const actual = t.value.trim().replace(/,\s*$/, '');
+  t.value = actual ? `${actual}, ${linea}` : linea;
+  pintarProductosModal();
+  document.getElementById('mp-ag-cant').value = '1';
+  document.getElementById('mp-ag-muestra').checked = false;
+  toast(`Agregado: ${linea}. Se guarda al guardar el pedido.`);
+}
+
 function editarProductosModal() {
   document.getElementById('mp-det-box').hidden = false;
   document.getElementById('mp-edit-prods').hidden = true;
@@ -5215,6 +5380,11 @@ async function guardar() {
   // v73 · el stock se descuenta solo, después de guardar, cuando el pedido
   // queda entregado. Pasar a ruta ya no abre ninguna ventana.
   const entregando = ahora !== antes && !yaDescargo && ahora === 'entregado';
+  // v75 · si cambió lo pedido y el pedido ya descontó bodega (o ya está
+  // entregado), la diferencia se anota al tiro.
+  const detAntes = (pedidos.find(x => String(x.id) === String(eid)) || {}).detalle || '';
+  const cambioProductos = document.getElementById('mdet').value.trim() !== String(detAntes).trim();
+  const ajustando = !entregando && cambioProductos && (yaDescargo || yaEntregado(ahora));
 
   btn.innerHTML = '<span class="sp"></span>'; btn.disabled = true;
 
@@ -5283,6 +5453,10 @@ async function guardar() {
     if (entregando) {
       const pe = pedidos.find(x => String(x.id) === String(eid));
       if (pe) { await descargarAutoYAvisar(pe); render(); }
+    } else if (ajustando) {
+      // Con lo que se acaba de guardar, no con lo que trajo la recarga.
+      const pe = pedidos.find(x => String(x.id) === String(eid));
+      if (pe) { await ajustarBodegaYAvisar({ ...pe, ...row }); render(); }
     }
   } catch(e) {
     // Acá había el mismo reintento sin `canal` que en el alta. Se retiró por
@@ -6434,7 +6608,8 @@ function factorCat(nombre) {
 //
 //  Una línea sin sufijo son cajas, así que los 400 y tantos pedidos que ya
 //  existen se leen exactamente igual que antes.
-const RE_LINEA = /^(.*?)\s*\(([^)]*)\)\s*[x×]\s*([\d.,]+)\s*(cajas?|un|unidades?)?\s*$/i;
+// v74 · una línea puede terminar en «[muestra]»: así la marca el panel.
+const RE_LINEA = /^(.*?)\s*\(([^)]*)\)\s*[x×]\s*([\d.,]+)\s*(cajas?|un|unidades?)?\s*(\[muestra\])?\s*$/i;
 
 function leerLinea(texto) {
   const m = String(texto || '').match(RE_LINEA);
@@ -6444,7 +6619,8 @@ function leerLinea(texto) {
     nombre:   m[1].trim(),
     formato:  m[2].trim(),
     cantidad: Number(String(m[3]).replace(',', '.')) || 0,
-    medida:   suf.startsWith('un') ? 'unidad' : 'caja'
+    medida:   suf.startsWith('un') ? 'unidad' : 'caja',
+    muestra:  !!m[5]
   };
 }
 
@@ -7829,210 +8005,6 @@ async function confirmarRecibir() {
     return;
   }
   btn.innerHTML = 'Recibir y sumar al stock'; btn.disabled = false;
-}
-
-// ══════════════════════════════════════════════════════════════
-//  APROBAR LO QUE VIENE DE BODEGA
-// ══════════════════════════════════════════════════════════════
-//
-// El bodeguero anota entradas, conteos, mermas y traslados, y esas cosas NO
-// tocan el stock hasta que se aprueban acá. Aprobar es crear el movimiento
-// real; `bod_movimientos` sigue conteniendo solo hechos confirmados y la
-// fórmula del saldo no cambia en ninguna parte.
-//
-// La pantalla muestra el efecto que tendría cada propuesta ANTES de aprobar.
-// Sin eso habría que ir a mirar el stock en otra pestaña para cada una, nadie
-// haría eso con veinte al día, y se aprobarían todas de corrido — que es peor
-// que no aprobar, porque da la sensación de control sin el control.
-
-let propuestas = [], propOK = false;
-
-async function cargarPropuestas() {
-  try {
-    propuestas = await sbPagina('bod_propuestas_abiertas', 'select=*&order=creada.asc');
-    propOK = true;
-  } catch (e) {
-    propuestas = []; propOK = false;
-  }
-  pintarContadorAprobar();
-}
-
-// El contador va en la pestaña: si hay algo esperando tiene que verse sin
-// entrar a buscarlo.
-function pintarContadorAprobar() {
-  const e = document.getElementById('sec-aprobar-n');
-  if (!e) return;
-  e.textContent = propuestas.length ? `Aprobar (${propuestas.length})` : 'Aprobar';
-  const b = document.getElementById('sec-aprobar');
-  if (b) b.style.borderColor = propuestas.length ? 'var(--nd)' : '';
-}
-
-const TIPO_PROP = {
-  entrada:  { lbl: 'Llegó producto',  ico: '📥' },
-  salida:   { lbl: 'Salió / merma',   ico: '📤' },
-  ajuste:   { lbl: 'Diferencia al contar', ico: '🔢' },
-  traslado: { lbl: 'Traslado',        ico: '↔️' }
-};
-
-function renderAprobar() {
-  const cont = document.getElementById('ap-lista');
-  if (!cont) return;
-
-  if (!propOK) {
-    cont.innerHTML = '<div class="alert ae" style="line-height:1.55">' +
-      'No se pudo leer <b>bod_propuestas_abiertas</b>.<br>' +
-      'Corre <b>PREPARADO_propuestas.sql</b> en Supabase y comprueba que ' +
-      '<b>bod_propuestas</b> y <b>bod_propuestas_abiertas</b> estén en la lista ' +
-      'de tablas del Worker, abriendo <b>/salud</b>.</div>';
-    return;
-  }
-  if (!propuestas.length) {
-    cont.innerHTML = '<div class="alert as">✔ Nada esperando. La bodega está al día.</div>';
-    return;
-  }
-
-  cont.innerHTML = propuestas.map(x => {
-    const t = TIPO_PROP[x.tipo] || { lbl: x.tipo, ico: '•' };
-    const saldo = Number(x.saldo_actual) || 0;
-    const efecto = Number(x.efecto_base) || 0;
-    const queda = saldo + efecto;
-    // Un saldo que quedaría negativo es la señal más clara de que algo no
-    // cuadra: o la propuesta está mal, o el stock ya estaba mal antes.
-    const negativo = queda < 0;
-    const dias = Number(x.dias_esperando) || 0;
-
-    return `<div class="modal-section" style="margin-top:0"></div>
-    <div style="border:1.5px solid ${negativo ? 'var(--rd)' : 'var(--crema-d)'};
-                border-radius:12px;padding:14px;margin-bottom:12px;
-                background:${negativo ? '#fff5f5' : 'var(--white)'}">
-      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-start">
-        <div style="flex:1;min-width:220px">
-          <div style="font-weight:900;font-size:14px">
-            ${t.ico} ${hesc(t.lbl)}
-            ${dias >= 2 ? `<span class="badge" style="background:var(--nl);color:var(--nd)">
-              esperando hace ${dias} días</span>` : ''}
-          </div>
-          <div style="font-weight:800;font-size:15px;margin-top:4px">
-            ${hesc(x.producto)}${x.formato ? ' · ' + hesc(x.formato) : ''}</div>
-          <div class="sub" style="margin:2px 0 0">
-            ${num(x.cantidad)} ${x.medida === 'caja' ? 'caja(s)' : 'unidad(es)'}
-            en <b>${hesc(x.bodega)}</b>
-            ${x.bodega_destino ? ' → <b>' + hesc(x.bodega_destino) + '</b>' : ''}
-            ${x.motivo ? ' · ' + hesc(x.motivo) : ''}
-            ${x.doc ? ' · 🧾 ' + hesc(x.doc) : ''}
-          </div>
-          <div class="sub" style="margin:4px 0 0">
-            👤 ${hesc(x.quien || 'sin firma')}
-            ${x.camion ? ' · ' + hesc(x.camion.replace('camion-', 'camión ')) : ''}
-          </div>
-          ${x.nota ? `<div class="sub" style="margin:4px 0 0;color:var(--mora-d);
-            font-weight:800">💬 ${hesc(x.nota)}</div>` : ''}
-        </div>
-        <div style="flex:0 0 190px;font-size:12px;font-weight:800;line-height:1.7">
-          <div>Hoy: ${num(saldo)} ${hesc(x.unidad || 'un')}</div>
-          <div style="color:${efecto >= 0 ? 'var(--vd)' : 'var(--nd)'}">
-            ${efecto >= 0 ? '+' : ''}${num(efecto)}</div>
-          <div style="font-size:15px;color:${negativo ? 'var(--rd)' : 'var(--mora-d)'}">
-            Queda: ${num(queda)}</div>
-          ${negativo ? '<div style="color:var(--rd);font-size:11px;line-height:1.4">' +
-            '⚠️ El saldo quedaría negativo. Revisa antes de aprobar.</div>' : ''}
-        </div>
-      </div>
-      <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
-        <button class="btn bmora bsm" onclick="aprobarProp(${x.id})">✔ Aprobar</button>
-        <button class="btn bol bsm" onclick="rechazarProp(${x.id})">✕ Rechazar</button>
-      </div>
-    </div>`;
-  }).join('');
-}
-
-// Aprobar: se crea el movimiento real y recién ahí se marca la propuesta.
-//
-// En ese orden a propósito. Si se marcara primero y el movimiento fallara,
-// quedaría una propuesta aprobada que nunca movió stock: desaparece de la
-// lista de pendientes y nadie se entera de que el producto sigue sin
-// registrarse. Al revés, si falla el segundo paso, la propuesta reaparece y a
-// lo más se aprueba dos veces, que es visible y corregible.
-async function aprobarProp(id) {
-  const x = propuestas.find(p => String(p.id) === String(id));
-  if (!x) return;
-
-  // La base exige motivo en entradas y salidas: `bod_mov_motivo` lo hace
-  // cumplir. Sin esta revisión, aprobar una propuesta sin motivo falla con un
-  // mensaje de Postgres que no dice qué hacer, y la propuesta queda ahí
-  // pareciendo que el problema es del panel.
-  if ((x.tipo === 'entrada' || x.tipo === 'salida') && !x.motivo_id) {
-    alerta('ap-alert', 'Esta propuesta no trae motivo, y la base lo exige para ' +
-      'una ' + hesc(x.tipo) + '. Recházala pidiendo que la manden de nuevo con ' +
-      'motivo, o anota el movimiento a mano desde Bodega.', 'ae');
-    return;
-  }
-
-  const queda = (Number(x.saldo_actual) || 0) + (Number(x.efecto_base) || 0);
-  if (queda < 0 && !confirm(
-      `El saldo de ${x.producto} en ${x.bodega} quedaría en ${num(queda)}.\n\n` +
-      '¿Aprobar igual?')) return;
-
-  alerta('ap-alert', '<span class="sp"></span>Aprobando...', 'ai');
-  try {
-    const mov = {
-      tipo: x.tipo,
-      fecha: hoyISO(),
-      producto_id: x.producto_id,
-      bodega_id: x.bodega_id,
-      cantidad: x.cantidad,
-      medida: x.medida,
-      motivo_id: x.motivo_id || null,
-      doc: x.doc || null,
-      // Se conserva quién lo anotó en la bodega, no quién aprobó: el hecho lo
-      // presenció él. Quién aprobó queda en la propuesta.
-      usuario: x.quien || 'bodega',
-      nota: [x.nota, 'Aprobado desde el panel'].filter(Boolean).join(' · ')
-    };
-    if (x.bodega_destino_id) mov.bodega_destino_id = x.bodega_destino_id;
-    await sbSend('bod_movimientos', 'POST', [mov]);
-
-    await sbSend(`bod_propuestas?id=eq.${encodeURIComponent(id)}`, 'PATCH', {
-      estado: 'aprobada',
-      resuelta: new Date().toISOString(),
-      resuelta_por: quienDescarga() || 'panel'
-    });
-
-    await cargarPropuestas();
-    await cargarBodega(true);
-    renderAprobar();
-    render();
-    alerta('ap-alert', 'Aprobado. El stock ya lo refleja.', 'as');
-  } catch (e) {
-    alerta('ap-alert', 'No se pudo aprobar: ' + hesc(e.message) +
-      '<br>Si el movimiento alcanzó a crearse, la propuesta va a seguir ' +
-      'apareciendo. Revisa el libro de bodega antes de reintentar.', 'ae');
-  }
-}
-
-async function rechazarProp(id) {
-  const x = propuestas.find(p => String(p.id) === String(id));
-  if (!x) return;
-  // Se pide la razón, no se ofrece: el bodeguero la ve en su portal, y
-  // rechazar sin explicar es la forma más rápida de que deje de anotar.
-  const razon = prompt('¿Por qué se rechaza?\n\nEl bodeguero va a ver esta ' +
-    'respuesta en su pantalla.');
-  if (razon === null) return;
-  if (!razon.trim()) return alerta('ap-alert', 'Escribe la razón del rechazo.', 'ae');
-
-  try {
-    await sbSend(`bod_propuestas?id=eq.${encodeURIComponent(id)}`, 'PATCH', {
-      estado: 'rechazada',
-      resuelta: new Date().toISOString(),
-      resuelta_por: quienDescarga() || 'panel',
-      respuesta: razon.trim().slice(0, 400)
-    });
-    await cargarPropuestas();
-    renderAprobar();
-    alerta('ap-alert', 'Rechazado. El bodeguero va a ver la razón.', 'ai');
-  } catch (e) {
-    alerta('ap-alert', 'No se pudo rechazar: ' + hesc(e.message), 'ae');
-  }
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -9836,7 +9808,7 @@ window.addEventListener('hashchange', () => {
 
 (function irAHash(){
   const id = (location.hash || '').slice(1);
-  if (!['pedidos','nuevo','clientes','rutas','zonas','aprobar','produccion','portal'].includes(id)) return;
+  if (!['pedidos','nuevo','clientes','rutas','zonas','produccion','portal'].includes(id)) return;
   // Los botones de sección tienen id fijo, así que se buscan directo en vez de
   // rastrearlos por su texto o su onclick. Antes se buscaban por la clase de la
   // barra vieja y, al unificar la navegación, dejaban de encontrarse: entrar a
