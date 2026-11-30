@@ -767,6 +767,13 @@ async function cargarDisponibilidad() {
     vendedoraPortal = String(d.vendedora || '');
     estados = (d.estados && typeof d.estados === 'object') ? d.estados : {};
     precios = (d.precios && typeof d.precios === 'object' && !Array.isArray(d.precios)) ? d.precios : {};
+    // v73 · los productos que creó la oficina y activó en este portal. Se
+    // suman a su categoría, una sola vez.
+    (Array.isArray(d.extra) ? d.extra : []).forEach(e => {
+      const cat = CATS.find(c => c.id === e.cat);
+      if (cat && e.n && !cat.items.some(it => normTxt(it.n) === normTxt(e.n)))
+        cat.items.push({ n: e.n, f: e.f || '', ...(Number(e.u) > 1 ? { u: Number(e.u) } : {}) });
+    });
     // null = la oficina todavía no lo guarda: queda el de fábrica.
     if (d.calendario && Array.isArray(d.calendario.dias)) calendario = d.calendario;
   } catch (_) { /* sin conexión: todo disponible */ }

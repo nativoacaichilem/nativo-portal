@@ -565,6 +565,24 @@ tr.row-bloq > td:first-child{box-shadow:inset 4px 0 0 var(--rd)}
 .prod-ped.una{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--texto-medio)}
 /* v65 · «Por facturar»: llegada, dirección, RUT y productos a la vista */
 .prod-ped.lista{display:flex;flex-direction:column;gap:1px;max-width:none;font-size:13px}
+/* v72 · «Por facturar»: cantidad, producto y SKU copiable, uno por fila */
+.prod-fact{display:flex;flex-direction:column;gap:3px;margin-top:6px;max-width:620px}
+.pf-linea{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;align-items:center;
+  padding:4px 8px;border-radius:7px;background:#faf7fd;font-size:13px}
+.pf-q{font-weight:900;color:var(--mora-d);text-align:right;font-variant-numeric:tabular-nums}
+.pf-n{font-weight:700;overflow-wrap:anywhere}
+.pf-sku{border:1px solid #c4b5fd;background:#fff;color:var(--mora-d);font:800 12px ui-monospace,Menlo,Consolas,monospace;
+  border-radius:6px;padding:3px 8px;cursor:pointer;white-space:nowrap}
+.pf-sku:hover{background:#f0e6ff}
+.pf-sku span{font-size:11px}
+.pf-sku.ok{background:#dcfce7;border-color:#86efac;color:#166534;font-family:'Nunito',sans-serif}
+.pf-nosku{font-size:11px;color:var(--texto-medio);font-weight:700;white-space:nowrap}
+.pf-bod{border:1px solid #d8cdea;border-radius:6px;padding:3px 6px;font:700 12px 'Nunito',sans-serif;background:#fff;color:var(--text);max-width:170px}
+.pt-sku{display:flex;align-items:center;gap:4px;border:1.5px solid #d8cdea;border-radius:8px;padding:0 8px;background:#fff}
+.pt-sku:focus-within{border-color:var(--mora)}
+.pt-sku span{font-weight:800;color:var(--texto-medio);font-size:10.5px}
+.pt-sku input{border:0;outline:none;width:100%;padding:6px 0;font:800 12.5px ui-monospace,Menlo,Consolas,monospace;background:transparent}
+.pt-sku input::placeholder{font-family:'Nunito',sans-serif;font-weight:600;color:#b9aecb}
 .llegada-ped{font-size:12px;color:var(--texto-medio);font-weight:700;margin-top:2px}
 .llegada-ped b{color:var(--mora-d);font-weight:900}
 .datos-fact{display:flex;flex-wrap:wrap;gap:3px 16px;margin-top:4px;font-size:13px;font-weight:600;color:var(--text)}
@@ -592,12 +610,20 @@ tr.row-bloq > td:first-child{box-shadow:inset 4px 0 0 var(--rd)}
 .pt-bod{font-size:12px;font-weight:700;color:var(--texto-medio)}
 .pt-resumen{font-size:12.5px;font-weight:800;color:var(--texto-medio);margin:4px 0 6px}
 .pt-cat{font-size:12px;font-weight:900;letter-spacing:.04em;text-transform:uppercase;color:var(--mora-d);margin:16px 0 4px}
+.pt-nuevo{background:#faf6ff;border:1.5px dashed var(--mora);border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.pt-nuevo-tit{font-weight:900;color:var(--mora-d);margin-bottom:8px}
+.pt-nuevo-g{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:8px}
+.pt-nuevo-g label{display:block;font-size:11px;font-weight:800;color:var(--texto-medio);text-transform:uppercase;letter-spacing:.04em;margin-bottom:3px}
+.pt-nuevo-g input,.pt-nuevo-g select{width:100%;padding:7px 9px;border:1.5px solid #d8cdea;border-radius:8px;font:600 13px 'Nunito',sans-serif;box-sizing:border-box}
+.pt-extra{display:inline-block;font-size:10.5px;font-weight:900;color:#166534;background:#dcfce7;border-radius:6px;padding:1px 6px;margin-left:6px}
+.pt-quitar{border:0;background:none;color:#b91c1c;font:800 11px 'Nunito',sans-serif;cursor:pointer;padding:0 0 0 6px}
+@media(max-width:760px){.pt-nuevo-g{grid-template-columns:1fr 1fr}}
 .pt-precio{display:flex;align-items:center;gap:4px;border:1.5px solid #d8cdea;border-radius:8px;padding:0 8px;background:#fff}
 .pt-precio:focus-within{border-color:var(--mora)}
 .pt-precio span{font-weight:800;color:var(--texto-medio);font-size:12.5px}
 .pt-precio input{border:0;outline:none;width:100%;padding:6px 0;font:800 13px 'Nunito',sans-serif;text-align:right;background:transparent}
 .pt-precio input::placeholder{font-weight:600;color:#b9aecb}
-.pt-fila{display:grid;grid-template-columns:minmax(0,1fr) 110px 120px auto;gap:10px;align-items:center;padding:8px 10px;border-radius:9px;border:1px solid transparent}
+.pt-fila{display:grid;grid-template-columns:minmax(0,1fr) 100px 115px 140px auto;gap:10px;align-items:center;padding:8px 10px;border-radius:9px;border:1px solid transparent}
 .pt-fila:nth-child(even){background:#faf7fd}
 .pt-fila.agotado{background:#fff7ed;border-color:#fed7aa}
 .pt-fila.oculto{background:#f4f4f5;opacity:.7}
@@ -1409,6 +1435,10 @@ details.mp-mas summary{cursor:pointer;padding:12px 0;font-weight:900;color:var(-
         la próxima vez que un cliente abra el portal.<br>
         <b>Precio neto</b> (sin IVA): el cliente lo ve junto al producto y la orden suma el total.
         Vacío: ese producto no muestra precio. Es el mismo en el portal general y en los links de Pichilemu.<br>
+        <b>SKU</b>: el código con que se factura. Lo ve solo la oficina, al lado de cada producto en «Por facturar»,
+        y se copia con un clic.<br>
+        <b>Pedidos a mano</b>: qué productos aparecen cuando creas o editas un pedido desde el panel. Un producto
+        creado con «+ Crear producto» nace oculto en las tres listas.<br>
         El stock es solo referencia: lo que hay en la bodega del portal menos lo que ya
         está pedido y todavía no sale.
       </div>
@@ -1416,12 +1446,31 @@ details.mp-mas summary{cursor:pointer;padding:12px 0;font-weight:900;color:var(-
         <div class="pt-canal" role="group" aria-label="Qué portal">
           <button class="act" id="pt-c-general" onclick="ptCanal('general')">Portal general</button>
           <button id="pt-c-pichilemu" onclick="ptCanal('pichilemu')">Links de Pichilemu</button>
+          <button id="pt-c-panel" onclick="ptCanal('panel')">Pedidos a mano</button>
         </div>
         <span class="pt-bod" id="pt-bod"></span>
         <span style="flex:1"></span>
-        <button class="btn bol bsm" onclick="ptAgotarCeros()">Marcar agotado lo que está en cero</button>
+        <button class="btn bmora bsm" id="pt-crear-btn" onclick="ptFormProducto(true)">+ Crear producto</button>
+        <button class="btn bol bsm" id="pt-cero" onclick="ptAgotarCeros()">Marcar agotado lo que está en cero</button>
         <button class="btn bol bsm" id="pt-nunca" onclick="ptOcultarAjenos()" style="display:none">
           Ocultar lo que nunca pasó por Pichilemu</button>
+      </div>
+      <!-- v73 · un producto nuevo nace oculto en las tres listas -->
+      <div id="pt-nuevo" class="pt-nuevo" hidden>
+        <div class="pt-nuevo-tit">Producto nuevo</div>
+        <div class="pt-nuevo-g">
+          <div><label for="pn-nombre">Nombre *</label><input id="pn-nombre" maxlength="120" placeholder="Ej: Açaí Especial Cliente X"></div>
+          <div><label for="pn-formato">Formato *</label><input id="pn-formato" maxlength="60" placeholder="Ej: 3,6 L · 12 un · 1 kg"></div>
+          <div><label for="pn-u">Unidades por caja</label><input id="pn-u" type="number" min="1" max="1000" placeholder="Vacío: se vende por unidad"></div>
+          <div><label for="pn-cat">Categoría *</label><select id="pn-cat"></select></div>
+        </div>
+        <div class="pcl-nota" style="margin:8px 0 10px">Queda <b>oculto en las tres listas</b> (portal general, Pichilemu y
+          pedidos a mano) hasta que lo actives donde corresponda. Para que se descuente de bodega, tiene que existir en
+          Bodega con el mismo nombre.</div>
+        <div class="pcl-acc" style="margin-top:0">
+          <button class="btn bmora bsm" id="pn-guardar" onclick="ptCrearProducto()">Crear producto</button>
+          <button class="btn-mini" onclick="ptFormProducto(false)">Cancelar</button>
+        </div>
       </div>
       <div id="pt-lista"></div>
     </div>
@@ -2058,7 +2107,6 @@ function canalDe(id) {
   return !!(e && e.value === 'web');
 }
 let cliEdit    = null, cliCtx = 'list';
-let dsSaltar   = false;   // evita que el descargo se vuelva a ofrecer en bucle
 let sucEdit    = null, sucCtx = 'list', sucCli = null;
 
 // ══════════════════════════════════════════
@@ -2748,6 +2796,8 @@ async function cargar() {
     cargarRutasRecientes().then(() => render());
     cargarBodega().then(() => render());
     cargarClientesPortal().then(() => render());
+    cargarSkus().then(() => render());
+    cargarCatalogoPanel().then(() => render());
     cargarPropuestas();
     cargarAgenda();
     cargarProduccion();
@@ -3079,6 +3129,51 @@ function bloqueFactCli(p) {
   </div>`;
 }
 
+// ══════════════════════════════════════════
+//  SKU (v72)
+//
+//  El código de cada producto en el sistema donde se factura. Lo pone la
+//  oficina en Portal de clientes › Qué se puede pedir, junto al precio, y se
+//  guarda en bod_config, clave `productos_sku`, como texto JSON:
+//    {"balde acai nativo": "NAT-BALDE-36", "miel": "TOP-MIEL-1"}
+//  La llave es el nombre del producto en el catálogo, en minúsculas: el mismo
+//  que escribe cada pedido. En «Por facturar» aparece al lado de cada
+//  producto y se copia con un clic.
+// ══════════════════════════════════════════
+const SKU_CLAVE = 'productos_sku';
+let skus = {};         // nombre del producto en minúsculas → SKU
+let skusHay = false;   // si la fila ya existe en bod_config
+
+function leerSkus(fila) {
+  skusHay = !!fila;
+  let v = {};
+  try { v = JSON.parse((fila && fila.valor) || '{}') || {}; } catch (_) { v = {}; }
+  skus = (typeof v === 'object' && !Array.isArray(v)) ? v : {};
+}
+async function cargarSkus() {
+  try { leerSkus((await sbJson(`bod_config?select=clave,valor&clave=eq.${SKU_CLAVE}`))[0]); }
+  catch (_) { /* sin SKU el panel sigue igual */ }
+}
+// La línea del pedido trae el formato entre paréntesis: «Miel (1 kg)». Hay
+// productos con paréntesis en el propio nombre («Vaso Go Nativo (9 oz)», que
+// en el pedido va como «Vaso Go Nativo (9 oz) (50 un)»), así que se prueba el
+// nombre completo y después sin el último paréntesis.
+function skuDe(nombre) {
+  const completo = normTxt(nombre);
+  const sinFormato = normTxt(String(nombre || '').replace(/\s*\([^)]*\)\s*$/, ''));
+  return skus[completo] || skus[sinFormato] || '';
+}
+
+async function copiarSku(btn) {
+  const sku = btn.dataset.sku || '';
+  try { await navigator.clipboard.writeText(sku); }
+  catch (_) { prompt('Copia el SKU:', sku); return; }
+  btn.classList.add('ok');
+  btn.textContent = '✓ Copiado';
+  clearTimeout(btn._t);
+  btn._t = setTimeout(() => { btn.classList.remove('ok'); btn.innerHTML = `${hesc(sku)} <span>📋</span>`; }, 1400);
+}
+
 // v65 · el lugar de cada pedido en la fila de «Por facturar»: 1º es el que
 // lleva más tiempo esperando. Lo arma gruposPed y lo lee filaPed.
 let ordenFacturar = new Map();
@@ -3222,14 +3317,41 @@ function filaPed(p) {
   // factura y se arma mirando esto); en el resto, en una línea.
   const completo = pedTab === 'facturar' || pedTab === 'despachar';
   const enFact = pedTab === 'facturar';
+  // v73 · en «Por despachar», antes del camión, se elige de qué bodega sale
+  // cada producto (parte en la del camión).
+  const conSalida = pedTab === 'despachar' && bodListo && bodVivas().length > 1 &&
+    !nadaQueDescontar(p) && !bodPedidosConMov.has(String(p.id));
   const lineas = lineasPedido(p.detalle);
   // En «Por facturar», un producto por línea: quien factura los copia uno a
   // uno, y en una sola línea separada por puntos es fácil saltarse uno.
-  const prodHtml = lineas.length
-    ? `<div class="prod-ped${enFact ? ' lista' : completo ? '' : ' una'}">${lineas.map(l => l.cant != null
+  // v72 · y al lado de cada producto su SKU, que se copia con un clic para
+  // pegarlo en el sistema de facturación.
+  const prodHtml = !lineas.length ? ''
+    : enFact
+    ? `<div class="prod-fact">${lineas.map(l => {
+        const sku = skuDe(l.nombre);
+        return `<div class="pf-linea">
+          <span class="pf-q">${l.cant != null ? Number(l.cant).toLocaleString('es-CL') : ''}</span>
+          <span class="pf-n">${hesc(l.nombre)}</span>
+          ${sku ? `<button class="pf-sku" title="Copiar SKU" data-sku="${hesc(sku)}"
+                    onclick="event.stopPropagation();copiarSku(this)">${hesc(sku)} <span>📋</span></button>`
+                : '<span class="pf-nosku">sin SKU</span>'}
+        </div>`;
+      }).join('')}</div>`
+    : conSalida
+    ? `<div class="prod-fact">${lineas.map(l => {
+        const sel = bodegaSalidaDe(p, l.txt) || (bodCamion() || {}).id;
+        return `<div class="pf-linea">
+          <span class="pf-q">${l.cant != null ? Number(l.cant).toLocaleString('es-CL') : ''}</span>
+          <span class="pf-n">${hesc(l.nombre)}</span>
+          <select class="pf-bod" title="De qué bodega sale" data-k="${hesc(claveLinea(l.txt))}"
+            onclick="event.stopPropagation()" onchange="cambiarSalida(${Number(p.id)}, this.dataset.k, this.value)">${
+            bodVivas().map(b => `<option value="${b.id}"${String(b.id) === String(sel) ? ' selected' : ''}>${hesc(b.nombre)}</option>`).join('')}</select>
+        </div>`;
+      }).join('')}</div>`
+    : `<div class="prod-ped${completo ? '' : ' una'}">${lineas.map(l => l.cant != null
         ? `<span><b>${Number(l.cant).toLocaleString('es-CL')}</b> × ${hesc(l.nombre)}</span>` : `<span>${hesc(l.nombre)}</span>`)
-        .join(enFact ? '' : ' · ')}</div>`
-    : '';
+        .join(' · ')}</div>`;
   // Dirección y RUT, grandes y en su propia línea: son lo que se mira para
   // facturar. El RUT del pedido manda; si no trae, el del cliente.
   const rutTxt = p.rut || (cli && cli.rut) || '';
@@ -3264,7 +3386,7 @@ function filaPed(p) {
   if (String(p.mensaje || '').trim() && !completo) m.push(`<span class="mk" title="${hesc(p.mensaje)}">💬 Mensaje</span>`);
   if (p.recibe) m.push(`<span class="mk mk-ok">✔ ${esRetiro(p) ? 'Retiró' : 'Recibió'}: ${hesc(p.recibe)}</span>`);
   let desc = '';
-  if (bodListo && ['en-ruta', 'entregado', 'entregado-sin-facturar'].includes(p.estado) && !nadaQueDescontar(p)) {
+  if (bodListo && ['entregado', 'entregado-sin-facturar'].includes(p.estado) && !nadaQueDescontar(p)) {
     desc = bodPedidosConMov.has(String(p.id))
       ? '<span class="mk mk-ok">✔ Bodega descargada</span>'
       : `<button class="btn-desc" onclick="abrirDescargo(${p.id},null)" title="Anotar qué salió de bodega para este pedido">📦 Descargar bodega</button>`;
@@ -3578,12 +3700,24 @@ async function aplicarMasivo() {
   // era genérico y no se sabía en qué estado quedó la tanda.
   const r = await Promise.allSettled(checked.map(id => sbPatch(id, fila)));
   const malos = r.filter(x => x.status === 'rejected').length;
-  // El cambio masivo NO descarga bodega: no se pueden abrir diez ventanas a la
-  // vez, y descontar a ciegas de la bodega equivocada es peor que no descontar.
-  // Quedan contados en el indicador para hacerlo uno por uno.
-  const avisoBod = bodListo && ['en-ruta','entregado','entregado-sin-facturar'].includes(nuevoEstado)
-    ? '\n\nEl stock NO se descontó: hazlo desde el botón 📦 Descargar de cada fila.' : '';
+  // v73 · al pasar a Entregado, cada pedido descuenta su bodega solo, con la
+  // bodega que quedó definida para cada producto. Los que no se pueden
+  // (un producto que no calza, falta la factura) quedan con su botón 📦.
   await cargar();
+  let avisoBod = '';
+  if (nuevoEstado === 'entregado' && bodListo) {
+    const ok = r.map((x, i) => x.status === 'fulfilled' ? checked[i] : null).filter(Boolean);
+    let hechos = 0; const pendientes = [];
+    for (const id of ok) {
+      const pe = pedidos.find(x => String(x.id) === String(id));
+      if (!pe) continue;
+      try { const d = await descargarAuto(pe); if (d.ok) hechos += d.hechas ? 1 : 0; else pendientes.push(pe.emp); }
+      catch (_) { pendientes.push(pe.emp); }
+    }
+    avisoBod = `\n\nBodega descontada en ${hechos} pedido(s).` +
+      (pendientes.length ? `\nSin descontar (hazlo con 📦 en su fila): ${pendientes.join(', ')}.` : '');
+    render();
+  }
   document.getElementById('ab-estado').value = '';
   document.getElementById('ab-fecha').value  = '';
   document.getElementById('ab-turno').value  = '';
@@ -3594,11 +3728,12 @@ async function aplicarMasivo() {
 }
 
 // ══════════════════════════════════════════════════════════════
-//  DESCARGO DE BODEGA AL DESPACHAR
+//  DESCARGO DE BODEGA A MANO
 //
-//  Cuando un pedido pasa a ruta, el producto sale físicamente de la bodega.
-//  Antes eso se anotaba después, a mano y de memoria; ahora se anota en el
-//  mismo momento, y cada salida queda pegada al pedido y a su factura.
+//  Desde la v73 lo normal es que el pedido descuente solo al quedar
+//  entregado (ver descargarAuto). Esta ventana queda para lo que no se pudo
+//  descontar solo: un producto que no calza con bodega, una muestra sin
+//  motivo, un pedido viejo. Cada salida queda pegada al pedido y a su factura.
 //
 //  Regla que manda: un movimiento marcado como VENTA exige número de factura.
 //  Está en la pantalla y también en un trigger de la base, para que valga
@@ -3727,6 +3862,87 @@ function bodCamion() {
 // ninguna definida, la de más stock, como antes.
 const bodPropuesta = pid => bodCamion() || bodMejor(pid);
 
+// v73 · la bodega de cada producto del pedido se decide ANTES de subir el
+// camión, en «Por despachar». Se guarda en el pedido, columna
+// `salida_bodegas`: { "balde acai nativo (3,6 l)": 1 }. Lo que no aparece
+// ahí sale de la bodega del camión. La llave es la línea sin la cantidad.
+const claveLinea = txt => normTxt(String(txt || '').replace(/\s*[x×]\s*\d+(?:[.,]\d+)?\s*(?:cajas?|un\.?|unidades?)?\s*$/i, ''));
+function bodegaSalidaDe(p, txt) {
+  const m = (p && p.salida_bodegas && typeof p.salida_bodegas === 'object') ? p.salida_bodegas : {};
+  const id = m[claveLinea(txt)];
+  return id != null && bodVivas().some(b => String(b.id) === String(id)) ? id : null;
+}
+
+async function cambiarSalida(id, k, bid) {
+  const p = pedidos.find(x => String(x.id) === String(id));
+  if (!p) return;
+  const m = { ...((p.salida_bodegas && typeof p.salida_bodegas === 'object') ? p.salida_bodegas : {}) };
+  const cam = bodCamion();
+  // La del camión es la de siempre: no se anota.
+  if (cam && String(bid) === String(cam.id)) delete m[k]; else m[k] = Number(bid);
+  try {
+    await sbPatch(id, { salida_bodegas: m });
+    p.salida_bodegas = m;
+    const b = bodBodegas.find(x => String(x.id) === String(bid));
+    toast(`Sale de ${b ? b.nombre : 'la bodega elegida'}`);
+  } catch (e) {
+    toastRojo('No se pudo guardar la bodega: ' + e.message);
+    render();
+  }
+}
+
+// ══════════════════════════════════════════
+//  DESCUENTO AUTOMÁTICO AL ENTREGAR (v73)
+//
+//  Cuando la oficina marca un pedido como Entregado, la bodega se descuenta
+//  sola, sin ventana, con la bodega que quedó definida para cada producto
+//  (o la del camión). Es el único momento en que un pedido mueve stock: el
+//  bodeguero, al marcar «Salió», solo informa.
+//
+//  Todo o nada, como el descargo a mano: si un producto no calza con
+//  ninguno de bodega, o falta el motivo o la factura, no se descuenta nada
+//  y el pedido queda con su botón 📦 para hacerlo a mano. Media descarga
+//  es peor que ninguna, porque nadie sabe qué falta.
+// ══════════════════════════════════════════
+async function descargarAuto(p) {
+  if (!bodListo) return { ok: false, motivo: 'la bodega todavía no carga' };
+  if (bodPedidosConMov.has(String(p.id)) || nadaQueDescontar(p) || antesDelCorte(p)) return { ok: true, hechas: 0 };
+  const { lineas, fuera } = bodPreparar(p);
+  if (fuera.length) return { ok: false, motivo: 'no calza con bodega: ' + fuera.join(', ') };
+  if (!lineas.length) return { ok: false, motivo: 'el pedido no tiene productos' };
+  const factura = String(p.factura_num || '').trim();
+  // Una venta sin factura no se descuenta sola: el motivo propuesto sería
+  // «sin venta» y la salida quedaría mal clasificada.
+  if (!noEsVenta(p) && !factura) return { ok: false, motivo: 'falta el número de factura' };
+  const mot = bodMotivoPropuesto(p);
+  if (!mot) return { ok: false, motivo: 'no hay motivo de salida para este tipo de pedido' };
+  if (mot.es_venta && !factura) return { ok: false, motivo: 'falta el número de factura' };
+  const filas = lineas.map(l => ({
+    fecha: fechaHoyISO(), tipo: 'salida', producto_id: Number(l.producto_id), bodega_id: Number(l.bodega_id),
+    bodega_destino_id: null, cantidad: Math.round((Number(l.cantidad) || 0) * 1000) / 1000,
+    medida: l.medida === 'unidad' ? 'unidad' : 'caja', motivo_id: Number(mot.id), doc: factura || null,
+    nota: (noEsVenta(p) ? 'Sin venta · ' + (p.razon || 'cortesía') + ' · ' : '') +
+          'Pedido #' + p.id + (p.folio ? ' · ' + p.folio : '') + ' · al entregar',
+    usuario: quienDescarga(), pedido_id: Number(p.id)
+  }));
+  if (filas.some(f => !f.bodega_id)) return { ok: false, motivo: 'no hay bodega del camión definida' };
+  await sbSend(T_BOD_MV, 'POST', filas);
+  bodPedidosConMov.set(String(p.id), filas.length);
+  return { ok: true, hechas: filas.length };
+}
+
+async function descargarAutoYAvisar(p) {
+  try {
+    const r = await descargarAuto(p);
+    if (!r.ok) avisoLargo(`⚠️ ${p.emp}: no se descontó bodega (${r.motivo}). Hazlo con 📦 Descargar bodega en su fila.`);
+    else if (r.hechas) toast(`${p.emp}: bodega descontada (${r.hechas} producto${r.hechas === 1 ? '' : 's'})`);
+    return r;
+  } catch (e) {
+    avisoLargo(`⚠️ ${p.emp}: no se pudo descontar bodega: ${e.message}. Hazlo con 📦 Descargar bodega en su fila.`);
+    return { ok: false };
+  }
+}
+
 function bodMejor(pid) {
   let mejor = null, max = -Infinity;
   for (const b of bodVivas()) {
@@ -3762,8 +3978,10 @@ function bodPreparar(p) {
     if (!prod) prod = bodVigentes().find(calza(alias));
 
     if (!prod || cant === null || !(cant > 0)) { fuera.push(it); return; }
+    // La que quedó definida en «Por despachar»; si no, la propuesta.
     const b = bodPropuesta(prod.id);
-    lineas.push({ producto_id: prod.id, bodega_id: b ? b.id : '', cantidad: cant,
+    const elegida = bodegaSalidaDe(p, it);
+    lineas.push({ producto_id: prod.id, bodega_id: elegida || (b ? b.id : ''), cantidad: cant,
                   medida: L ? L.medida : 'caja', motivo_id: '', texto: it });
   });
   return { lineas, fuera };
@@ -4171,7 +4389,7 @@ function avisoLargo(msg) {
 function pedidosSinDescargo() {
   if (!bodListo) return [];
   return pedidos.filter(p =>
-    ['en-ruta', 'entregado', 'entregado-sin-facturar'].includes(p.estado) &&
+    ['entregado', 'entregado-sin-facturar'].includes(p.estado) &&
     !bodPedidosConMov.has(String(p.id)) &&
     !nadaQueDescontar(p) &&
     !antesDelCorte(p));
@@ -4938,13 +5156,10 @@ async function facturarFila(id, inp) {
     p.factura_num = num; p.estado = nuevo;
     render();
     toast(`${p.emp}: factura N° ${num}. ` + (nuevo === 'entregado' ? 'Pasó a Entregados.' : 'Pasó a Por despachar.'));
+    // Ya se había entregado sin factura: con la factura queda entregado y se
+    // descuenta la bodega sola.
+    if (nuevo === 'entregado') { await descargarAutoYAvisar(p); render(); }
   };
-  // Igual que al guardar la tarjeta: si ya se entregó y no se descargó la
-  // bodega, es el momento de anotar qué salió.
-  if (nuevo === 'entregado' && bodListo && !bodPedidosConMov.has(String(id))) {
-    await abrirDescargo(id, guardarF);
-    return;
-  }
   try {
     inp.disabled = true; if (btn) btn.disabled = true;
     await guardarF();
@@ -4997,14 +5212,9 @@ async function guardar() {
   // y había que cerrarla a mano cada vez.
   const yaDescargo = bodPedidosConMov.has(String(eid));
 
-  const saliendo = ahora !== antes && !yaDescargo &&
-    ['en-ruta', 'entregado', 'entregado-sin-facturar'].includes(ahora);
-
-  if (saliendo && !dsSaltar) {
-    cerrar();
-    await abrirDescargo(eid, async () => { dsSaltar = true; await guardar(); dsSaltar = false; });
-    return;
-  }
+  // v73 · el stock se descuenta solo, después de guardar, cuando el pedido
+  // queda entregado. Pasar a ruta ya no abre ninguna ventana.
+  const entregando = ahora !== antes && !yaDescargo && ahora === 'entregado';
 
   btn.innerHTML = '<span class="sp"></span>'; btn.disabled = true;
 
@@ -5070,6 +5280,10 @@ async function guardar() {
     await sbPatch(eid, row);
     await cargar();
     cerrar();
+    if (entregando) {
+      const pe = pedidos.find(x => String(x.id) === String(eid));
+      if (pe) { await descargarAutoYAvisar(pe); render(); }
+    }
   } catch(e) {
     // Acá había el mismo reintento sin `canal` que en el alta. Se retiró por
     // lo mismo: la columna ya existe y el filtro /canal/i confundía una
@@ -6868,7 +7082,10 @@ function pintarCat(pre) {
   const el = document.getElementById(c.cont);
   if (!el) return;
   const html = CATS.map(cat => {
-    const items = PRODS.filter(p => p.cat === cat.id && (!q || normTxt(p.n).includes(q)));
+    // v73 · solo lo visible en «Pedidos a mano», más lo que ya está en este pedido.
+    const seVe = p => (c.qtys && c.qtys[p.n]) || (c.muestras && c.muestras[p.n]) ||
+                      (ptEstados.panel || {})[normTxt(p.n)] !== 'oculto';
+    const items = PRODS.filter(p => p.cat === cat.id && seVe(p) && (!q || normTxt(p.n).includes(q)));
     if (!items.length) return '';
     const sel  = items.filter(p => c.qtys[p.n]).length;
     const open = (q || sel) ? 'open' : '';
@@ -7861,14 +8078,16 @@ const PT_PRECIOS = 'portal_precios';
 let ptPrecios = {};      // nombre del producto en minúsculas → precio neto
 let ptPreciosHay = false;
 let ptCanalSel = 'general';
-let ptEstados = { general: {}, pichilemu: {} };
+let ptEstados = { general: {}, pichilemu: {}, panel: {} };
 let ptHay = false;                              // si la fila ya existe en bod_config
 let ptStock = { general: null, pichilemu: null }; // lo que respondió /disponible
 
 async function renderPortal() {
   pintarPortal();
   try {
-    const filas = await sbJson(`bod_config?select=clave,valor&clave=in.(${PT_CLAVE},${PT_PRECIOS})`);
+    const filas = await sbJson(`bod_config?select=clave,valor&clave=in.(${PT_CLAVE},${PT_PRECIOS},${SKU_CLAVE},${EXTRA_CLAVE})`);
+    leerSkus(filas.find(f => f.clave === SKU_CLAVE));
+    leerExtras(filas.find(f => f.clave === EXTRA_CLAVE));
     const d = filas.filter(f => f.clave === PT_CLAVE);
     const fp = filas.find(f => f.clave === PT_PRECIOS);
     ptPreciosHay = !!fp;
@@ -7878,7 +8097,7 @@ async function renderPortal() {
     let v = {};
     try { v = JSON.parse((d[0] && d[0].valor) || '{}') || {}; } catch (_) { v = {}; }
     const obj = x => (x && typeof x === 'object' && !Array.isArray(x)) ? x : {};
-    ptEstados = { general: obj(v.general), pichilemu: obj(v.pichilemu) };
+    ptEstados = { general: obj(v.general), pichilemu: obj(v.pichilemu), panel: obj(v.panel) };
     document.getElementById('pt-alert').innerHTML = '';
   } catch (e) {
     alerta('pt-alert', 'No se pudo leer qué está agotado u oculto: ' + hesc(e.message), 'ae');
@@ -7889,7 +8108,8 @@ async function renderPortal() {
 
 async function cargarStockPortal(canal) {
   try {
-    const r = await fetch(`${PROXY}/disponible?canal=${canal}`, { headers: cabeceras(false) });
+    // Los pedidos a mano salen del camión: el mismo stock del portal general.
+    const r = await fetch(`${PROXY}/disponible?canal=${canal === 'panel' ? 'general' : canal}`, { headers: cabeceras(false) });
     if (!r.ok) throw new Error('HTTP ' + r.status);
     ptStock[canal] = await r.json();
   } catch (_) { ptStock[canal] = { error: true }; }
@@ -7898,8 +8118,8 @@ async function cargarStockPortal(canal) {
 
 function ptCanal(c) {
   ptCanalSel = c;
-  document.getElementById('pt-c-general').classList.toggle('act', c === 'general');
-  document.getElementById('pt-c-pichilemu').classList.toggle('act', c === 'pichilemu');
+  ['general', 'pichilemu', 'panel'].forEach(x =>
+    document.getElementById('pt-c-' + x).classList.toggle('act', c === x));
   pintarPortal();
   if (!ptStock[c]) cargarStockPortal(c);
 }
@@ -7925,11 +8145,14 @@ function pintarPortal() {
     : st.bodega ? `Stock de referencia: ${st.bodega}`
     : 'Sin bodega elegida: Bodegas y productos › Portal de clientes';
   document.getElementById('pt-nunca').style.display = ptCanalSel === 'pichilemu' ? '' : 'none';
+  // En los pedidos a mano no hay «agotado»: el producto se ve o no se ve.
+  document.getElementById('pt-cero').style.display = ptCanalSel === 'panel' ? 'none' : '';
   const cuenta = { agotado: 0, oculto: 0 };
   Object.values(est).forEach(v => { if (v in cuenta) cuenta[v]++; });
   const nombre = { '': 'Disponible', agotado: 'Agotado', oculto: 'Oculto' };
-  caja.innerHTML = `<div class="pt-resumen">${cuenta.agotado} agotado(s) · ${cuenta.oculto} oculto(s) en ${
-      ptCanalSel === 'pichilemu' ? 'los links de Pichilemu' : 'el portal general'}</div>` +
+  const dondeLista = { general: 'el portal general', pichilemu: 'los links de Pichilemu', panel: 'los pedidos a mano' }[ptCanalSel];
+  const opciones = ptCanalSel === 'panel' ? ['', 'oculto'] : ['', 'agotado', 'oculto'];
+  caja.innerHTML = `<div class="pt-resumen">${ptCanalSel === 'panel' ? '' : cuenta.agotado + ' agotado(s) · '}${cuenta.oculto} oculto(s) en ${dondeLista}</div>` +
     CATS.map(cat => `<div class="pt-cat">${cat.icon} ${hesc(cat.label)}</div>` + cat.items.map(it => {
       const k = normTxt(it.n), e = est[k] || '';
       const s = ptStockDe(it);
@@ -7937,13 +8160,17 @@ function pintarPortal() {
       // quita sola, la quita quien la puso.
       const ojo = e === 'agotado' && s && s.disponible > 0 ? '<span class="ojo">volvió a haber</span>' : '';
       return `<div class="pt-fila${e ? ' ' + e : ''}">
-        <div class="pt-nom"><b>${hesc(it.n)}</b><span>${hesc(it.f || '')}</span></div>
+        <div class="pt-nom"><b>${hesc(it.n)}${it.extra ? '<span class="pt-extra">creado</span>' : ''}</b><span>${hesc(it.f || '')}${
+          it.extra ? `<button class="pt-quitar" data-k="${hesc(k)}" onclick="ptQuitarProducto(this.dataset.k)">Quitar</button>` : ''}</span></div>
         <div class="pt-st${s && !s.disponible ? ' cero' : ''}">${s ? `${num(s.disponible)} ${ptUnidad(it, s.disponible)}` : '—'}${ojo}</div>
         <label class="pt-precio" title="Precio neto (sin IVA). Vacío: sin precio en el portal">
           <span>$</span><input inputmode="numeric" data-k="${hesc(k)}" value="${ptPrecios[k] ? Number(ptPrecios[k]).toLocaleString('es-CL') : ''}"
             placeholder="sin precio" aria-label="Precio neto de ${hesc(it.n)}"
             onfocus="this.select()" onkeydown="if(event.key==='Enter')this.blur()" onchange="ptPrecio(this)"></label>
-        <div class="pt-seg" role="group" aria-label="${hesc(it.n)}">${['', 'agotado', 'oculto'].map(v =>
+        <label class="pt-sku" title="SKU con que se factura este producto">
+          <span>SKU</span><input data-k="${hesc(k)}" value="${hesc(skus[k] || '')}" maxlength="40" placeholder="sin SKU"
+            aria-label="SKU de ${hesc(it.n)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="ptSku(this)"></label>
+        <div class="pt-seg" role="group" aria-label="${hesc(it.n)}">${opciones.map(v =>
           `<button class="${e === v ? 'act' : ''}" data-k="${hesc(k)}" data-v="${v}"
             onclick="ptMarcar(this.dataset.k, this.dataset.v)">${nombre[v]}</button>`).join('')}</div>
       </div>`;
@@ -7977,6 +8204,158 @@ async function ptPrecio(inp) {
   }
 }
 
+// ══════════════════════════════════════════
+//  PRODUCTOS CREADOS Y PEDIDOS A MANO (v73)
+//
+//  Además del catálogo fijo, la oficina puede crear productos propios (por
+//  ejemplo, uno especial para un cliente). Se guardan en bod_config, clave
+//  `productos_extra`, como lista JSON: [{n, f, u, cat}], y se suman al
+//  catálogo en su categoría, en el panel y en el portal.
+//
+//  Un producto nuevo NACE OCULTO en las tres listas (portal general, links
+//  de Pichilemu y pedidos a mano): así no se filtra a un cliente por
+//  crearlo. Se activa después, lista por lista.
+//
+//  La tercera lista, «Pedidos a mano», decide qué productos aparecen al
+//  crear o editar un pedido desde el panel. Lo que ya está en un pedido se
+//  sigue viendo en ese pedido aunque se oculte.
+// ══════════════════════════════════════════
+const EXTRA_CLAVE = 'productos_extra';
+let extras = [];         // [{n, f, u, cat}]
+let extrasHay = false;   // si la fila ya existe en bod_config
+
+function leerExtras(fila) {
+  extrasHay = !!fila;
+  let v = [];
+  try { v = JSON.parse((fila && fila.valor) || '[]') || []; } catch (_) { v = []; }
+  extras = Array.isArray(v) ? v.filter(e => e && e.n && e.cat) : [];
+  aplicarExtras();
+}
+
+// Suma los productos creados al catálogo (CATS) y a la lista de búsqueda
+// (PRODS), una sola vez cada uno.
+function aplicarExtras() {
+  extras.forEach(e => {
+    const cat = CATS.find(c => c.id === e.cat) || CATS[CATS.length - 1];
+    const k = normTxt(e.n);
+    if (!cat.items.some(it => normTxt(it.n) === k))
+      cat.items.push({ n: e.n, f: e.f || '', ...(Number(e.u) > 1 ? { u: Number(e.u) } : {}), extra: true });
+    if (!PRODS.some(x => normTxt(x.n) === k))
+      PRODS.push({ id: 'x-' + k.replace(/[^a-z0-9]+/g, '-'), cat: cat.id, n: e.n, f: e.f || '', u: Number(e.u) > 1 ? Number(e.u) : 1 });
+  });
+}
+
+// Al abrir el panel: qué se ve en los pedidos a mano y los productos creados.
+async function cargarCatalogoPanel() {
+  try {
+    const filas = await sbJson(`bod_config?select=clave,valor&clave=in.(${PT_CLAVE},${EXTRA_CLAVE})`);
+    const fd = filas.find(f => f.clave === PT_CLAVE);
+    let v = {};
+    try { v = JSON.parse((fd && fd.valor) || '{}') || {}; } catch (_) { v = {}; }
+    const obj = x => (x && typeof x === 'object' && !Array.isArray(x)) ? x : {};
+    ptEstados = { general: obj(v.general), pichilemu: obj(v.pichilemu), panel: obj(v.panel) };
+    ptHay = !!fd;
+    leerExtras(filas.find(f => f.clave === EXTRA_CLAVE));
+  } catch (_) { /* sin esto el panel muestra todo el catálogo, como antes */ }
+}
+
+// Guarda una fila de bod_config: la crea si no existe.
+async function guardarCfgPanel(clave, valor, hay, quien) {
+  const fila = { valor: JSON.stringify(valor), quien };
+  if (hay) return sbSend(`bod_config?clave=eq.${clave}`, 'PATCH', fila);
+  try { await sbSend('bod_config', 'POST', { clave, ...fila }); }
+  catch (e) {
+    if (!/duplicate|23505/i.test(String(e.message))) throw e;
+    await sbSend(`bod_config?clave=eq.${clave}`, 'PATCH', fila);
+  }
+}
+
+function ptFormProducto(ver) {
+  document.getElementById('pt-nuevo').hidden = !ver;
+  document.getElementById('pt-crear-btn').hidden = ver;
+  if (!ver) return;
+  document.getElementById('pn-cat').innerHTML = CATS.map(c => `<option value="${hesc(c.id)}">${c.icon} ${hesc(c.label)}</option>`).join('');
+  ['pn-nombre', 'pn-formato', 'pn-u'].forEach(id => { document.getElementById(id).value = ''; });
+  document.getElementById('pn-nombre').focus();
+}
+
+async function ptCrearProducto() {
+  const n = document.getElementById('pn-nombre').value.trim().replace(/\s+/g, ' ');
+  const f = document.getElementById('pn-formato').value.trim().replace(/\s+/g, ' ');
+  const u = parseInt(document.getElementById('pn-u').value, 10);
+  const cat = document.getElementById('pn-cat').value;
+  if (!n || !f || !cat) return toastRojo('Completa el nombre, el formato y la categoría.');
+  const k = normTxt(n);
+  if (CATS.some(c => c.items.some(it => normTxt(it.n) === k)))
+    return toastRojo('Ya hay un producto con ese nombre en el catálogo.');
+  const nuevo = { n, f, ...(u > 1 ? { u } : {}), cat };
+  const lista = [...extras, nuevo];
+  // Oculto en las tres listas ANTES de que exista: si se guardara al revés y
+  // fallara lo segundo, el producto quedaría visible para los clientes.
+  const estadosAntes = JSON.parse(JSON.stringify(ptEstados));
+  ['general', 'pichilemu', 'panel'].forEach(c => { ptEstados[c] = { ...(ptEstados[c] || {}), [k]: 'oculto' }; });
+  const b = document.getElementById('pn-guardar');
+  b.disabled = true;
+  try {
+    await guardarCfgPanel(PT_CLAVE, ptEstados, ptHay, 'Panel · Portal de clientes');
+    ptHay = true;
+    await guardarCfgPanel(EXTRA_CLAVE, lista, extrasHay, 'Panel · Productos creados');
+    extrasHay = true;
+    extras = lista;
+    aplicarExtras();
+    ptFormProducto(false);
+    pintarPortal();
+    toast(`${n} creado. Está oculto en las tres listas: actívalo donde corresponda.`);
+  } catch (e) {
+    ptEstados = estadosAntes;
+    toastRojo('No se pudo crear el producto: ' + e.message);
+  }
+  b.disabled = false;
+}
+
+// Quitar un producto creado: sale del catálogo. Los pedidos que ya lo
+// tienen lo siguen mostrando, porque guardan el texto.
+async function ptQuitarProducto(k) {
+  const e = extras.find(x => normTxt(x.n) === k);
+  if (!e || !confirm(`¿Quitar «${e.n}» del catálogo? Los pedidos que ya lo tienen no cambian.`)) return;
+  const lista = extras.filter(x => normTxt(x.n) !== k);
+  try {
+    await guardarCfgPanel(EXTRA_CLAVE, lista, extrasHay, 'Panel · Productos creados');
+    extras = lista;
+    CATS.forEach(c => { const i = c.items.findIndex(it => it.extra && normTxt(it.n) === k); if (i >= 0) c.items.splice(i, 1); });
+    const j = PRODS.findIndex(x => normTxt(x.n) === k); if (j >= 0) PRODS.splice(j, 1);
+    pintarPortal();
+    toast(`${e.n} quitado del catálogo`);
+  } catch (err) { toastRojo('No se pudo quitar: ' + err.message); }
+}
+
+// Cada SKU se guarda al salir del campo. Vacío: sin SKU.
+async function ptSku(inp) {
+  const k = inp.dataset.k;
+  const v = String(inp.value).trim().slice(0, 40);
+  const antes = { ...skus };
+  if (v) skus[k] = v; else delete skus[k];
+  inp.value = v;
+  const it = CATS.flatMap(c => c.items).find(x => normTxt(x.n) === k);
+  const fila = { valor: JSON.stringify(skus), quien: 'Panel · SKU de productos' };
+  try {
+    if (skusHay) await sbSend(`bod_config?clave=eq.${SKU_CLAVE}`, 'PATCH', fila);
+    else {
+      try { await sbSend('bod_config', 'POST', { clave: SKU_CLAVE, ...fila }); }
+      catch (e) {
+        if (!/duplicate|23505/i.test(String(e.message))) throw e;
+        await sbSend(`bod_config?clave=eq.${SKU_CLAVE}`, 'PATCH', fila);
+      }
+      skusHay = true;
+    }
+    toast(`${it ? it.n : k}: ${v ? 'SKU ' + v : 'sin SKU'}`);
+  } catch (e) {
+    skus = antes;
+    inp.value = skus[k] || '';
+    toastRojo('No se pudo guardar el SKU: ' + e.message);
+  }
+}
+
 async function ptGuardar(msg) {
   const fila = { valor: JSON.stringify(ptEstados), quien: 'Panel · Portal de clientes' };
   try {
@@ -8007,7 +8386,7 @@ async function ptMarcar(k, v) {
   ptEstados[ptCanalSel] = nuevo;
   pintarPortal();
   const it = CATS.flatMap(c => c.items).find(x => normTxt(x.n) === k);
-  const dondeTxt = ptCanalSel === 'pichilemu' ? 'en los links de Pichilemu' : 'en el portal';
+  const dondeTxt = { general: 'en el portal', pichilemu: 'en los links de Pichilemu', panel: 'en los pedidos a mano' }[ptCanalSel];
   const ok = await ptGuardar(`${it ? it.n : k}: ${v === 'agotado' ? 'agotado' : v === 'oculto' ? 'oculto' : 'disponible'} ${dondeTxt}`);
   if (!ok) { ptEstados[ptCanalSel] = antes; pintarPortal(); }
 }

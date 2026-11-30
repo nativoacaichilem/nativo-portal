@@ -361,8 +361,8 @@ body.con-accion .tabs-abajo{display:none}
 </div>
 
 <!-- ══ CARGAR AL CAMIÓN ══
-     Acá se anota lo que sube. El stock se descuenta cuando se marca «Salió»:
-     así un camión que no sale no deja el inventario corto. -->
+     Acá se anota lo que sube. Es información para la oficina: el stock lo
+     descuenta la oficina al marcar cada pedido entregado (v73). -->
 <div class="mbg" id="mod-carga">
   <div class="modal">
     <h3 id="cg-title">Cargar al camión</h3>
@@ -639,7 +639,6 @@ async function entrar() {
     } catch (_) { /* sin /rol se sigue igual */ }
 
     miBodega = await buscarBodega();
-    bodegaCamionId = await buscarBodegaCamion();
     if (!miBodega) {
       TOKEN = '';
       av('login-aviso', '<b>No hay ninguna bodega activa.</b><br>' +
@@ -1171,14 +1170,12 @@ function renderStock() {
 
 
 // ══════════════════════════════════════════════════════════════
-//  CARGAR AL CAMIÓN — acá se descuenta el stock
+//  CARGAR AL CAMIÓN — se anota lo que sube
 // ══════════════════════════════════════════════════════════════
 //
-// Marcar "en ruta" sin descontar dejaría el inventario diciendo que hay
-// producto que ya va en la carretera, y alguien en la oficina lo prometería.
-//
-// Se descuenta al CARGAR y no al entregar: el producto sale de la bodega
-// cuando sube al camión, no cuando llega al cliente.
+// v73 · lo que sube queda anotado en el pedido como información. El stock
+// ya no se descuenta acá: lo descuenta la oficina al marcar cada pedido
+// entregado, con la bodega que definió para cada producto.
 let cgPed = null, cgLineas = [];
 
 const RE_LINEA = /^(.*?)\s*\(([^)]*)\)\s*[x×]\s*([\d.,]+)\s*(cajas?|un|unidades?)?\s*$/i;
@@ -1351,7 +1348,7 @@ async function confirmarCarga() {
   const btn = document.getElementById('b-cg');
   btn.innerHTML = '<span class="sp"></span>Guardando...'; btn.disabled = true;
   try {
-    // Se anota lo que sube. El stock se descuenta cuando se marque «Salió».
+    // Se anota lo que sube. El stock lo descuenta la oficina al entregar.
     const carga = utiles.map(l => ({ producto_id: l.producto_id, cantidad: l.cantidad,
       medida: l.medida, muestra: !!l.muestra, pedida: l.pedida }));
     await actualizar(`pedidos?id=eq.${cgPed.id}`, { carga, cargado_en: new Date().toISOString() });
@@ -1359,7 +1356,7 @@ async function confirmarCarga() {
     cerrar('mod-carga');
     cgPed = null;
     repintar();
-    listo('Anotado', 'El stock se descuenta cuando marques «Salió»', null);
+    listo('Anotado', 'La oficina descuenta el stock al marcar el pedido entregado', null);
   } catch (e) {
     av('cg-alert', '<b>No se pudo guardar.</b> ' + esc(e.message) + '<br>Puedes reintentar.', 'rojo');
   }
@@ -1372,9 +1369,9 @@ async function confirmarCarga() {
 // Las rutas las arma y publica la oficina. Bodega las recibe, carga cada
 // pedido, marca si el camión salió y, cuando vuelve, qué se entregó.
 //
-// El stock se descuenta al marcar «Salió», no al cargar: un camión que no
-// sale no deja el inventario corto. Lo que vuelve —no salió, no subió o no
-// se entregó— queda marcado como devuelto y la oficina decide qué hacer.
+// v73 · ni cargar ni marcar «Salió» descuentan stock: lo descuenta la
+// oficina al marcar cada pedido entregado. Lo que vuelve —no salió, no subió
+// o no se entregó— queda marcado como devuelto y la oficina decide qué hacer.
 let vistaRuta = null;      // { id, modo: 'cargar' | 'vuelta' }
 let conMov = new Set();    // pedidos que ya descontaron stock con la forma anterior
 let hojaElegido = '';
@@ -1410,25 +1407,6 @@ function cajasPed(p) {
     : prepararLineas(p).out.map(x => ({ cantidad: x.pedida, medida: x.medida }));
   return l.reduce((a, x) => a + (x.medida === 'unidad' ? 0 : Number(x.cantidad) || 0), 0);
 }
-// v71 · todo lo que sube al camión sale de la bodega del camión (la Oficina),
-// sin importar en qué bodega esté trabajando el encargado. La elige la oficina
-// en Bodegas y productos › Portal de clientes; sin elegir, la que se llama
-// «Oficina». Solo si no hay ninguna, la de la ruta o la suya, como antes.
-let bodegaCamionId = null;
-async function buscarBodegaCamion() {
-  try {
-    const [cfg, bods] = await Promise.all([
-      leer('bod_config?select=clave,valor&clave=eq.bodega_clientes').catch(() => []),
-      leer('bod_bodegas?select=id,nombre,activa')
-    ]);
-    const vivas = bods.filter(b => b.activa !== false);
-    const elegida = cfg[0] && cfg[0].valor;
-    const b = vivas.find(x => elegida && String(x.id) === String(elegida)) ||
-              vivas.find(x => /oficina/i.test(String(x.nombre || '')));
-    return b ? b.id : null;
-  } catch (_) { return null; }
-}
-const bodegaDeRuta = r => bodegaCamionId || (r && r.bodega_id) || (miBodega && miBodega.id);
 // Una ruta publicada sigue «por salir» si le queda algo por entregar. Las
 // rutas de antes de la v64 quedaban publicadas para siempre aunque todo se
 // hubiera entregado: esas no se muestran.
@@ -1603,16 +1581,14 @@ function pedirSalio(id) {
   const r = rutaPorId(id); if (!r) return;
   const ps = paradasDe(r).filter(p => !entregadoYa(p));
   const suben = ps.filter(cargado), quedan = ps.filter(p => !cargado(p));
-  const aDescontar = suben.filter(p => !descontado(p));
-  const cajas = aDescontar.reduce((a, p) => a + cajasPed(p), 0);
+  const cajas = suben.reduce((a, p) => a + cajasPed(p), 0);
   hoja(`<h3>¿Salió el ${nomCamion(r.camion)}?</h3>
     <div class="aviso a-verde">✔ Suben ${suben.length} parada${suben.length === 1 ? '' : 's'}.</div>
-    ${aDescontar.length ? `<div class="aviso a-mora">📦 Se descuentan ${num(cajas)} cajas de ${esc(nombreBodegaB(bodegaDeRuta(r)))}.</div>` : ''}
+    ${cajas ? `<div class="aviso a-mora">📦 Suben ${num(cajas)} cajas. El stock lo descuenta la oficina al marcar cada pedido entregado.</div>` : ''}
     ${quedan.length ? `<div class="aviso a-naranjo">↩️ No subió: ${quedan.map(p => esc(p.emp)).join(', ')}. Vuelve a la oficina para que decida.</div>` : ''}
     <button class="b b-mora" id="hoja-ok" onclick="confirmarSalio(${r.id})">🚚 Sí, salió</button>
     <button class="b b-gris" onclick="cerrarHoja()">Volver</button>`);
 }
-function nombreBodegaB(id) { const b = bodegas.find(x => String(x.id) === String(id)); return b ? b.nombre : 'la bodega'; }
 
 async function confirmarSalio(id) {
   const r = rutaPorId(id); if (!r) return;
@@ -1620,35 +1596,10 @@ async function confirmarSalio(id) {
   ok.innerHTML = '<span class="sp"></span>Guardando...'; ok.disabled = true;
   const ps = paradasDe(r).filter(p => !entregadoYa(p));
   const suben = ps.filter(cargado), quedan = ps.filter(p => !cargado(p));
-  const salidas = motivos.filter(m => m.activo && m.tipo === 'salida');
-  const venta = salidas.find(m => m.es_venta);
-  const sinVenta = salidas.find(m => !m.es_venta && !m.es_perdida);
-  const filas = [];
-  suben.filter(p => !descontado(p) && Array.isArray(p.carga)).forEach(p => p.carga.forEach(l => {
-    if (!(Number(l.cantidad) > 0)) return;
-    // Una línea de muestra o un pedido sin cobro no es venta: lleva su motivo.
-    const mot = (l.muestra || !esVentaB(p)) ? (sinVenta || venta) : (venta || sinVenta);
-    filas.push({
-      tipo: 'salida', fecha: hoyISO(), producto_id: l.producto_id, bodega_id: bodegaDeRuta(r),
-      cantidad: Number(l.cantidad), medida: l.medida === 'unidad' ? 'unidad' : 'caja',
-      motivo_id: mot ? mot.id : null,
-      doc: String(p.factura_num || '').trim() || null, pedido_id: p.id, usuario: quien,
-      nota: `Salió en el ${nomCamion(r.camion)} · ${p.emp}` +
-        (l.pedida != null && Math.abs(Number(l.cantidad) - Number(l.pedida)) > 0.001
-          ? ` · pedían ${num(l.pedida)}, subieron ${num(l.cantidad)}` : '')
-    });
-  }));
-  if (filas.length && !venta && !sinVenta) {
-    cerrarHoja();
-    return av('aviso-global', 'La oficina no tiene motivos de salida configurados. Avísales antes de marcar «Salió».', 'rojo');
-  }
-  // El stock PRIMERO. Si falla, no cambió nada y se puede reintentar.
-  try { if (filas.length) await crear('bod_movimientos', filas); }
-  catch (e) {
-    cerrarHoja();
-    return av('aviso-global', '<b>No se pudo descontar el stock.</b> ' + esc(e.message) +
-      '<br>No cambió nada: puedes volver a marcar «Salió».', 'rojo');
-  }
+  // v73 · «Salió» ya no descuenta stock: solo informa qué subió y deja los
+  // pedidos en ruta. La oficina descuenta cada pedido al marcarlo Entregado,
+  // con la bodega que definió para cada producto. Así el stock se mueve en un
+  // solo momento y lo decide la oficina.
   const malos = [];
   for (const p of suben) if (p.estado !== 'en-ruta') {
     try { await actualizar(`pedidos?id=eq.${p.id}`, { estado: 'en-ruta' }); } catch (_) { malos.push(p.emp); }
@@ -1663,10 +1614,10 @@ async function confirmarSalio(id) {
   cerrarHoja();
   vistaRuta = null;
   await cargarTodo();
-  if (malos.length) av('aviso-global', 'El stock se descontó, pero no quedó marcado: ' + malos.map(esc).join(', ') +
+  if (malos.length) av('aviso-global', 'No quedó marcado: ' + malos.map(esc).join(', ') +
     (errRuta ? '<br><small>' + esc(errRuta) + '</small>' : '') + '<br>Avisa a la oficina.', 'naranjo');
   ir('ruta');
-  listo('Salió el ' + nomCamion(r.camion), filas.length ? 'El stock ya se descontó' : '', null);
+  listo('Salió el ' + nomCamion(r.camion), 'La oficina descuenta el stock al marcar cada pedido entregado', null);
 }
 
 // ── No salió ──
@@ -2113,7 +2064,6 @@ async function guardarMov() {
     (async () => {
       try {
         miBodega = await buscarBodega();
-        bodegaCamionId = await buscarBodegaCamion();
         if (!miBodega) throw new Error('sin bodega');
         document.getElementById('p-login').style.display = 'none';
         document.getElementById('app').style.display = 'block';
