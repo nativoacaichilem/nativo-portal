@@ -8369,9 +8369,11 @@ async function crearEnBodega(e) {
   if (!bodListo) await cargarBodega();
   if (enBodega(e)) return false;
   const cat = CATS.find(c => c.id === e.cat);
+  // Los códigos de barras no se mandan: la base los exige como texto y los
+  // deja vacíos por su cuenta (igual que Bodega y Producción al crear).
   await sbSend(T_BOD_P, 'POST', {
     nombre: e.n, formato: e.f || null, familia: cat ? cat.label : null, unidad: 'un',
-    unidades_caja: Number(e.u) > 1 ? Number(e.u) : 1, costo: null, ean: null, ean_caja: null,
+    unidades_caja: Number(e.u) > 1 ? Number(e.u) : 1, costo: null,
     materia_prima: false, congelado: false, activo: true
   });
   await cargarBodega(true);

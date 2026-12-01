@@ -941,7 +941,13 @@ function verAcceso(v) {
   VISTAS.forEach(x => { document.getElementById('ac-' + x).hidden = x !== v; });
   avisoAcceso('');
   const foco = { nuevo: 'n-rut', rut: document.getElementById('r-rut').value ? 'r-pin' : 'r-rut', clave: 'c-pin' }[v];
-  if (foco) setTimeout(() => document.getElementById(foco).focus(), 50);
+  // v77 · el cursor va al primer campo solo si nadie está escribiendo ya en
+  // otro: antes podía moverse en medio de lo que se escribía en la clave, y
+  // esos números terminaban pegados al RUT («el dígito verificador no calza»).
+  if (foco) setTimeout(() => {
+    const a = document.activeElement;
+    if (!a || a === document.body || a.tagName === 'BUTTON') document.getElementById(foco).focus();
+  }, 50);
   window.scrollTo(0, 0);
 }
 function avisoAcceso(html) {
