@@ -3439,12 +3439,13 @@ function cambiarBodegaConteo() {
 // cero y sin mínimos, "solo los que tienen saldo o mínimo" no muestra nada y
 // parece que la pantalla estuviera rota. Cuando no hay nada que filtrar, se
 // muestran todos.
+// v78 · el conteo parte mostrando TODOS los productos. Antes la casilla «Solo
+// productos con saldo o mínimo» se marcaba sola apenas un producto de la
+// bodega tenía stock, y escondía los que el sistema cree que están en cero:
+// justo los que hay que contar para encontrar diferencias (con stock recién
+// cargado, se veía solo ese producto). La casilla queda para marcarla a mano.
 function ajustarFiltroConteo() {
-  const bid = Number(document.getElementById('c-bodega').value);
-  if (!bid) return;
-  const hayAlgo = productosVivos().some(p =>
-    saldoDe(bid, p.id) !== 0 || minimoDe(bid, p.id) !== null);
-  document.getElementById('c-solostock').checked = hayAlgo;
+  document.getElementById('c-solostock').checked = false;
 }
 
 function nombreCuadraturaPorOmision() {
