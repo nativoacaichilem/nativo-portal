@@ -774,8 +774,17 @@ async function cargarDisponibilidad() {
     precios = (d.precios && typeof d.precios === 'object' && !Array.isArray(d.precios)) ? d.precios : {};
     // v73 · los productos que creó la oficina y activó en este portal. Se
     // suman a su categoría, una sola vez.
+    //
+    // El panel (admin.html) todavía ofrece las categorías antiguas «Baldes
+    // Congelados» (baldes) y «Congelados Retail» (retail), que aquí se
+    // juntaron en una sola: `congelados`. Sin esta traducción un producto
+    // creado con cualquiera de las dos no calzaba con ninguna categoría y no
+    // aparecía en el portal, sin aviso. Una categoría que el portal no
+    // conozca va a la última, igual que en el panel, para que nunca se pierda.
+    const CAT_ALIAS = { baldes: 'congelados', retail: 'congelados' };
     (Array.isArray(d.extra) ? d.extra : []).forEach(e => {
-      const cat = CATS.find(c => c.id === e.cat);
+      const id = CAT_ALIAS[e.cat] || e.cat;
+      const cat = CATS.find(c => c.id === id) || CATS[CATS.length - 1];
       if (cat && e.n && !cat.items.some(it => normTxt(it.n) === normTxt(e.n)))
         cat.items.push({ n: e.n, f: e.f || '', ...(Number(e.u) > 1 ? { u: Number(e.u) } : {}) });
     });
