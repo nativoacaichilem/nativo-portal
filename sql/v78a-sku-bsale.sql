@@ -388,7 +388,9 @@ where b.clave = 'portal_disponibilidad';
 with
 esperado as (select * from v78_mapa),
 prod as (select id, nombre, sku from bod_productos),
-cfg as (select clave, valor::jsonb as v from bod_config)
+-- Solo los tres ajustes en JSON: otros (como la fecha de corte) son texto.
+cfg as (select clave, valor::jsonb as v from bod_config
+        where clave in ('productos_sku', 'portal_precios', 'portal_disponibilidad'))
 select 'SKU cargados en bodega' as revision,
        (select count(*) from esperado e join prod p on p.id = e.bodega_id and p.sku = e.sku)::text || ' de 84' as resultado,
        case when (select count(*) from esperado e join prod p on p.id = e.bodega_id and p.sku = e.sku) = 84 then 'OK' else 'REVISAR' end as estado

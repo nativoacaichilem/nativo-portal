@@ -126,7 +126,8 @@ select 'Los que no se renombraron (nombre o SKU cambiado entremedio)',
        case when exists (select 1 from v78b_nombres n join bod_productos p on p.id = n.id where p.nombre <> n.despues) then 'REVISAR' else 'OK' end
 union all
 select 'Productos creados desde el panel',
-       (select string_agg(e->>'n', ' · ') from bod_config, jsonb_array_elements(valor::jsonb) e where clave = 'productos_extra'),
+       (select string_agg(e->>'n', ' · ')
+          from jsonb_array_elements((select valor::jsonb from bod_config where clave = 'productos_extra')) e),
        'mirar';
 
 commit;
