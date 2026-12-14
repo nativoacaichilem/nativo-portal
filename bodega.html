@@ -1045,7 +1045,7 @@ tbody tr:hover td{background:#faf6ff}
     <h3 id="pr-title">Nuevo producto</h3>
     <div id="pr-alert"></div>
     <div class="f1"><label for="pr-nombre">Nombre *</label>
-      <input type="text" id="pr-nombre" placeholder="Ej: Balde Acai Nativo" oninput="prSugerirFrio()"></div>
+      <input type="text" id="pr-nombre" placeholder="Ej: Balde Açaí Nativo 3,6 L" oninput="prSugerirFrio()"></div>
     <div class="fg3">
       <div><label for="pr-formato">Formato</label>
         <input type="text" id="pr-formato" placeholder="Ej: 3,6 L"></div>
@@ -1071,6 +1071,14 @@ tbody tr:hover td{background:#faf6ff}
         <input type="number" id="pr-costo" min="0" step="1" placeholder="Opcional">
         <div class="hint">Solo para valorizar el inventario y las pérdidas.</div></div>
     </div>
+    <!-- v78 · el SKU de Bsale. Es lo que une este producto con el catálogo
+         del portal y con los pedidos: con él se puede cambiar el nombre sin
+         que deje de descontarse al entregar. Va aparte de los códigos de
+         barras, que tienen otro uso (pistolear). -->
+    <div class="f1"><label for="pr-sku">SKU de Bsale</label>
+      <input type="text" id="pr-sku" maxlength="40" autocomplete="off" placeholder="El código con que se factura en Bsale">
+      <div class="hint" style="display:block">Une este producto con el portal y los pedidos. Debe ser
+        el mismo que en Bsale y en Portal de clientes › Qué se puede pedir.</div></div>
     <!-- Los códigos de barras. Son lo que permite pistolear en la bodega, y
          están separados a propósito: con dos códigos el sistema sabe si lo
          que se escaneó fue una caja o una unidad sin preguntárselo a nadie. -->
@@ -4241,7 +4249,7 @@ function renderProductos() {
   const verInact = document.getElementById('p-inactivos').checked;
   const lista = productos.filter(p => {
     if (!verInact && p.activo === false) return false;
-    if (q && !(p.nombre + ' ' + (p.formato || '') + ' ' + (p.familia || '')).toLowerCase().includes(q)) return false;
+    if (q && !(p.nombre + ' ' + (p.formato || '') + ' ' + (p.familia || '') + ' ' + (p.sku || '')).toLowerCase().includes(q)) return false;
     return true;
   });
   const t = document.getElementById('tabla-productos');
@@ -4261,7 +4269,7 @@ function renderProductos() {
         <div class="sub">${esc(p.formato || '')}${
           Number(p.unidades_caja) > 1 ? ' · caja de ' + num(p.unidades_caja) : ''
         }${p.activo === false ? ' · inactivo' : ''}</div></td>
-      <td><div class="cods">${botonCod(p.ean_caja, '📦')}${botonCod(p.ean, '🔹')}${!p.ean && !p.ean_caja ? '<span class="sub">—</span>' : ''}</div></td>
+      <td><div class="cods">${botonCod(p.sku, '🏷️')}${botonCod(p.ean_caja, '📦')}${botonCod(p.ean, '🔹')}${!p.sku && !p.ean && !p.ean_caja ? '<span class="sub">—</span>' : ''}</div></td>
       <td>${p.familia ? `<span class="chip">${esc(p.familia)}</span>` : '—'}
         ${esFrio(p) ? '<span class="badge badge-frio" style="margin-left:4px">frío</span>' : ''}</td>
       <td>${esc(p.unidad || 'un')}</td>
@@ -4287,6 +4295,7 @@ function abrirProducto(id) {
   document.getElementById('pr-materia').checked = p ? !!p.materia_prima : false;
   document.getElementById('pr-ean').value      = p ? (p.ean || '') : '';
   document.getElementById('pr-ean-caja').value = p ? (p.ean_caja || '') : '';
+  document.getElementById('pr-sku').value = p ? (p.sku || '') : '';
   prRevisarCodigo(document.getElementById('pr-ean'), 'pr-ean-msg');
   prRevisarCodigo(document.getElementById('pr-ean-caja'), 'pr-ean-caja-msg');
   frioTocado = !!p;    // en uno existente manda lo guardado, no la sugerencia
@@ -4374,6 +4383,17 @@ async function guardarProducto() {
     return alerta('pr-alert', 'La caja y la unidad no pueden tener el mismo código: ' +
       'es justo lo que permite saber cuál se escaneó.', 'ae');
 
+  // v78 · el SKU de Bsale: sin espacios, y no puede estar en otro producto.
+  const sku = document.getElementById('pr-sku').value.replace(/\s+/g, '').slice(0, 40);
+  const previo = productoEdit ? productos.find(p => p.id === productoEdit) : null;
+  const skuAntes = previo ? String(previo.sku || '') : '';
+  const otro = sku && productos.find(p => p.id !== productoEdit && mismoSku(p.sku, sku));
+  if (otro) return alerta('pr-alert', `El SKU ${esc(sku)} ya lo tiene <b>${esc(otro.nombre)}</b>. ` +
+    'Cada SKU va en un solo producto.', 'ae');
+  if ((sku || skuAntes) && !hayColumnaSku())
+    return alerta('pr-alert', 'La base todavía no tiene el campo SKU: falta correr ' +
+      '<span class="mono">sql/v78a-sku-bsale.sql</span> en Supabase.', 'ae');
+
   const fila = { nombre, formato: formato || null,
     familia: document.getElementById('pr-familia').value.trim() || null,
     unidad: document.getElementById('pr-unidad').value,
@@ -4383,6 +4403,9 @@ async function guardarProducto() {
     materia_prima: document.getElementById('pr-materia').checked,
     congelado: document.getElementById('pr-frio').checked,
     activo: document.getElementById('pr-activo').checked };
+  // Solo si la base ya tiene la columna: si no, mandar `sku` haría fallar el
+  // guardado de cualquier producto.
+  if (hayColumnaSku()) fila.sku = sku || null;
 
   const b = document.getElementById('pr-guardar');
   b.disabled = true; b.innerHTML = '<span class="sp"></span>Guardando…';
@@ -4390,10 +4413,65 @@ async function guardarProducto() {
     if (productoEdit) await sbSend(`${T_PRO}?id=eq.${productoEdit}`, 'PATCH', fila);
     else await sbSend(T_PRO, 'POST', fila);
     cerrar('mod-producto'); toast('Producto guardado');
+    // El diccionario del portal sigue al SKU: si no, el catálogo quedaría
+    // apuntando al SKU anterior y el pedido dejaría de encontrar el producto.
+    if (sku !== skuAntes || (sku && previo && previo.nombre !== nombre)) {
+      try { await skuAlDiccionario(nombre, previo ? previo.nombre : '', skuAntes, sku); }
+      catch (e) { toast('El producto se guardó, pero no se pudo actualizar el SKU del portal: ' + e.message, true); }
+    }
     await cargarTodo();
   } catch (e) {
-    alerta('pr-alert', 'No se pudo guardar: ' + esc(e.message), 'ae');
+    const msg = /23505|bod_productos_sku_unico|duplicate/i.test(String(e.message))
+      ? 'Ese SKU ya lo tiene otro producto de bodega.' : esc(e.message);
+    alerta('pr-alert', 'No se pudo guardar: ' + msg, 'ae');
   } finally { b.disabled = false; b.innerHTML = 'Guardar'; }
+}
+
+// ══════════════════════════════════════════════════════════════
+//  SKU DE BSALE (v78)
+//
+//  El SKU une tres cosas: el producto en Bsale, el del catálogo del portal y
+//  el de bodega. Los pedidos guardan solo el nombre, así que el panel usa un
+//  diccionario nombre → SKU (bod_config, `productos_sku`) que conoce el
+//  nombre actual de cada producto y los anteriores. Con eso, cambiar un
+//  nombre ya no rompe el descuento al entregar.
+// ══════════════════════════════════════════════════════════════
+const normSku = s => String(s == null ? '' : s).trim().toUpperCase();
+const mismoSku = (a, b) => !!normSku(a) && normSku(a) === normSku(b);
+const normNom = t => String(t == null ? '' : t).trim().toLowerCase().replace(/\s+/g, ' ');
+// La columna existe si los productos que llegaron la traen (se leen con *).
+const hayColumnaSku = () => productos.some(p => Object.prototype.hasOwnProperty.call(p, 'sku'));
+
+let skusDic = null;   // nombre en minúsculas → SKU; null = sin leer
+async function leerSkusDic() {
+  try {
+    const f = (await sbJson('bod_config?select=clave,valor&clave=eq.productos_sku'))[0];
+    const v = JSON.parse((f && f.valor) || '{}') || {};
+    skusDic = (typeof v === 'object' && !Array.isArray(v)) ? v : {};
+    return !!f;
+  } catch (_) { skusDic = skusDic || {}; return null; }
+}
+
+// Al cambiar el SKU de un producto en bodega, los nombres que apuntaban al
+// SKU anterior pasan al nuevo; y el nombre de bodega se suma al diccionario,
+// así los traslados y pedidos de producción, que se escriben con ese
+// nombre, también lo encuentran.
+async function skuAlDiccionario(nombre, nombreAntes, antes, ahora) {
+  const hay = await leerSkusDic();
+  if (hay === null) throw new Error('no se pudo leer el diccionario de SKU');
+  const d = { ...skusDic };
+  if (antes) Object.keys(d).forEach(k => {
+    if (!mismoSku(d[k], antes)) return;
+    if (ahora) d[k] = ahora; else delete d[k];
+  });
+  if (ahora) {
+    if (!d[normNom(nombre)]) d[normNom(nombre)] = ahora;
+    if (nombreAntes && !d[normNom(nombreAntes)]) d[normNom(nombreAntes)] = ahora;
+  }
+  const fila = { valor: JSON.stringify(d), quien: 'Bodega · SKU de productos' };
+  if (hay) await sbSend('bod_config?clave=eq.productos_sku', 'PATCH', fila);
+  else await sbSend('bod_config', 'POST', { clave: 'productos_sku', ...fila });
+  skusDic = d;
 }
 
 function pedirBorrarProducto(id) {
@@ -4673,53 +4751,53 @@ function pedirBorrarMotivo(id) {
 //  escribir 78 productos a mano y evita que los nombres se separen.
 // ══════════════════════════════════════════════════════════════
 const CATALOGO = [
-  ['Baldes Congelados', 'un', [['Balde Acai Nativo','3,6 L'],['Balde Pitaya Blue Monkey','3,6 L'],
-    ['Balde Pitaya Zero Blue Monkey','5 L'],
-    ['Acai Puro Blue Monkey','60×100 g · 6 kg'],['Pitaya Puro Blue Monkey','60×100 g · 6 kg'],
-    ['Balde Acai Blue Monkey','3,6 L'],['Balde Acai Zero Blue Monkey','5 L'],
-    ['Balde Pistacho Soft Blue Monkey','5 L'],
-    ['Balde Mango Soft Blue Monkey','5 L'],['Balde Maracuya Soft Blue Monkey','5 L'],
-    ['Balde Acai Riva','3,6 L'],['Balde Yoghurt Griego Soft Blue Monkey','5 L']]],
+  ['Baldes Congelados', 'un', [['Balde Açaí Nativo 3,6 L','3,6 L'],['Balde Pitaya Blue Monkey 3,6 L','3,6 L'],
+    ['Balde Pitaya Zero Blue Monkey 5 L','5 L'],
+    ['Pulpa Açaí Blue Monkey 60x100 g (6 kg)','60×100 g · 6 kg'],['Pulpa Pitaya Blue Monkey 60x100 g (6 kg)','60×100 g · 6 kg'],
+    ['Balde Açaí Blue Monkey 3,6 L','3,6 L'],['Balde Açaí Zero Blue Monkey 5 L','5 L'],
+    ['Balde Pistacho Soft Blue Monkey 5 L','5 L'],
+    ['Balde Mango Soft Blue Monkey 5 L','5 L'],['Balde Maracuyá Soft Blue Monkey 5 L','5 L'],
+    ['Balde Açaí Riva 3,6 L','3,6 L'],['Balde Yoghurt Griego Soft Blue Monkey 5 L','5 L']]],
   // El tercer valor es cuántas unidades trae la caja. Estos tres se venden
   // también suelto por la página web, así que la unidad base es el pote.
-  ['Congelados Retail', 'un', [['Scoopable Acai','500 ml', 12],
-    ['Acai Fused','4×100 g', 15],
-    ['Acai Puro','4×100 g', 15]]],
-  ['Frutos Secos & Toppings', 'un', [['Cacao Nibs','0,1 kg'],['Castañas de caju','2 kg'],
-    ['Avellana europea tostada','2 kg'],['Nueces cuarto','2 kg'],['Almendra Laminada','2 kg'],
-    ['Oreo molidas','4 kg'],['Avena integral','2 kg'],['Chia','2 kg'],['Coco laminado','2 kg'],
-    ['Coco rallado','2 kg'],['Colageno hidrolizado puro','1 kg'],['Proteina vegana (arveja)','1 kg'],
-    ['Proteina normal (sin sabor)','0,66 kg'],['Chip de chocolate 60%','0,25 kg'],['Maní','2 kg'],
-    ['Pacoquita','100 un'],['Leche nido entera','1,1 kg']]],
-  ['Salsas & Otros', 'un', [['Mantequilla de almendra','1 kg'],['Mantequilla de mani','1 kg'],
-    ['Mantequilla de pistachos','1 kg'],['Nutella','3 kg'],['Miel','1 kg'],
-    ['Leche condensada','6 kg'],['Crema Oreo Zero','3 kg']]],
-  ['Granolas & Crumbles', 'un', [['Crumbole Clásico','3,5 kg'],['Granola Avena Miel','2 kg'],
-    ['Granola Cacao Dulce','2 kg'],['Granola Zero','1 kg']]],
-  ['Te Matcha', 'un', [['Te Matcha','1 kg']]],
-  ['Vasos & Tapas', 'un', [['Pote blanco 8 oz con impresion 360° Modelo: Blue monkey','50 un'],
-    ['Pote blanco 8 oz con impresion 360° Modelo: Nativo','50 un'],['Vaso Go Nativo (9 oz)','50 un'],
-    ['Vaso Classic Nativo (12 oz)','50 un'],['Vaso Power Nativo (16 oz)','50 un'],
-    ['Vaso Full Nativo (24 oz)','50 un'],['Vaso Go Blue Monkey (9 oz)','50 un'],
-    ['Vaso Classic Blue Monkey (12 oz)','50 un'],['Vaso Power Blue Monkey (16 oz)','50 un'],
-    ['Vaso Full Blue Monkey (24 oz)','50 un'],['Vaso Compostable (8 oz del dia)','100 un'],
-    ['Tapa Plana Vaso 9 oz','100 un'],['Tapa Plana Vaso 12 oz','100 un'],
-    ['Tapa Plana Vaso 16 oz','100 un'],['Tapa Plana Vaso 24 oz','100 un'],
-    ['Tapa Domo Vaso 9 oz','100 un'],['Tapa Domo Vaso 12 oz','100 un'],
-    ['Tapa Domo Vaso 16 oz','100 un'],['Tapa Domo Vaso 24 oz','100 un'],
-    ['Vaso Sellable 250 ml','50 un'],['Vaso Sellable 330 ml','50 un'],
-    ['Vaso Sellable 500 ml','50 un'],['Vaso Sellable 650 ml','50 un'],
-    ['Vaso Kraft Doble Capa Liso 8 oz','25 un'],['Vaso Kraft Doble Capa Liso 12 oz','25 un'],
-    ['Vaso Negro Ripple 8 oz','25 un'],['Vaso Negro Ripple 12 oz','25 un'],
-    ['Cuchara Plastica Desechable Te/Café','100 un'],
-    ['Tapa PS 80 mm para vasos 8 oz (Te/Café)','50 un'],
-    ['Tapa PS 90 mm para vasos 12 oz (Te/Café)','50 un']]],
-  ['Natural Bars', 'caja', [['Barra Cereal Almendra (1 caja)','16 un'],
-    ['Barra Cereal Arándano (1 caja)','16 un'],['Barra Cereal Chocolate (1 caja)','16 un'],
-    ['Barra Strong Chocolate (1 caja)','12 un'],['Barra Strong Clasica (1 caja)','12 un'],
-    ['Barra Best Caramelo (1 caja)','10 un'],['Barra Best Frutos Rojos (1 caja)','10 un'],
-    ['Alfajor Granola Blanco (1 caja)','8 un'],['Alfajor Raw Blanco (1 caja)','8 un'],
-    ['Alfajor Raw Negro (1 caja)','8 un']]]
+  ['Congelados Retail', 'un', [['Scoopable Açaí Nativo 500 ml','500 ml', 12],
+    ['Açaí Fused Nativo 4x100 g','4×100 g', 15],
+    ['Açaí Puro Nativo 4x100 g','4×100 g', 15]]],
+  ['Frutos Secos & Toppings', 'un', [['Cacao Nibs 100 g','0,1 kg'],['Castañas de Cajú 2 kg','2 kg'],
+    ['Avellana Europea Tostada 2 kg','2 kg'],['Nueces Cuarto 2 kg','2 kg'],['Almendra Laminada 2 kg','2 kg'],
+    ['Oreo Molidas 4 kg','4 kg'],['Avena Integral 2 kg','2 kg'],['Chía 2 kg','2 kg'],['Coco Laminado 2 kg','2 kg'],
+    ['Coco Rallado 2 kg','2 kg'],['Colágeno Hidrolizado Puro 1 kg','1 kg'],['Proteína Vegana de Arveja 1 kg','1 kg'],
+    ['Proteína Normal sin Sabor 660 g','0,66 kg'],['Chips de Chocolate 60% 250 g','0,25 kg'],['Maní 2 kg','2 kg'],
+    ['Paçoquita 100 un','100 un'],['Leche Nido Entera 1,1 kg','1,1 kg']]],
+  ['Salsas & Otros', 'un', [['Mantequilla de Almendra 1 kg','1 kg'],['Mantequilla de Maní 1 kg','1 kg'],
+    ['Mantequilla de Pistacho 1 kg','1 kg'],['Nutella 3 kg','3 kg'],['Miel 1 kg','1 kg'],
+    ['Leche Condensada 6 kg','6 kg'],['Salsa Oreo Zero 3 kg','3 kg']]],
+  ['Granolas & Crumbles', 'un', [['Crumble Clásico 3,5 kg','3,5 kg'],['Granola Avena Miel 2 kg','2 kg'],
+    ['Granola Cacao Dulce 2 kg','2 kg'],['Granola Zero 1 kg','1 kg']]],
+  ['Te Matcha', 'un', [['Té Matcha 1 kg','1 kg']]],
+  ['Vasos & Tapas', 'un', [['Pote Blanco 8 oz Impreso Blue Monkey (Griego)','50 un'],
+    ['Pote Blanco 8 oz Impreso Nativo (Griego)','50 un'],['Vaso PET Nativo 9 oz (Go)','50 un'],
+    ['Vaso PET Nativo 12 oz (Classic)','50 un'],['Vaso PET Nativo 16 oz (Power)','50 un'],
+    ['Vaso PET Nativo 24 oz (Full)','50 un'],['Vaso PET Blue Monkey 9 oz (Go)','50 un'],
+    ['Vaso PET Blue Monkey 12 oz (Classic)','50 un'],['Vaso PET Blue Monkey 16 oz (Power)','50 un'],
+    ['Vaso PET Blue Monkey 24 oz (Full)','50 un'],['Vaso PET con Logo 8 oz (aplastado)','100 un'],
+    ['Tapa Plana Vaso PET 9 oz','100 un'],['Tapa Plana Vaso PET 12 oz','100 un'],
+    ['Tapa Plana Vaso PET 16 oz','100 un'],['Tapa Plana Vaso PET 24 oz','100 un'],
+    ['Tapa Domo Vaso PET 9 oz','100 un'],['Tapa Domo Vaso PET 12 oz','100 un'],
+    ['Tapa Domo Vaso PET 16 oz','100 un'],['Tapa Domo Vaso PET 24 oz','100 un'],
+    ['Vaso Sellable con Tapa 250 ml (A-8)','50 un'],['Vaso Sellable con Tapa 330 ml (A-9)','50 un'],
+    ['Vaso Sellable con Tapa 500 ml (A-2)','50 un'],['Vaso Sellable con Tapa 650 ml (A-6)','50 un'],
+    ['Vaso Kraft Doble Capa Liso 8 oz (café)','25 un'],['Vaso Kraft Doble Capa Liso 12 oz (café)','25 un'],
+    ['Vaso Negro Ripple 8 oz (café)','25 un'],['Vaso Negro Ripple 12 oz (café)','25 un'],
+    ['Cuchara Plástica Té/Café 100 un','100 un'],
+    ['Tapa PS 80 mm para Vaso 8 oz','50 un'],
+    ['Tapa PS 90 mm para Vaso 12 oz','50 un']]],
+  ['Natural Bars', 'caja', [['Cereal Almendra Barra 45 gr – Caja x16','16 un'],
+    ['Cereal Arándano Barra 45 gr – Caja x16','16 un'],['Cereal Chocolate Barra 45 gr – Caja x16','16 un'],
+    ['Strong Chocolate Barra 40 gr – Caja x12','12 un'],['Strong Clasica Barra 40 gr – Caja x12','12 un'],
+    ['Best Caramelo Barra 60 gr – Caja x10','10 un'],['Best Frutos Rojos Barra 60 gr – Caja x10','10 un'],
+    ['Granola Blanco Alfajor 60 gr – Caja x8','8 un'],['Raw Blanco Alfajor 80 gr – Caja x8','8 un'],
+    ['Raw Negro Alfajor 80 gr – Caja x8','8 un']]]
 ];
 
 let imSel = new Set();
@@ -4772,7 +4850,13 @@ function unidadPorFamilia(fam) {
   return 'un';
 }
 
+// v78 · también cuenta como existente si en bodega hay un producto con el
+// SKU de ese nombre: el catálogo y bodega pueden llamarse distinto mientras
+// se ponen al día, y sin esto se ofrecería crear un duplicado.
+const skuDelCatalogo = nombre => (skusDic && skusDic[normNom(nombre)]) || '';
 function existeYa(nombre, formato) {
+  const sku = skuDelCatalogo(nombre);
+  if (sku && productos.some(p => mismoSku(p.sku, sku))) return true;
   return productos.some(p => p.nombre.toLowerCase() === nombre.toLowerCase() &&
     (p.formato || '').toLowerCase() === (formato || '').toLowerCase());
 }
@@ -4782,6 +4866,7 @@ async function abrirImportar() {
   document.getElementById('im-buscar').value = '';
   alerta('im-alert', '', 'ae');
   catPlano = null;
+  await leerSkusDic();
   renderImportar();
   abrir('mod-importar');
   const delPortal = await leerCatalogoDelPortal();
@@ -4836,10 +4921,17 @@ async function guardarImportar() {
   if (!imSel.size) return alerta('im-alert', 'No hay nada marcado.', 'ae');
   const filas = catalogoPlano()
     .filter(x => imSel.has(x.i) && !existeYa(x.n, x.f))
-    .map(x => ({ nombre: x.n, formato: x.f, familia: x.fam, unidad: x.un,
-                 unidades_caja: x.uc || 1, costo: null,
-                 congelado: /congelad/i.test(x.fam) || /^balde /i.test(x.n),
-                 activo: true }));
+    .map(x => {
+      const f = { nombre: x.n, formato: x.f, familia: x.fam, unidad: x.un,
+                  unidades_caja: x.uc || 1, costo: null,
+                  congelado: /congelad/i.test(x.fam) || /^balde /i.test(x.n),
+                  activo: true };
+      // v78 · nace con su SKU, si el catálogo lo tiene y la base ya tiene la
+      // columna. En todas las filas o en ninguna: la base exige que un envío
+      // de varias filas traiga las mismas columnas en cada una.
+      if (hayColumnaSku()) f.sku = skuDelCatalogo(x.n) || null;
+      return f;
+    });
   if (!filas.length) return alerta('im-alert', 'Todo lo marcado ya existía.', 'ae');
 
   const b = document.getElementById('im-guardar');

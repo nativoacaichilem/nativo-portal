@@ -600,9 +600,33 @@ function leerLinea(texto) {
   };
 }
 
-// Igual que el descargo de admin.html: por nombre y formato; si el formato no
-// calza, basta el nombre; y si tampoco, el nombre antiguo.
-function buscarProducto(vivos, nombre, formato) {
+// v78 · el SKU de Bsale es lo que une el pedido con bodega. El pedido guarda
+// solo el texto («Nombre (formato) x3»), así que el paso intermedio es el
+// diccionario nombre → SKU (bod_config, `productos_sku`): tiene el nombre
+// actual de cada producto y también los anteriores, para que los pedidos ya
+// guardados se sigan encontrando después de un cambio de nombre.
+const normSku = s => String(s == null ? '' : s).trim().toUpperCase();
+function diccionarioSku(valor) {
+  const dic = new Map();
+  let obj = {};
+  try { obj = JSON.parse(valor || '{}') || {}; } catch (_) { return dic; }
+  if (typeof obj !== 'object' || Array.isArray(obj)) return dic;
+  for (const [k, v] of Object.entries(obj)) {
+    const s = normSku(v);
+    if (s) dic.set(normTxt(k), s);
+  }
+  return dic;
+}
+
+// Igual que el descargo de admin.html: primero por SKU; si el producto no
+// tiene SKU, por nombre y formato; si el formato no calza, basta el nombre;
+// y si tampoco, el nombre antiguo.
+function buscarProducto(vivos, nombre, formato, dic) {
+  const sku = dic ? dic.get(normTxt(nombre)) : '';
+  if (sku) {
+    const p = vivos.find(x => normSku(x.sku) === sku);
+    if (p) return p;
+  }
   const n = normTxt(nombre);
   const calza = x => normTxt(x.nombre) === n;
   let p = vivos.find(x => calza(x) && normTxt(x.formato || '') === normTxt(formato || ''));
@@ -632,7 +656,7 @@ function vendedoraPorSlug(valor, slug) {
 }
 
 async function leerConfigPortal(leer) {
-  const filas = await leer('bod_config?select=clave,valor&clave=in.(bodega_clientes,bodega_pichilemu,vendedoras_pichilemu,portal_disponibilidad,portal_calendario,portal_precios,productos_extra)')
+  const filas = await leer('bod_config?select=clave,valor&clave=in.(bodega_clientes,bodega_pichilemu,vendedoras_pichilemu,portal_disponibilidad,portal_calendario,portal_precios,productos_extra,productos_sku)')
     .catch(() => []);
   const conf = {};
   filas.forEach(f => { conf[f.clave] = f.valor == null ? '' : String(f.valor); });
@@ -770,18 +794,21 @@ async function stockBodega(SB_URL, SB_KEY, canal) {
 
   const [saldos, productos, pendientes] = await Promise.all([
     leer(`bod_saldos?select=producto_id,saldo,unidades_caja&bodega_id=eq.${encodeURIComponent(bod.id)}`),
-    leer('bod_productos?select=id,nombre,formato,unidades_caja,activo'),
+    // `select=*` y no la lista de columnas: así, si el SQL de la v78 (la
+    // columna `sku`) todavía no se corrió, esto sigue funcionando por nombre.
+    leer('bod_productos?select=*'),
     pedidosQueReservan(leer, canal)
   ]);
 
   const vivos = productos.filter(p => p.activo !== false);
   const saldoPor = new Map(saldos.map(s => [String(s.producto_id), s]));
+  const dic = diccionarioSku(conf.productos_sku);
 
   const reservado = new Map();   // producto → unidades base comprometidas
   pendientes.forEach(p => separarDetalle(p.detalle).forEach(txt => {
     const L = leerLinea(txt);
     if (!L || !L.cantidad) return;
-    const prod = buscarProducto(vivos, L.nombre, L.formato);
+    const prod = buscarProducto(vivos, L.nombre, L.formato, dic);
     if (!prod) return;
     const s = saldoPor.get(String(prod.id));
     const u = L.medida === 'unidad' ? L.cantidad : L.cantidad * factorCaja(prod, s);
@@ -793,6 +820,9 @@ async function stockBodega(SB_URL, SB_KEY, canal) {
     const f = factorCaja(p, s);
     const neto = (s ? Number(s.saldo) || 0 : 0) - (reservado.get(String(p.id)) || 0);
     return {
+      // v78 · el panel une cada producto del catálogo con esta lista por SKU.
+      id: p.id,
+      sku: p.sku || '',
       nombre: p.nombre,
       formato: p.formato || '',
       disponible: Math.max(0, Math.floor((neto + 1e-9) / f)),
@@ -1094,7 +1124,7 @@ export default {
       return json({
         // Qué versión está desplegada. Varias veces el problema fue que lo
         // que corría no era lo que se creía: con esto se ve de un vistazo.
-        version: 'v73 · productos creados y descuento de bodega al entregar',
+        version: 'v78 · unión con bodega por SKU de Bsale',
         ok: !!key && !!env.ADMIN_TOKEN,
         supabase_url: !!(env.SUPABASE_URL || env.SB_URL || env.SUPABASE_PROJECT_URL) ? 'configurada' : 'por omisión',
         supabase_key: key ? 'configurada' : 'FALTA',
