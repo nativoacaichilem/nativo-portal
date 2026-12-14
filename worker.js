@@ -60,7 +60,10 @@ const TABLAS = new Set([
   // La sala de producción: lo que fabrica y hay que ir a buscar.
   'prod_lotes',
   // Las máquinas: modelos, unidades, colocaciones y precios ofrecidos.
-  'maq_modelos', 'maq_unidades', 'maq_colocaciones', 'maq_precios'
+  'maq_modelos', 'maq_unidades', 'maq_colocaciones', 'maq_precios',
+  // v66 · lo que crean los clientes en el portal: sus datos de facturación y
+  // sus direcciones de despacho. Aparte de `clientes` y `sucursales`.
+  'portal_clientes', 'portal_direcciones'
 ]);
 
 const ORIGENES = [
@@ -84,7 +87,15 @@ const CAMPOS_PUBLICOS = {
   // el Worker lo cambia por `canal` y `vendedora` antes de guardar, buscando
   // el código en la lista que mantiene la oficina. Así un cliente no puede
   // escribir el nombre de una vendedora a mano y asignarle una venta.
-  pichilemu: 60
+  pichilemu: 60,
+  // v66 · el RUT del perfil y la dirección elegida. Tampoco son columnas: el
+  // Worker los cambia por los datos guardados del cliente (empresa, RUT,
+  // dirección, contacto), así que lo que escriba el navegador no manda.
+  portal_rut:       20,
+  portal_direccion: 20,
+  // v69 · la clave del perfil. Tampoco se guarda en el pedido: solo sirve
+  // para comprobar que quien pide es la empresa dueña del perfil.
+  portal_pin:       4
 };
 
 // Los dos únicos modos de entrega. Cualquier otro valor se trata como despacho.
@@ -94,7 +105,7 @@ const ENTREGAS = new Set(['despacho', 'retiro']);
 // rechazar el pedido. En `emp` o `detalle` un tipo inesperado significa que la
 // petición está mal armada y conviene rechazarla; en estos, no vale perder una
 // venta por un dato accesorio.
-const CAMPOS_OPCIONALES = new Set(['folio', 'entrega', 'mensaje', 'pichilemu']);
+const CAMPOS_OPCIONALES = new Set(['folio', 'entrega', 'mensaje', 'pichilemu', 'portal_rut', 'portal_direccion', 'portal_pin']);
 
 // Lo que el portal público NO decide, pase lo que pase.
 //
@@ -151,6 +162,15 @@ function frenoEn(mapa, tope, ip) {
   return marcas.length <= tope;
 }
 const frenoLocal = ip => frenoEn(VISTOS, TOPE_POR_MINUTO, ip);
+
+// v66 · el perfil de cliente del portal. Buscar por RUT tiene su propio tope,
+// y crear o quitar direcciones uno más bajo: nadie crea veinte direcciones
+// en un minuto, y así probar RUT al azar o llenar un perfil de basura deja de
+// ser gratis.
+const TOPE_PERFIL_POR_MINUTO   = 30;
+const TOPE_CAMBIOS_POR_MINUTO  = 12;
+const VISTOS_PERFIL  = new Map();
+const VISTOS_CAMBIOS = new Map();
 
 // ── helpers ───────────────────────────────────────────────────
 const origenConocido = origin => !!origin && ORIGENES.includes(origin);
@@ -580,9 +600,33 @@ function leerLinea(texto) {
   };
 }
 
-// Igual que el descargo de admin.html: por nombre y formato; si el formato no
-// calza, basta el nombre; y si tampoco, el nombre antiguo.
-function buscarProducto(vivos, nombre, formato) {
+// v78 · el SKU de Bsale es lo que une el pedido con bodega. El pedido guarda
+// solo el texto («Nombre (formato) x3»), así que el paso intermedio es el
+// diccionario nombre → SKU (bod_config, `productos_sku`): tiene el nombre
+// actual de cada producto y también los anteriores, para que los pedidos ya
+// guardados se sigan encontrando después de un cambio de nombre.
+const normSku = s => String(s == null ? '' : s).trim().toUpperCase();
+function diccionarioSku(valor) {
+  const dic = new Map();
+  let obj = {};
+  try { obj = JSON.parse(valor || '{}') || {}; } catch (_) { return dic; }
+  if (typeof obj !== 'object' || Array.isArray(obj)) return dic;
+  for (const [k, v] of Object.entries(obj)) {
+    const s = normSku(v);
+    if (s) dic.set(normTxt(k), s);
+  }
+  return dic;
+}
+
+// Igual que el descargo de admin.html: primero por SKU; si el producto no
+// tiene SKU, por nombre y formato; si el formato no calza, basta el nombre;
+// y si tampoco, el nombre antiguo.
+function buscarProducto(vivos, nombre, formato, dic) {
+  const sku = dic ? dic.get(normTxt(nombre)) : '';
+  if (sku) {
+    const p = vivos.find(x => normSku(x.sku) === sku);
+    if (p) return p;
+  }
   const n = normTxt(nombre);
   const calza = x => normTxt(x.nombre) === n;
   let p = vivos.find(x => calza(x) && normTxt(x.formato || '') === normTxt(formato || ''));
@@ -612,7 +656,7 @@ function vendedoraPorSlug(valor, slug) {
 }
 
 async function leerConfigPortal(leer) {
-  const filas = await leer('bod_config?select=clave,valor&clave=in.(bodega_clientes,bodega_pichilemu,vendedoras_pichilemu,portal_disponibilidad)')
+  const filas = await leer('bod_config?select=clave,valor&clave=in.(bodega_clientes,bodega_pichilemu,vendedoras_pichilemu,portal_disponibilidad,portal_calendario,portal_precios,productos_extra,productos_sku)')
     .catch(() => []);
   const conf = {};
   filas.forEach(f => { conf[f.clave] = f.valor == null ? '' : String(f.valor); });
@@ -635,9 +679,11 @@ async function pedidosQueReservan(leer, canal) {
   }
   // Reservan las ventas, las muestras y la materia prima que se lleva a la
   // sala: todo eso sale de bodega. No reservan las tareas (no llevan
-  // producto) ni el retiro de un lote, que trae producto en vez de llevárselo.
+  // producto), el retiro de un lote (trae producto en vez de llevárselo) ni
+  // los traslados entre bodegas (v71): esos se cuentan en el libro cuando la
+  // oficina registra la recepción.
   const retiroLote = p => p.tipo === 'produccion' && /·\s*RETIRO$/i.test(String(p.emp || ''));
-  filas = filas.filter(p => !['tarea', 'merma'].includes(String(p.tipo || 'venta')) && !retiroLote(p));
+  filas = filas.filter(p => !['tarea', 'merma', 'traslado'].includes(String(p.tipo || 'venta')) && !retiroLote(p));
   if (!filas.length) return [];
 
   // Un pedido al que ya se le descontó bodega a mano no reserva: su producto
@@ -651,6 +697,59 @@ async function pedidosQueReservan(leer, canal) {
     } catch (_) { /* sin el libro, se reserva igual: es lo conservador */ }
   }
   return filas.filter(p => !conMov.has(String(p.id)));
+}
+
+// v68 · los días de reparto que el portal muestra arriba. Los escribe la
+// oficina en el panel (Portal de clientes › Días de reparto) y se guardan en
+// bod_config, clave `portal_calendario`. Acá se limpian: solo los campos
+// conocidos, como texto y con largo máximo, porque el portal los muestra a
+// todos. Sin nada guardado, devuelve null y el portal usa su calendario de
+// fábrica.
+function calendarioLimpio(valor) {
+  if (!valor) return null;
+  let c;
+  try { c = JSON.parse(valor); } catch (_) { return null; }
+  if (!c || typeof c !== 'object' || Array.isArray(c)) return null;
+  const txt = (v, largo) => (typeof v === 'string' ? v : '').trim().slice(0, largo);
+  const dias = (Array.isArray(c.dias) ? c.dias : []).slice(0, 7)
+    .filter(d => d && typeof d === 'object')
+    .map(d => ({ dia: txt(d.dia, 20), zona: txt(d.zona, 60), comunas: txt(d.comunas, 300), aviso: d.aviso === true }))
+    .filter(d => d.dia && (d.zona || d.comunas));
+  return { visible: c.visible !== false, mensaje: txt(c.mensaje, 600), recordatorio: txt(c.recordatorio, 200), dias };
+}
+
+// v70 · los precios netos que el portal muestra junto a cada producto. Los
+// pone la oficina en el panel (Portal de clientes › Qué se puede pedir) y se
+// guardan en bod_config, clave `portal_precios`, como texto JSON:
+//   {"balde acai nativo": 24990, "granola zero": 8990}
+// La llave es el nombre del producto en el catálogo, en minúsculas, igual
+// que la disponibilidad. Solo pasan números enteros positivos: un producto
+// sin precio, o con algo raro, simplemente no muestra precio.
+function preciosLimpios(valor) {
+  let obj = {};
+  try { obj = JSON.parse(valor || '{}') || {}; } catch (_) { return {}; }
+  if (typeof obj !== 'object' || Array.isArray(obj)) return {};
+  const out = {};
+  for (const [k, v] of Object.entries(obj)) {
+    const n = Number(v);
+    if (Number.isInteger(n) && n > 0 && n < 100_000_000) out[String(k).slice(0, 120)] = n;
+  }
+  return out;
+}
+
+// v73 · los productos que crea la oficina (bod_config, `productos_extra`).
+// Al portal le llegan SOLO los que no están ocultos en su lista: un producto
+// recién creado nace oculto en todas, así que no aparece ni en la respuesta
+// hasta que la oficina lo activa. Solo campos conocidos, limpios.
+function extrasVisibles(valor, estados) {
+  let lista = [];
+  try { lista = JSON.parse(valor || '[]') || []; } catch (_) { return []; }
+  if (!Array.isArray(lista)) return [];
+  const txt = (v, n) => (typeof v === 'string' ? v : '').trim().slice(0, n);
+  return lista.filter(e => e && typeof e === 'object').map(e => ({
+    n: txt(e.n, 120), f: txt(e.f, 60), cat: txt(e.cat, 30).replace(/[^a-z0-9_-]/gi, ''),
+    u: Number.isInteger(Number(e.u)) && Number(e.u) > 1 && Number(e.u) <= 1000 ? Number(e.u) : 1
+  })).filter(e => e.n && e.cat && estados[normTxt(e.n)] !== 'oculto');
 }
 
 // Lo que ve el portal al abrir: canal, vendedora y qué productos están
@@ -671,7 +770,12 @@ async function disponibilidadPortal(SB_URL, SB_KEY, slug) {
   const estados = {};
   for (const [k, v] of Object.entries(crudo))
     if (v === 'agotado' || v === 'oculto') estados[String(k).slice(0, 120)] = v;
-  return { canal, vendedora, estados };
+  // Los links de Pichilemu no llevan calendario: ahí entrega la vendedora.
+  // El precio es el mismo en el portal general y en los links de Pichilemu.
+  return { canal, vendedora, estados,
+           extra: extrasVisibles(conf.productos_extra, crudo),
+           precios: preciosLimpios(conf.portal_precios),
+           calendario: canal === 'pichilemu' ? null : calendarioLimpio(conf.portal_calendario) };
 }
 
 // El stock de referencia para la oficina: saldo de la bodega del portal menos
@@ -690,18 +794,21 @@ async function stockBodega(SB_URL, SB_KEY, canal) {
 
   const [saldos, productos, pendientes] = await Promise.all([
     leer(`bod_saldos?select=producto_id,saldo,unidades_caja&bodega_id=eq.${encodeURIComponent(bod.id)}`),
-    leer('bod_productos?select=id,nombre,formato,unidades_caja,activo'),
+    // `select=*` y no la lista de columnas: así, si el SQL de la v78 (la
+    // columna `sku`) todavía no se corrió, esto sigue funcionando por nombre.
+    leer('bod_productos?select=*'),
     pedidosQueReservan(leer, canal)
   ]);
 
   const vivos = productos.filter(p => p.activo !== false);
   const saldoPor = new Map(saldos.map(s => [String(s.producto_id), s]));
+  const dic = diccionarioSku(conf.productos_sku);
 
   const reservado = new Map();   // producto → unidades base comprometidas
   pendientes.forEach(p => separarDetalle(p.detalle).forEach(txt => {
     const L = leerLinea(txt);
     if (!L || !L.cantidad) return;
-    const prod = buscarProducto(vivos, L.nombre, L.formato);
+    const prod = buscarProducto(vivos, L.nombre, L.formato, dic);
     if (!prod) return;
     const s = saldoPor.get(String(prod.id));
     const u = L.medida === 'unidad' ? L.cantidad : L.cantidad * factorCaja(prod, s);
@@ -713,6 +820,9 @@ async function stockBodega(SB_URL, SB_KEY, canal) {
     const f = factorCaja(p, s);
     const neto = (s ? Number(s.saldo) || 0 : 0) - (reservado.get(String(p.id)) || 0);
     return {
+      // v78 · el panel une cada producto del catálogo con esta lista por SKU.
+      id: p.id,
+      sku: p.sku || '',
       nombre: p.nombre,
       formato: p.formato || '',
       disponible: Math.max(0, Math.floor((neto + 1e-9) / f)),
@@ -722,6 +832,238 @@ async function stockBodega(SB_URL, SB_KEY, canal) {
     };
   });
   return { canal, bodega: bod.nombre, productos: lista, actualizado: new Date().toISOString() };
+}
+
+// ══════════════════════════════════════════════════════════════
+//  CLIENTES DEL PORTAL (v66)
+//
+//  Dos puertas en el portal:
+//    Cliente nuevo        deja sus datos de facturación una sola vez.
+//    Ya tengo mis datos   escribe su RUT y ve sus direcciones de despacho.
+//  En su perfil crea direcciones, quita las que ya no usa o elige una para
+//  pedir. Todo vive en `portal_clientes` y `portal_direcciones`, aparte de
+//  los clientes y sucursales del panel.
+//
+//  v69 · se entra con el RUT y una clave de 4 números que crea el cliente.
+//  La clave la ve la oficina en el panel y es la única que la cambia: si a
+//  un cliente se le olvida, la pide a Nativo. No hay bloqueo por intentos
+//  fallidos (así lo decidió la oficina); el freno por IP de más arriba sigue
+//  frenando a quien pruebe claves a toda velocidad. La clave nunca viaja de
+//  vuelta al navegador.
+//
+//  Al navegador le llega lo mínimo para pedir: razón social, nombre del
+//  local y direcciones. El email y el teléfono del encargado van tapados, y
+//  el giro y la dirección de facturación no salen nunca. Quitar una dirección
+//  no la borra: se archiva, y la oficina la puede ver.
+// ══════════════════════════════════════════════════════════════
+
+// El RUT se guarda sin puntos y con guion («76123456-0»): una sola forma de
+// escribirlo, para que «76.123.456-0» y «761234560» sean el mismo cliente.
+function rutNorm(r) {
+  const v = String(r == null ? '' : r).toUpperCase().replace(/[^0-9K]/g, '');
+  if (v.length < 2) return '';
+  return v.slice(0, -1).replace(/^0+/, '') + '-' + v.slice(-1);
+}
+function rutValido(r) {
+  const n = rutNorm(r);
+  const m = n.match(/^(\d{6,9})-([\dK])$/);
+  if (!m) return false;
+  let s = 0, k = 2;
+  for (let i = m[1].length - 1; i >= 0; i--) { s += Number(m[1][i]) * k; k = k === 7 ? 2 : k + 1; }
+  const d = 11 - (s % 11);
+  return (d === 11 ? '0' : d === 10 ? 'K' : String(d)) === m[2];
+}
+const rutVista = n => { const [c, d] = String(n).split('-'); return `${c.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}-${d}`; };
+// El RUT de mostrador del panel (11.111.111-1) lo usan muchas personas
+// distintas: como llave de un perfil, cada una vería las direcciones de las
+// demás.
+const RUT_MOSTRADOR = '11111111-1';
+const emailValido = e => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(e || '').trim());
+
+const taparEmail = e => { const [u, d] = String(e || '').split('@'); return d ? `${u.slice(0, 1)}•••@${d}` : ''; };
+const taparTel   = t => { const g = String(t || '').replace(/\D/g, ''); return g.length >= 4 ? `•••• ${g.slice(-4)}` : ''; };
+const taparNombre = n => { const p = String(n || '').trim().split(/\s+/); return p[0] ? p[0] + (p[1] ? ` ${p[1][0]}.` : '') : ''; };
+
+// Lo único que ve el navegador de un perfil.
+function perfilPublico(cli, dirs) {
+  return {
+    rut: rutVista(cli.rut),
+    razon_social: cli.razon_social,
+    nombre_local: cli.nombre_local || '',
+    contacto: { nombre: taparNombre(cli.encargado_nombre), email: taparEmail(cli.encargado_email),
+                telefono: taparTel(cli.encargado_telefono) },
+    direcciones: dirs.map(d => ({ id: d.id, nombre: d.nombre, dir: d.dir, comuna: d.comuna || '' }))
+  };
+}
+
+// Escritura directa a Supabase desde el Worker. Devuelve lo creado o
+// cambiado; si la base responde con error, lanza con el código y el texto
+// para poder distinguir un RUT repetido de una tabla que no existe.
+async function escribirSB(SB_URL, SB_KEY, ruta, metodo, cuerpo) {
+  const r = await fetch(`${SB_URL.replace(/\/$/, '')}/rest/v1/${ruta}`, {
+    method: metodo,
+    headers: { 'apikey': SB_KEY, 'Authorization': `Bearer ${SB_KEY}`, 'Accept': 'application/json',
+               'Content-Type': 'application/json', 'Prefer': 'return=representation' },
+    body: JSON.stringify(cuerpo)
+  });
+  const texto = await r.text();
+  if (!r.ok) { const e = new Error(texto || 'HTTP ' + r.status); e.status = r.status; throw e; }
+  try { return JSON.parse(texto || '[]'); } catch (_) { return []; }
+}
+
+const TOPE_DIRECCIONES = 40;   // activas por cliente: más que eso es un error o un abuso
+
+// v69 · la clave del perfil: 4 números.
+const PIN_RE = /^\d{4}$/;
+const pinDe = cuerpo => String(cuerpo && cuerpo.pin != null ? cuerpo.pin : '').trim();
+// Devuelve null si la clave sirve, o la respuesta de error.
+function revisarPin(cli, pin) {
+  if (!cli.pin) return { status: 428, datos: { crear_pin: true,
+    error: 'Tu empresa todavía no tiene clave. Créala para entrar.' } };
+  if (!PIN_RE.test(pin) || !igualSeguro(pin, String(cli.pin)))
+    return { status: 401, datos: { error: 'La clave no es correcta. Si no la recuerdas, pídesela a Nativo.' } };
+  return null;
+}
+
+// Toma un texto del cuerpo, recortado. `null` si no es texto.
+function texto(cuerpo, campo, largo) {
+  const v = cuerpo ? cuerpo[campo] : undefined;
+  if (v === undefined || v === null) return '';
+  if (typeof v !== 'string' && typeof v !== 'number') return null;
+  return String(v).trim().replace(/\s+/g, ' ').slice(0, largo);
+}
+
+async function buscarCliente(leer, rut) {
+  const filas = await leer(`portal_clientes?select=*&rut=eq.${encodeURIComponent(rut)}&limit=1`);
+  return filas[0] || null;
+}
+async function direccionesDe(leer, id) {
+  return leer(`portal_direcciones?select=id,nombre,dir,comuna&cliente_id=eq.${id}&activa=eq.true&order=creada.asc`);
+}
+
+// Atiende /cliente/... Devuelve { status, datos }.
+async function rutaCliente(accion, metodo, url, cuerpo, SB_URL, SB_KEY) {
+  const leer = ruta => leerSB(SB_URL, SB_KEY, ruta);
+  const escribir = (ruta, m, c) => escribirSB(SB_URL, SB_KEY, ruta, m, c);
+  const noEncontrado = { status: 404, datos: { error: 'No encontramos ese RUT. Si es tu primera compra, entra como cliente nuevo.' } };
+
+  // v69 · entrar solo con el RUT ya no existe. Un portal viejo en caché
+  // recibe este aviso en vez de un error raro.
+  if (accion === '' && metodo === 'GET')
+    return { status: 400, datos: { error: 'El portal se actualizó: recarga la página para entrar con tu clave.' } };
+  if (metodo !== 'POST') return { status: 405, datos: { error: 'Método no permitido.' } };
+
+  // ── cliente nuevo ──
+  if (accion === 'nuevo') {
+    const rut = rutNorm(cuerpo && cuerpo.rut);
+    if (!rutValido(rut)) return { status: 400, datos: { error: 'Revisa el RUT de la empresa: no es válido.' } };
+    if (rut === RUT_MOSTRADOR)
+      return { status: 400, datos: { error: 'Ese RUT no sirve para crear un perfil. Usa el RUT de tu empresa.' } };
+    const campos = { razon_social: 200, nombre_local: 120, giro: 200, encargado_nombre: 120,
+                     encargado_email: 200, encargado_telefono: 40, dir_facturacion: 300 };
+    const fila = { rut };
+    for (const [c, largo] of Object.entries(campos)) {
+      const v = texto(cuerpo, c, largo);
+      if (v === null) return { status: 400, datos: { error: `El campo ${c} tiene un formato inesperado.` } };
+      if (!v) return { status: 400, datos: { error: 'Faltan datos: todos los campos son obligatorios.' } };
+      fila[c] = v;
+    }
+    fila.encargado_email = fila.encargado_email.toLowerCase();
+    if (!emailValido(fila.encargado_email)) return { status: 400, datos: { error: 'Revisa el email: parece incompleto.' } };
+    const pinNuevo = pinDe(cuerpo);
+    if (!PIN_RE.test(pinNuevo)) return { status: 400, datos: { error: 'La clave debe tener 4 números.' } };
+    fila.pin = pinNuevo;
+    if (fila.encargado_telefono.replace(/\D/g, '').length < 8)
+      return { status: 400, datos: { error: 'Revisa el teléfono: le faltan dígitos.' } };
+    try {
+      const [cli] = await escribir('portal_clientes', 'POST', fila);
+      return { status: 201, datos: perfilPublico(cli, []) };
+    } catch (e) {
+      if (e.status === 409 || /23505|duplicate/i.test(e.message))
+        return { status: 409, datos: { error: 'Ese RUT ya tiene sus datos ingresados. Entra por «Ya tengo mis datos».' } };
+      throw e;
+    }
+  }
+
+  // Lo que sigue se hace sobre un perfil que ya existe.
+  const rut = rutNorm(cuerpo && cuerpo.rut);
+  if (!rutValido(rut) || rut === RUT_MOSTRADOR) return noEncontrado;
+  const cli = await buscarCliente(leer, rut);
+  if (!cli) return noEncontrado;
+  const pin = pinDe(cuerpo);
+
+  // ── crear la clave (solo si todavía no tiene) ──
+  // Para los que se registraron antes de que hubiera clave. Si ya tiene,
+  // no se puede crear otra desde el portal: la cambia la oficina.
+  if (accion === 'crear-clave') {
+    if (cli.pin) return { status: 409, datos: { error: 'Tu empresa ya tiene clave. Entra con ella o pídesela a Nativo.' } };
+    if (!PIN_RE.test(pin)) return { status: 400, datos: { error: 'La clave debe tener 4 números.' } };
+    // El filtro pin=is.null evita que dos pestañas la creen a la vez con
+    // claves distintas: la segunda no cambia nada.
+    const filas = await escribir(`portal_clientes?id=eq.${cli.id}&pin=is.null`, 'PATCH',
+                                 { pin, actualizado: new Date().toISOString() });
+    if (!filas.length) return { status: 409, datos: { error: 'Tu empresa ya tiene clave. Entra con ella o pídesela a Nativo.' } };
+    return { status: 200, datos: perfilPublico(cli, await direccionesDe(leer, cli.id)) };
+  }
+
+  // Todo lo demás pide la clave.
+  const noPasa = revisarPin(cli, pin);
+  if (noPasa) return noPasa;
+
+  // ── entrar ──
+  if (accion === 'entrar')
+    return { status: 200, datos: perfilPublico(cli, await direccionesDe(leer, cli.id)) };
+
+  // ── crear una dirección de despacho ──
+  if (accion === 'direccion') {
+    const nombre = texto(cuerpo, 'nombre', 80), dir = texto(cuerpo, 'dir', 300), comuna = texto(cuerpo, 'comuna', 80);
+    if (nombre === null || dir === null || comuna === null)
+      return { status: 400, datos: { error: 'La dirección tiene un formato inesperado.' } };
+    if (!nombre || !dir || !comuna)
+      return { status: 400, datos: { error: 'Completa el nombre, la dirección y la comuna.' } };
+    const actuales = await direccionesDe(leer, cli.id);
+    if (actuales.length >= TOPE_DIRECCIONES)
+      return { status: 400, datos: { error: 'Tienes demasiadas direcciones activas. Quita alguna que ya no uses.' } };
+    const [nueva] = await escribir('portal_direcciones', 'POST', { cliente_id: cli.id, nombre, dir, comuna });
+    return { status: 201, datos: { ...perfilPublico(cli, await direccionesDe(leer, cli.id)), nueva: nueva && nueva.id } };
+  }
+
+  // ── quitar una dirección (se archiva) ──
+  if (accion === 'direccion/archivar') {
+    const id = String(cuerpo && cuerpo.id || '');
+    if (!/^\d+$/.test(id)) return { status: 400, datos: { error: 'Falta indicar cuál dirección.' } };
+    // El cliente_id va en la dirección: una dirección de otro cliente no se toca.
+    await escribir(`portal_direcciones?id=eq.${id}&cliente_id=eq.${cli.id}`, 'PATCH',
+                   { activa: false, archivada_en: new Date().toISOString() });
+    return { status: 200, datos: perfilPublico(cli, await direccionesDe(leer, cli.id)) };
+  }
+  return { status: 404, datos: { error: 'Ruta no encontrada.' } };
+}
+
+// Para un pedido hecho desde un perfil: los datos salen de lo guardado, no
+// de lo que mande el navegador.
+async function datosPedidoPerfil(SB_URL, SB_KEY, rutTxt, dirId, pin) {
+  const leer = ruta => leerSB(SB_URL, SB_KEY, ruta);
+  const rut = rutNorm(rutTxt);
+  if (!rutValido(rut) || !/^\d+$/.test(String(dirId))) return null;
+  const cli = await buscarCliente(leer, rut);
+  if (!cli) return null;
+  // v69 · sin la clave correcta no se pide a nombre de una empresa.
+  if (revisarPin(cli, String(pin || '').trim())) return { sinClave: true };
+  const [dir] = await leer(`portal_direcciones?select=*&id=eq.${dirId}&cliente_id=eq.${cli.id}&activa=eq.true&limit=1`);
+  if (!dir) return null;
+  const antes = await leer(`pedidos?select=id&portal_cliente_id=eq.${cli.id}&limit=1`).catch(() => [{}]);
+  return {
+    emp: cli.nombre_local || cli.razon_social,
+    rut: rutVista(cli.rut),
+    dir: dir.dir + (dir.comuna ? `, ${dir.comuna}` : ''),
+    email: cli.encargado_email,
+    contacto: cli.encargado_nombre,
+    telefono: cli.encargado_telefono,
+    portal_cliente_id: cli.id,
+    portal_direccion_id: dir.id,
+    primer_pedido: !antes.length
+  };
 }
 
 // Deja pasar solo los campos del formulario y fuerza el resto
@@ -782,7 +1124,7 @@ export default {
       return json({
         // Qué versión está desplegada. Varias veces el problema fue que lo
         // que corría no era lo que se creía: con esto se ve de un vistazo.
-        version: 'v65 · disponibilidad en el portal y links de Pichilemu',
+        version: 'v78 · unión con bodega por SKU de Bsale',
         ok: !!key && !!env.ADMIN_TOKEN,
         supabase_url: !!(env.SUPABASE_URL || env.SB_URL || env.SUPABASE_PROJECT_URL) ? 'configurada' : 'por omisión',
         supabase_key: key ? 'configurada' : 'FALTA',
@@ -866,6 +1208,36 @@ export default {
       const canal = url.searchParams.get('canal') === 'pichilemu' ? 'pichilemu' : 'general';
       try { return json(await stockBodega(SB_URL, SB_KEY, canal), 200, origin); }
       catch (e) { return json({ error: 'No se pudo leer el stock.' }, 502, origin); }
+    }
+
+    // ── el perfil del cliente en el portal (v66) ──
+    // Pública, con las mismas cercas que el envío de pedidos: solo desde el
+    // dominio del portal y con freno por IP.
+    if (url.pathname === '/cliente' || url.pathname.startsWith('/cliente/')) {
+      if (!origenConocido(origin)) return json({ error: 'Origen no autorizado.' }, 403, origin);
+      const ip = req.headers.get('CF-Connecting-IP') || 'sin-ip';
+      if (!frenoEn(VISTOS_PERFIL, TOPE_PERFIL_POR_MINUTO, ip) ||
+          (metodo === 'POST' && !frenoEn(VISTOS_CAMBIOS, TOPE_CAMBIOS_POR_MINUTO, ip)))
+        return json({ error: 'Demasiados intentos seguidos. Espera un momento.' }, 429, origin);
+      const { url: SB_URL, key: SB_KEY } = llaves(env);
+      if (!SB_KEY) return json({ error: 'Falta la variable SUPABASE_KEY en este Worker.' }, 500, origin);
+      let cuerpo = null;
+      if (metodo === 'POST') {
+        const crudo = await req.text();
+        if (crudo.length > 10_000) return json({ error: 'Datos demasiado largos.' }, 413, origin);
+        try { cuerpo = JSON.parse(crudo || '{}'); } catch { return json({ error: 'JSON inválido.' }, 400, origin); }
+        if (!cuerpo || typeof cuerpo !== 'object' || Array.isArray(cuerpo)) return json({ error: 'Cuerpo inválido.' }, 400, origin);
+      }
+      const accion = url.pathname.replace(/^\/cliente\/?/, '');
+      try {
+        const r = await rutaCliente(accion, metodo, url, cuerpo, SB_URL, SB_KEY);
+        return json(r.datos, r.status, origin);
+      } catch (e) {
+        // Sin las tablas (SQL de la v66 sin correr) la base responde 404 o 42P01.
+        if (/42P01|PGRST205|does not exist|HTTP 404/i.test(String(e.message)))
+          return json({ error: 'El portal se está actualizando. Intenta en unos minutos.' }, 503, origin);
+        return json({ error: 'No se pudo conectar con la base de datos. Intenta de nuevo.' }, 502, origin);
+      }
     }
 
     if (!url.pathname.startsWith('/supabase/'))
@@ -961,6 +1333,22 @@ export default {
             cuerpo.mensaje = `${cuerpo.mensaje ? cuerpo.mensaje + ' ' : ''}[Llegó por un link de Pichilemu que ya no está activo]`;
           }
         }
+
+        // v66 · pedido hecho desde el perfil de un cliente del portal. Los
+        // datos salen de lo guardado; si la dirección ya no existe (se quitó
+        // en otra pestaña), se rechaza para que el cliente elija otra.
+        const rutP = String(cuerpo.portal_rut || '').trim();
+        const dirP = String(cuerpo.portal_direccion || '').trim();
+        const pinP = String(cuerpo.portal_pin || '').trim();
+        delete cuerpo.portal_rut; delete cuerpo.portal_direccion; delete cuerpo.portal_pin;
+        if (rutP || dirP) {
+          let datos = null;
+          try { datos = await datosPedidoPerfil(SB_URL, SB_KEY, rutP, dirP, pinP); } catch (_) { datos = null; }
+          if (datos && datos.sinClave)
+            return json({ error: 'Tu clave cambió o no es correcta. Vuelve a entrar con tu RUT y tu clave.' }, 401, origin);
+          if (!datos) return json({ error: 'La dirección elegida ya no está disponible. Vuelve a tu perfil y elige otra.' }, 400, origin);
+          Object.assign(cuerpo, datos);
+        }
       }
     }
 
@@ -1027,16 +1415,17 @@ export default {
     let arriba;
     try {
       arriba = await enviar(cuerpo);
-      // v65 · si el SQL de las columnas `canal` y `vendedora` todavía no se
-      // corrió, la base rechaza el pedido de Pichilemu. Se guarda igual, sin
-      // esas columnas y con la vendedora escrita en el mensaje, para no perder
+      // v65/v66 · si el SQL de las columnas nuevas todavía no se corrió, la
+      // base rechaza el pedido. Se guarda igual, sin esas columnas (y con la
+      // vendedora escrita en el mensaje, si era de Pichilemu), para no perder
       // la venta mientras se pone al día la base.
-      if (publica && cuerpo && cuerpo.canal && arriba.status === 400) {
+      const nuevas = ['canal', 'vendedora', 'portal_cliente_id', 'portal_direccion_id', 'primer_pedido'];
+      if (publica && cuerpo && nuevas.some(k => k in cuerpo) && arriba.status === 400) {
         const t = await arriba.clone().text();
-        if (/canal|vendedora|PGRST204|42703/i.test(t)) {
+        if (/canal|vendedora|portal_|primer_pedido|PGRST204|42703/i.test(t)) {
           const sin = { ...cuerpo };
-          delete sin.canal; delete sin.vendedora;
-          sin.mensaje = `${sin.mensaje ? sin.mensaje + ' ' : ''}${notaPichilemu}`;
+          nuevas.forEach(k => delete sin[k]);
+          if (notaPichilemu) sin.mensaje = `${sin.mensaje ? sin.mensaje + ' ' : ''}${notaPichilemu}`;
           arriba = await enviar(sin);
         }
       }

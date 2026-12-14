@@ -610,103 +610,114 @@ const CATS = [
   // solo cliente y vivía solo en admin.html. Va con el mismo nombre y formato
   // que en admin, que es lo que une el pedido con bodega. Si hay que sacarlo
   // del portal, se marca «Oculto» en Pedidos › Portal, sin tocar el código.
+  //
+  // v78 · los nombres son los oficiales de Bsale (las barras y alfajores,
+  // más «– Caja xN», porque aquí se venden por caja). Lo que une cada
+  // producto con bodega ya no es el nombre sino su SKU de Bsale, que está en
+  // Portal de clientes › Qué se puede pedir. Si cambias un nombre acá:
+  //   1. cámbialo igual en el catálogo de admin.html,
+  //   2. agrega el nombre anterior a NOMBRES_ANTIGUOS en admin.html, y
+  //   3. copia su precio, su SKU y su agotado/oculto al nombre nuevo
+  //      (bod_config: portal_precios, productos_sku, portal_disponibilidad),
+  //      sin borrar el anterior: los pedidos ya guardados lo usan.
+  //   (sql/v78a-sku-bsale.sql es el ejemplo de cómo se hizo.)
   {id:'congelados', icon:'🧊', label:'Congelados', items:[
-    {n:'Balde Acai Nativo', f:'3,6 L'},
-    {n:'Balde Acai Blue Monkey', f:'3,6 L'},
-    {n:'Balde Acai Zero Blue Monkey', f:'5 L'},
-    {n:'Balde Acai Riva', f:'3,6 L'},
-    {n:'Acai Puro Blue Monkey', f:'60×100 g · 6 kg'},
-    {n:'Scoopable Acai', f:'500 ml', u:12},
-    {n:'Acai Fused', f:'4×100 g', u:15},
-    {n:'Acai Puro', f:'4×100 g', u:15},
-    {n:'Balde Pitaya Blue Monkey', f:'3,6 L'},
-    {n:'Balde Pitaya Zero Blue Monkey', f:'5 L'},
-    {n:'Pitaya Puro Blue Monkey', f:'60×100 g · 6 kg'},
-    {n:'Balde Yoghurt Griego Soft Blue Monkey', f:'5 L'},
-    {n:'Balde Pistacho Soft Blue Monkey', f:'5 L'},
-    {n:'Balde Mango Soft Blue Monkey', f:'5 L'},
-    {n:'Balde Maracuya Soft Blue Monkey', f:'5 L'}
+    {n:'Balde Açaí Nativo 3,6 L', f:'3,6 L'},
+    {n:'Balde Açaí Blue Monkey 3,6 L', f:'3,6 L'},
+    {n:'Balde Açaí Zero Blue Monkey 5 L', f:'5 L'},
+    {n:'Balde Açaí Riva 3,6 L', f:'3,6 L'},
+    {n:'Pulpa Açaí Blue Monkey 60x100 g (6 kg)', f:'60×100 g · 6 kg'},
+    {n:'Scoopable Açaí Nativo 500 ml', f:'500 ml', u:12},
+    {n:'Açaí Fused Nativo 4x100 g', f:'4×100 g', u:15},
+    {n:'Açaí Puro Nativo 4x100 g', f:'4×100 g', u:15},
+    {n:'Balde Pitaya Blue Monkey 3,6 L', f:'3,6 L'},
+    {n:'Balde Pitaya Zero Blue Monkey 5 L', f:'5 L'},
+    {n:'Pulpa Pitaya Blue Monkey 60x100 g (6 kg)', f:'60×100 g · 6 kg'},
+    {n:'Balde Yoghurt Griego Soft Blue Monkey 5 L', f:'5 L'},
+    {n:'Balde Pistacho Soft Blue Monkey 5 L', f:'5 L'},
+    {n:'Balde Mango Soft Blue Monkey 5 L', f:'5 L'},
+    {n:'Balde Maracuyá Soft Blue Monkey 5 L', f:'5 L'}
   ]},
   {id:'toppings', icon:'🌰', label:'Frutos Secos & Toppings', items:[
-    {n:'Cacao Nibs', f:'0,1 kg'},
-    {n:'Castañas de caju', f:'2 kg'},
-    {n:'Avellana europea tostada', f:'2 kg'},
-    {n:'Nueces cuarto', f:'2 kg'},
-    {n:'Almendra Laminada', f:'2 kg'},
-    {n:'Oreo molidas', f:'4 kg'},
-    {n:'Avena integral', f:'2 kg'},
-    {n:'Chia', f:'2 kg'},
-    {n:'Coco laminado', f:'2 kg'},
-    {n:'Coco rallado', f:'2 kg'},
-    {n:'Colageno hidrolizado puro', f:'1 kg'},
-    {n:'Proteina vegana (arveja)', f:'1 kg'},
-    {n:'Proteina normal (sin sabor)', f:'0,66 kg'},
-    {n:'Chip de chocolate 60%', f:'0,25 kg'},
-    {n:'Maní', f:'2 kg'},
-    {n:'Pacoquita', f:'100 un'},
-    {n:'Leche nido entera', f:'1,1 kg'}
+    {n:'Cacao Nibs 100 g', f:'0,1 kg'},
+    {n:'Castañas de Cajú 2 kg', f:'2 kg'},
+    {n:'Avellana Europea Tostada 2 kg', f:'2 kg'},
+    {n:'Nueces Cuarto 2 kg', f:'2 kg'},
+    {n:'Almendra Laminada 2 kg', f:'2 kg'},
+    {n:'Oreo Molidas 4 kg', f:'4 kg'},
+    {n:'Avena Integral 2 kg', f:'2 kg'},
+    {n:'Chía 2 kg', f:'2 kg'},
+    {n:'Coco Laminado 2 kg', f:'2 kg'},
+    {n:'Coco Rallado 2 kg', f:'2 kg'},
+    {n:'Colágeno Hidrolizado Puro 1 kg', f:'1 kg'},
+    {n:'Proteína Vegana de Arveja 1 kg', f:'1 kg'},
+    {n:'Proteína Normal sin Sabor 660 g', f:'0,66 kg'},
+    {n:'Chips de Chocolate 60% 250 g', f:'0,25 kg'},
+    {n:'Maní 2 kg', f:'2 kg'},
+    {n:'Paçoquita 100 un', f:'100 un'},
+    {n:'Leche Nido Entera 1,1 kg', f:'1,1 kg'}
   ]},
   {id:'salsas', icon:'🍯', label:'Salsas & Otros', items:[
-    {n:'Mantequilla de almendra', f:'1 kg'},
-    {n:'Mantequilla de mani', f:'1 kg'},
-    {n:'Mantequilla de pistachos', f:'1 kg'},
-    {n:'Nutella', f:'3 kg'},
-    {n:'Miel', f:'1 kg'},
-    {n:'Leche condensada', f:'6 kg'},
-    {n:'Crema Oreo Zero', f:'3 kg'}
+    {n:'Mantequilla de Almendra 1 kg', f:'1 kg'},
+    {n:'Mantequilla de Maní 1 kg', f:'1 kg'},
+    {n:'Mantequilla de Pistacho 1 kg', f:'1 kg'},
+    {n:'Nutella 3 kg', f:'3 kg'},
+    {n:'Miel 1 kg', f:'1 kg'},
+    {n:'Leche Condensada 6 kg', f:'6 kg'},
+    {n:'Salsa Oreo Zero 3 kg', f:'3 kg'}
   ]},
   {id:'granolas', icon:'🥣', label:'Granolas & Crumbles', items:[
-    {n:'Crumbole Clásico', f:'3,5 kg'},
-    {n:'Granola Avena Miel', f:'2 kg'},
-    {n:'Granola Cacao Dulce', f:'2 kg'},
-    {n:'Granola Zero', f:'1 kg'}
+    {n:'Crumble Clásico 3,5 kg', f:'3,5 kg'},
+    {n:'Granola Avena Miel 2 kg', f:'2 kg'},
+    {n:'Granola Cacao Dulce 2 kg', f:'2 kg'},
+    {n:'Granola Zero 1 kg', f:'1 kg'}
   ]},
   {id:'matcha', icon:'🍵', label:'Te Matcha', items:[
-    {n:'Te Matcha', f:'1 kg'}
+    {n:'Té Matcha 1 kg', f:'1 kg'}
   ]},
   {id:'vasos', icon:'🥤', label:'Vasos & Tapas', items:[
-    {n:'Pote blanco 8 oz con impresion 360° Modelo: Blue monkey', f:'50 un'},
-    {n:'Pote blanco 8 oz con impresion 360° Modelo: Nativo', f:'50 un'},
-    {n:'Vaso Go Nativo (9 oz)', f:'50 un'},
-    {n:'Vaso Classic Nativo (12 oz)', f:'50 un'},
-    {n:'Vaso Power Nativo (16 oz)', f:'50 un'},
-    {n:'Vaso Full Nativo (24 oz)', f:'50 un'},
-    {n:'Vaso Go Blue Monkey (9 oz)', f:'50 un'},
-    {n:'Vaso Classic Blue Monkey (12 oz)', f:'50 un'},
-    {n:'Vaso Power Blue Monkey (16 oz)', f:'50 un'},
-    {n:'Vaso Full Blue Monkey (24 oz)', f:'50 un'},
-    {n:'Vaso Compostable (8 oz del dia)', f:'100 un'},
-    {n:'Tapa Plana Vaso 9 oz', f:'100 un'},
-    {n:'Tapa Plana Vaso 12 oz', f:'100 un'},
-    {n:'Tapa Plana Vaso 16 oz', f:'100 un'},
-    {n:'Tapa Plana Vaso 24 oz', f:'100 un'},
-    {n:'Tapa Domo Vaso 9 oz', f:'100 un'},
-    {n:'Tapa Domo Vaso 12 oz', f:'100 un'},
-    {n:'Tapa Domo Vaso 16 oz', f:'100 un'},
-    {n:'Tapa Domo Vaso 24 oz', f:'100 un'},
-    {n:'Vaso Sellable 250 ml', f:'50 un'},
-    {n:'Vaso Sellable 330 ml', f:'50 un'},
-    {n:'Vaso Sellable 500 ml', f:'50 un'},
-    {n:'Vaso Sellable 650 ml', f:'50 un'},
-    {n:'Vaso Kraft Doble Capa Liso 8 oz', f:'25 un'},
-    {n:'Vaso Kraft Doble Capa Liso 12 oz', f:'25 un'},
-    {n:'Vaso Negro Ripple 8 oz', f:'25 un'},
-    {n:'Vaso Negro Ripple 12 oz', f:'25 un'},
-    {n:'Cuchara Plastica Desechable Te/Café', f:'100 un'},
-    {n:'Tapa PS 80 mm para vasos 8 oz (Te/Café)', f:'50 un'},
-    {n:'Tapa PS 90 mm para vasos 12 oz (Te/Café)', f:'50 un'}
+    {n:'Pote Blanco 8 oz Impreso Blue Monkey (Griego)', f:'50 un'},
+    {n:'Pote Blanco 8 oz Impreso Nativo (Griego)', f:'50 un'},
+    {n:'Vaso PET Nativo 9 oz (Go)', f:'50 un'},
+    {n:'Vaso PET Nativo 12 oz (Classic)', f:'50 un'},
+    {n:'Vaso PET Nativo 16 oz (Power)', f:'50 un'},
+    {n:'Vaso PET Nativo 24 oz (Full)', f:'50 un'},
+    {n:'Vaso PET Blue Monkey 9 oz (Go)', f:'50 un'},
+    {n:'Vaso PET Blue Monkey 12 oz (Classic)', f:'50 un'},
+    {n:'Vaso PET Blue Monkey 16 oz (Power)', f:'50 un'},
+    {n:'Vaso PET Blue Monkey 24 oz (Full)', f:'50 un'},
+    {n:'Vaso PET con Logo 8 oz (aplastado)', f:'100 un'},
+    {n:'Tapa Plana Vaso PET 9 oz', f:'100 un'},
+    {n:'Tapa Plana Vaso PET 12 oz', f:'100 un'},
+    {n:'Tapa Plana Vaso PET 16 oz', f:'100 un'},
+    {n:'Tapa Plana Vaso PET 24 oz', f:'100 un'},
+    {n:'Tapa Domo Vaso PET 9 oz', f:'100 un'},
+    {n:'Tapa Domo Vaso PET 12 oz', f:'100 un'},
+    {n:'Tapa Domo Vaso PET 16 oz', f:'100 un'},
+    {n:'Tapa Domo Vaso PET 24 oz', f:'100 un'},
+    {n:'Vaso Sellable con Tapa 250 ml (A-8)', f:'50 un'},
+    {n:'Vaso Sellable con Tapa 330 ml (A-9)', f:'50 un'},
+    {n:'Vaso Sellable con Tapa 500 ml (A-2)', f:'50 un'},
+    {n:'Vaso Sellable con Tapa 650 ml (A-6)', f:'50 un'},
+    {n:'Vaso Kraft Doble Capa Liso 8 oz (café)', f:'25 un'},
+    {n:'Vaso Kraft Doble Capa Liso 12 oz (café)', f:'25 un'},
+    {n:'Vaso Negro Ripple 8 oz (café)', f:'25 un'},
+    {n:'Vaso Negro Ripple 12 oz (café)', f:'25 un'},
+    {n:'Cuchara Plástica Té/Café 100 un', f:'100 un'},
+    {n:'Tapa PS 80 mm para Vaso 8 oz', f:'50 un'},
+    {n:'Tapa PS 90 mm para Vaso 12 oz', f:'50 un'}
   ]},
   {id:'barras', icon:'🍫', label:'Natural Bars', items:[
-    {n:'Barra Cereal Almendra (1 caja)', f:'16 un'},
-    {n:'Barra Cereal Arándano (1 caja)', f:'16 un'},
-    {n:'Barra Cereal Chocolate (1 caja)', f:'16 un'},
-    {n:'Barra Strong Chocolate (1 caja)', f:'12 un'},
-    {n:'Barra Strong Clasica (1 caja)', f:'12 un'},
-    {n:'Barra Best Caramelo (1 caja)', f:'10 un'},
-    {n:'Barra Best Frutos Rojos (1 caja)', f:'10 un'},
-    {n:'Alfajor Granola Blanco (1 caja)', f:'8 un'},
-    {n:'Alfajor Raw Blanco (1 caja)', f:'8 un'},
-    {n:'Alfajor Raw Negro (1 caja)', f:'8 un'}
+    {n:'Cereal Almendra Barra 45 gr – Caja x16', f:'16 un'},
+    {n:'Cereal Arándano Barra 45 gr – Caja x16', f:'16 un'},
+    {n:'Cereal Chocolate Barra 45 gr – Caja x16', f:'16 un'},
+    {n:'Strong Chocolate Barra 40 gr – Caja x12', f:'12 un'},
+    {n:'Strong Clasica Barra 40 gr – Caja x12', f:'12 un'},
+    {n:'Best Caramelo Barra 60 gr – Caja x10', f:'10 un'},
+    {n:'Best Frutos Rojos Barra 60 gr – Caja x10', f:'10 un'},
+    {n:'Granola Blanco Alfajor 60 gr – Caja x8', f:'8 un'},
+    {n:'Raw Blanco Alfajor 80 gr – Caja x8', f:'8 un'},
+    {n:'Raw Negro Alfajor 80 gr – Caja x8', f:'8 un'}
   ]}
 ];
 
@@ -1226,7 +1237,24 @@ function slug(s) { return s.replace(/[^a-zA-Z0-9]/g, '_'); }
 // Lo que ve el cliente bajo el nombre. Solo para mostrar: la línea del pedido
 // lleva el formato tal cual, porque admin y bodega buscan el producto por
 // nombre y formato, y cualquier texto agregado ahí rompería el calce.
-const formatoVisible = (f, u) => Number(u) > 1 ? `${f} · por caja de ${u}` : f;
+//
+// v78 · los nombres oficiales de Bsale ya traen el tamaño («Miel 1 kg»): si
+// el formato está en el nombre, no se repite debajo.
+// Se comparan solo letras, números y comas: «60×100 g · 6 kg» está en
+// «60x100 g (6 kg)». Y los kilos se miran también en gramos: «0,1 kg» está
+// en «Cacao Nibs 100 g».
+const sinEspacios = t => String(t || '').toLowerCase().replace(/×/g, 'x').replace(/[^\p{L}\p{N},]/gu, '');
+const enGramos = f => {
+  const m = String(f || '').trim().match(/^(\d+(?:,\d+)?)\s*kg$/i);
+  return m ? Math.round(parseFloat(m[1].replace(',', '.')) * 1000) + 'g' : '';
+};
+const formatoEnNombre = (n, f) => !!f && (sinEspacios(n).includes(sinEspacios(f)) ||
+  (!!enGramos(f) && sinEspacios(n).includes(enGramos(f))));
+const formatoVisible = (f, u, n) => {
+  const base = n && formatoEnNombre(n, f) ? '' : f;
+  if (Number(u) > 1) return base ? `${base} · por caja de ${u}` : `Por caja de ${u}`;
+  return base;
+};
 
 function buildCatalogo() {
   // Lo oculto no se dibuja; una categoría que queda vacía, tampoco.
@@ -1250,7 +1278,7 @@ function buildCatalogo() {
             <div class="prod-card${ag ? ' agotado' : ''}" id="pc-${slug(n)}" data-prod="${esc(n)}">
               <div>
                 <div class="prod-name">${esc(n)}</div>
-                <div class="prod-format">${esc(formatoVisible(f, u))}</div>
+                <div class="prod-format">${esc(formatoVisible(f, u, n))}</div>
                 ${precioDe(n) ? `<div class="prod-precio">${fmtPeso(precioDe(n))} <span>neto</span></div>` : ''}
                 ${ag ? '<div class="prod-agotado">No disponible por ahora</div>' : ''}
               </div>
@@ -1402,9 +1430,9 @@ function pintarDocumento() {
     sel.forEach(({n,f,u}) => {
       const p = precioDe(n);
       rows += conPrecio
-        ? `<tr><td>${esc(n)}<small class="doc-fmt">${esc(formatoVisible(f, u))}</small></td><td>${qtys[n]}</td>
+        ? `<tr><td>${esc(n)}<small class="doc-fmt">${esc(formatoVisible(f, u, n))}</small></td><td>${qtys[n]}</td>
              <td class="num">${p ? fmtPeso(p) : '—'}</td><td class="num">${p ? fmtPeso(p * qtys[n]) : '—'}</td></tr>`
-        : `<tr><td>${esc(n)}</td><td style="color:var(--textl);font-size:12px">${esc(formatoVisible(f, u))}</td><td>${qtys[n]}</td></tr>`;
+        : `<tr><td>${esc(n)}</td><td style="color:var(--textl);font-size:12px">${esc(formatoVisible(f, u, n))}</td><td>${qtys[n]}</td></tr>`;
     });
   });
   const { total, sinPrecio } = totalNeto();

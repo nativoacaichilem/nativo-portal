@@ -765,13 +765,17 @@ function diaDe(p) {
 
 async function cargarTodo(avisar) {
   try {
-    const [b, pr, mo, sa] = await Promise.all([
+    const [b, pr, mo, sa, dic] = await Promise.all([
       leer('bod_bodegas?select=*&order=nombre.asc'),
       leer('bod_productos?select=*&order=nombre.asc'),
       leer('bod_motivos?select=*&order=orden.asc'),
-      leer('bod_saldos?select=bodega_id,producto_id,saldo')
+      leer('bod_saldos?select=bodega_id,producto_id,saldo'),
+      // v78 · el diccionario nombre → SKU. Si no se puede leer, la carga
+      // sigue reconociendo los productos por nombre, como antes.
+      leer('bod_config?select=valor&clave=eq.productos_sku').catch(() => [])
     ]);
     bodegas = b; productos = pr.filter(x => x.activo); motivos = mo; saldos = sa;
+    skusDic = leerDiccionario(dic[0] && dic[0].valor);
     pintarBarra();
 
     // Las rutas de una semana para atrás y una para adelante, más cualquier
@@ -1186,6 +1190,23 @@ let cgPed = null, cgLineas = [];
 const RE_LINEA = /^(.*?)\s*\(([^)]*)\)\s*[x×]\s*([\d.,]+)\s*(cajas?|un|unidades?)?\s*$/i;
 const normTxt = t => String(t || '').toLowerCase().trim().replace(/\s+/g, ' ');
 
+// v78 · el SKU de Bsale une la línea del pedido con el producto de bodega.
+// El pedido guarda solo el nombre; el diccionario (bod_config,
+// `productos_sku`) dice qué SKU tiene cada nombre, el actual y los
+// anteriores. Así un cambio de nombre no deja productos «fuera».
+const normSku = s => String(s == null ? '' : s).trim().toUpperCase();
+let skusDic = {};
+function leerDiccionario(valor) {
+  try {
+    const v = JSON.parse(valor || '{}') || {};
+    return (typeof v === 'object' && !Array.isArray(v)) ? v : {};
+  } catch (_) { return {}; }
+}
+function prodPorSku(nombre) {
+  const sku = normSku(skusDic[normTxt(nombre)]);
+  return sku ? productos.find(x => normSku(x.sku) === sku) || null : null;
+}
+
 function prepararLineas(p) {
   const out = [], fuera = [];
   String(p.detalle || '').split(/,\s*(?=[A-ZÁÉÍÓÚÑ])/).map(x => x.trim()).filter(Boolean)
@@ -1195,8 +1216,9 @@ function prepararLineas(p) {
       const fmt = m ? m[2].trim() : '';
       const cant = m ? Number(String(m[3]).replace(',', '.')) || 0 : 0;
       const med = m && (m[4] || '').toLowerCase().startsWith('un') ? 'unidad' : 'caja';
-      let pr = productos.find(x => normTxt(x.nombre) === normTxt(nombre) &&
-                                   normTxt(x.formato || '') === normTxt(fmt));
+      let pr = prodPorSku(nombre);
+      if (!pr) pr = productos.find(x => normTxt(x.nombre) === normTxt(nombre) &&
+                                        normTxt(x.formato || '') === normTxt(fmt));
       if (!pr) pr = productos.find(x => normTxt(x.nombre) === normTxt(nombre));
       // Una línea de muestra sale igual de bodega: lo que cambia es que no se
       // cobra, y eso lo decidió la oficina al crear el pedido.
