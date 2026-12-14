@@ -6162,7 +6162,7 @@ function pintarRutaActual() {
 
       <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn bgray bsm" onclick="guardarRuta()">Guardar cambios</button>
-        <button class="btn bmora bsm" onclick="asignarRuta()">
+        <button class="btn bmora bsm" id="ruta-agregar" onclick="asignarRuta()">
           ＋ Agregar los ${selRuta.length} seleccionado(s)</button>
         <button class="btn bol bsm" onclick="asignarRuta(true)">Sacar los seleccionados</button>
         ${r.estado === 'armada'
@@ -6405,12 +6405,22 @@ function togRuta(id) {
   const card = document.getElementById('ci'  + id);
   if (cb)   cb.checked = selRuta.includes(id);
   if (card) card.classList.toggle('sel', selRuta.includes(id));
+  contarSelRuta();
 }
 
 function deselRuta() {
   selRuta = [];
   document.querySelectorAll('#checks input[type=checkbox]').forEach(cb => cb.checked = false);
   document.querySelectorAll('#checks .ci').forEach(c => c.classList.remove('sel'));
+  contarSelRuta();
+}
+
+// El botón dice cuántos van marcados. Marcar de a uno no vuelve a dibujar la
+// ficha de la ruta (borraría lo que se esté escribiendo en ella), así que el
+// número se actualiza acá.
+function contarSelRuta() {
+  const b = document.getElementById('ruta-agregar');
+  if (b) b.textContent = `＋ Agregar los ${selRuta.length} seleccionado(s)`;
 }
 
 // El punto de partida. Se guarda en este navegador para no volver a
