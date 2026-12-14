@@ -8329,7 +8329,9 @@ function pintarPortal() {
   // En los pedidos a mano no hay «agotado»: el producto se ve o no se ve.
   document.getElementById('pt-cero').style.display = ptCanalSel === 'panel' ? 'none' : '';
   const cuenta = { agotado: 0, oculto: 0 };
-  Object.values(est).forEach(v => { if (v in cuenta) cuenta[v]++; });
+  // v78 · se cuentan los productos del catálogo, no las llaves guardadas: la
+  // lista guarda también los nombres anteriores, y se contarían dos veces.
+  CATS.forEach(c => c.items.forEach(it => { const v = est[normTxt(it.n)]; if (v in cuenta) cuenta[v]++; }));
   const nombre = { '': 'Disponible', agotado: 'Agotado', oculto: 'Oculto' };
   const dondeLista = { general: 'el portal general', pichilemu: 'los links de Pichilemu', panel: 'los pedidos a mano' }[ptCanalSel];
   const opciones = ptCanalSel === 'panel' ? ['', 'oculto'] : ['', 'agotado', 'oculto'];
