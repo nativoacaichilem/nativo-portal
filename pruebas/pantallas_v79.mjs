@@ -284,7 +284,10 @@ ok('sin errores', !p.errores.length, p.errores);
 await p.context().close();
 
 p = await pagina(390, 844, true);
-await entrar('#repartos'); await p.waitForSelector('#rp-lista .lk');
+await p.goto(SITIO + 'admin.html#repartos'); await p.waitForTimeout(500);
+ok('sin haber entrado no dice que la sesión expiró', !/expiró/.test(await p.textContent('#lerr')) && await p.isVisible('#login'));
+await entrar('#repartos'); await p.waitForSelector('#rp-lista .lk'); await p.waitForTimeout(600);
+ok('al entrar, Repartos trae sus cuentas', /[1-9]\d*Por despachar/.test((await p.locator('#rp-lista .lk', { hasText: 'Jessie' }).textContent()).replace(/\s+/g, ' ')), await p.locator('#rp-lista .lk', { hasText: 'Jessie' }).textContent());
 ok('repartos en el celular no se desborda', await sinDesborde(p));
 await foto(p, '18-panel-repartos-celular');
 await p.context().close();

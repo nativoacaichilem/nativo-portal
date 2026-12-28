@@ -2427,6 +2427,9 @@ function goTab(id) {
   // lateral sabe qué marcar.
   if (location.hash.slice(1) !== id) history.replaceState(null, '', '#' + id);
   if (window.marcarLateral) marcarLateral(id);
+  // Sin haber entrado no hay nada que pedir: hacerlo daba un «la sesión
+  // expiró» a quien recién abre la página. Al entrar, cargar() pinta la sección.
+  if (!TOKEN) return;
   if (id === 'pedidos') { cargar(); return; }   // cargar() repinta al terminar
   pintarPestana(id);
 }
