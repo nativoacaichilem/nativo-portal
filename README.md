@@ -3,7 +3,7 @@
 | Archivo | Quién lo usa | Para qué |
 | --- | --- | --- |
 | index.html | Clientes | Portal de pedidos: cliente nuevo o «ya tengo mis datos» (RUT), perfil con direcciones de despacho. Con `?l=<código>`, un link de compra con su propio catálogo (los antiguos `?pichilemu=<código>` siguen sirviendo) |
-| repartos.html | Choferes y quien reparte | Los pedidos que le asignó la oficina, desde el celular: en ruta, entregado y de vuelta. Se abre con su link privado, `repartos.html#<código>` |
+| repartos.html | Choferes y quien reparte | Los pedidos que le asignó la oficina, desde el celular: en ruta, entregado y de vuelta. Se abre con su link privado, `repartos.html#<código>`. Quien tiene `maneja_stock` (hoy, Jessie) ve además su bodega, toma inventario y fija sus alertas |
 | admin.html | Oficina | Pedidos, rutas, clientes, producción, qué se puede pedir en cada link (Portal) y choferes |
 | bodega.html | Oficina | Stock, movimientos, conteos y configuración (incluido el portal de clientes) |
 | compras.html, maquinas.html, kpi.html, planner.html | Oficina | Compras, máquinas, indicadores, planificador |
@@ -18,5 +18,9 @@ El menú lateral es el mismo bloque en las seis pantallas de oficina (entre «ME
 Un pedido avanza por **documentar → asignar → asignados → en ruta → entregado**. «Asignado» es tener día y chofer: si el chofer sale en un camión, el pedido entra a la ruta de ese camión ese día (`bod_rutas`); si va por su cuenta, queda en el pedido (`reparto_id`).
 
 El stock de un pedido lo mueve siempre el Worker (`stockDePedido`), lo cambie quien lo cambie: sale al pasar a En ruta o Entregado y vuelve si se devuelve o se anula. Las funciones de la base están en `sql/v81-anular-y-stock.sql`.
+
+El stock que ve un cliente (links con `stock_visible`) es el saldo de la bodega del link menos lo comprometido (`productosDeBodega`), y solo si esa bodega ya se contó. Tomar inventario y fijar alertas desde un link pasa por `reparto_inventario` y `reparto_alertas` (`sql/v83-bodega-propia.sql`).
+
+Un pedido que entra por un link queda asignado a `portal_links.reparto_id`. Un retiro asignado a alguien con bodega propia se retira con esa persona (`retiraCon`); los demás, en la oficina.
 
 Los cambios de cada versión están en `CAMBIOS-vNN.md`.

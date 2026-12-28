@@ -21,6 +21,10 @@
      Muestra los pedidos que la oficina le asignó, en cuatro etapas y deja moverlos entre
      «por despachar», «en ruta» y «entregado». Quien decide qué se puede es el
      Worker (ruta /reparto), no esta página.
+
+     v83 · quien maneja el stock de su bodega (hoy, Jessie) tiene además «Mi
+     bodega»: lo que hay, tomar inventario y fijar alertas. Se enciende en el
+     panel › Choferes › Editar.
      ══════════════════════════════════════════════════════════════ -->
 <style>
 [hidden]{display:none!important}
@@ -129,6 +133,52 @@ main{padding:16px 14px calc(96px + env(safe-area-inset-bottom))}
 .toast.mal{background:var(--rojo-d)}
 .toast button{border:0;border-radius:10px;min-height:40px;padding:0 14px;font-weight:900;font-size:14px;background:var(--am);color:var(--mora-d)}
 
+/* ── mi bodega (v83) ── */
+.secc{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:rgba(0,0,0,.22);border-radius:13px;padding:4px;margin:14px 0 8px;max-width:440px}
+.secc button{min-height:44px;border:0;border-radius:10px;background:none;color:#e2d5f5;font-size:15px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:8px}
+.secc button[aria-selected=true]{background:#fff;color:var(--mora-d);font-weight:900}
+.secc i{font-style:normal;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:#dc2626;color:#fff;font-size:12.5px;font-weight:900;display:grid;place-items:center;font-variant-numeric:tabular-nums}
+.bod{max-width:720px;margin:0 auto}
+.bod-cab{display:flex;align-items:center;justify-content:space-between;gap:10px 14px;flex-wrap:wrap;margin-bottom:14px}
+.bod-cab p{font-size:14px;font-weight:700;color:var(--medio)}
+.bod-cab .acc{margin:0;grid-auto-flow:column}
+.b-mora{background:var(--mora);color:#fff}.b-mora:hover{background:var(--mora-d)}
+.grupo{font-size:14px;font-weight:900;color:var(--mora-d);margin:18px 2px 8px;display:flex;align-items:baseline;gap:8px}
+.grupo.ojo{color:var(--rojo-d)}
+.prs{list-style:none;background:var(--blanco);border:1px solid var(--borde);border-radius:16px;overflow:hidden}
+.pr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;padding:13px 16px;align-items:center}
+.pr+.pr{border-top:1px solid var(--borde)}
+.pr h3{font-size:15.5px;font-weight:900;line-height:1.25;overflow-wrap:anywhere}
+.pr-c{text-align:right;font-size:12.5px;font-weight:800;color:var(--medio);white-space:nowrap}
+.pr-c b{font-size:25px;font-weight:900;color:var(--mora-d);line-height:1;font-variant-numeric:tabular-nums}
+.pr.nada .pr-c b,.pr.poco .pr-c b{color:var(--rojo-d)}
+.pr-d{font-size:13px;font-weight:700;color:var(--medio)}
+.pr-d b{color:var(--rojo-d);font-weight:900}
+.pr-a{justify-self:end;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 4px;margin:-6px -4px -8px 0;border:0;background:none;color:var(--mora);font-size:13px;font-weight:800;white-space:nowrap}
+.pr-a:hover{text-decoration:underline}
+.pr-a svg{width:16px;height:16px;flex:none}
+.pr-a.sin{color:var(--medio)}
+.pr.ed{grid-template-columns:minmax(0,1fr) auto;align-items:center}
+.pr.otra{background:#fff8e1}
+.cas{display:flex;gap:8px}
+.cas label{display:grid;gap:3px;font-size:11.5px;font-weight:800;color:var(--medio);text-align:center}
+.cas input,.busca{min-height:48px;border:1.5px solid var(--borde-f);border-radius:11px;font-size:19px;font-weight:900;color:var(--tinta);background:#fff}
+.cas input{width:78px;text-align:center;font-variant-numeric:tabular-nums}
+.cas input::placeholder{color:#a99bbd;font-weight:700}
+.cas input.mal{border-color:#dc2626;background:#fff5f5}
+.pr-d.dif{text-align:right}.dif{font-weight:900}.dif.ok{color:var(--verde-d)}.dif.no{color:var(--rojo-d)}
+.busca{width:100%;padding:0 14px;font-size:16px;font-weight:700}
+.halla{display:grid;gap:6px;margin-top:8px}
+.halla button{min-height:46px;text-align:left;border:1px solid var(--borde-f);border-radius:11px;background:#fff;color:var(--mora-d);font-size:14.5px;font-weight:800;padding:8px 14px}
+.halla button:hover{background:#faf6ff}
+.halla p{font-size:13.5px;font-weight:700;color:var(--medio);padding:4px 2px}
+.barra{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--blanco);border-top:1px solid var(--borde-f);box-shadow:0 -8px 24px rgba(74,31,122,.14);padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
+.barra-in{max-width:720px;margin:0 auto;display:grid;gap:8px}
+.barra p{font-size:13.5px;font-weight:800;color:var(--medio);text-align:center}
+.barra .acc{margin:0;grid-template-columns:1fr 1.7fr}
+.con-barra .toast{bottom:calc(128px + env(safe-area-inset-bottom))}
+.con-barra main{padding-bottom:calc(170px + env(safe-area-inset-bottom))}
+
 .puerta{max-width:440px;margin:12vh auto 0;padding:0 20px;text-align:center}
 .puerta .logo{font-size:44px;color:var(--mora)}
 .puerta p{font-size:16px;font-weight:700;margin:14px 0 18px;text-wrap:balance}
@@ -151,14 +201,17 @@ main{padding:16px 14px calc(96px + env(safe-area-inset-bottom))}
     </div>
     <h1 id="saludo"></h1>
     <p id="zonas"></p>
+    <div class="secc" id="secc" role="tablist" aria-label="Pedidos o bodega" hidden></div>
   </div></header>
-  <div class="rec"><div class="rec-in" id="rec" role="tablist" aria-label="Etapas de los pedidos"></div></div>
+  <div class="rec" id="rec-caja"><div class="rec-in" id="rec" role="tablist" aria-label="Etapas de los pedidos"></div></div>
   <main>
     <div id="aviso"></div>
     <div id="anulados"></div>
     <div id="carga"></div>
     <div class="lista" id="lista" role="tabpanel"></div>
+    <section class="bod" id="bod" role="tabpanel" aria-label="Mi bodega" hidden></section>
   </main>
+  <div class="barra" id="barra" hidden></div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
@@ -171,6 +224,7 @@ const ETAPAS = [['facturar', 'Por documentar'], ['despachar', 'Por despachar'], 
 const OFICINA = new URLSearchParams(location.search).has('oficina');
 const NOMBRE = { despachar: 'por despachar', ruta: 'en ruta', entregado: 'entregado' };
 
+let seccion = 'pedidos';   // o 'bodega', si maneja su stock
 let codigo = '', datos = null, etapa = '', confirmando = null, moviendo = null, leyendo = false, ultima = null, relojToast = null;
 
 const $ = id => document.getElementById(id);
@@ -188,7 +242,7 @@ async function pedir(accion, mas = {}) {
       body: JSON.stringify({ codigo, accion, ...(OFICINA ? { oficina: true } : {}), ...mas }) });
   } catch (_) { throw Object.assign(new Error('Sin conexión. Revisa tu internet y vuelve a intentar.'), { red: true }); }
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(d.error || 'No se pudo completar. Intenta de nuevo.'), { status: r.status, cambio: !!d.cambio });
+  if (!r.ok) throw Object.assign(new Error(d.error || 'No se pudo completar. Intenta de nuevo.'), { status: r.status, cambio: !!d.cambio, movidos: d.movidos || null });
   return d;
 }
 
@@ -204,6 +258,7 @@ async function cargar(manual) {
     $('aviso').innerHTML = '';
     if (!etapa) etapa = cuantos('despachar') ? 'despachar' : cuantos('ruta') ? 'ruta' : cuantos('facturar') ? 'facturar' : 'despachar';
     $('puerta').hidden = true; $('app').hidden = false;
+    if (seccion === 'bodega' && datos.bodega && modo === 'ver') bod = await pedir('bodega');
     pintar();
   } catch (e) {
     if (e.status === 404) { guardado.poner(''); datos = null; puerta(e.message); }
@@ -211,7 +266,7 @@ async function cargar(manual) {
     else {
       // Lo que ya se veía se queda en pantalla: en la calle se corta la señal.
       $('act').classList.add('mal');
-      $('aviso').innerHTML = `<div class="aviso mal">${esc(e.message)} Estás viendo la lista de las ${hora(ultima)}.</div>`;
+      $('aviso').innerHTML = `<div class="aviso mal">${esc(e.message)} Estás viendo lo de las ${hora(ultima)}.</div>`;
     }
   }
   $('act').classList.remove('va');
@@ -242,6 +297,21 @@ const cuantos = e => de(e).length;
 const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 
 function pintar() {
+  if (!datos.bodega) { seccion = 'pedidos'; modo = 'ver'; }
+  const enBodega = seccion === 'bodega';
+  $('secc').hidden = !datos.bodega;
+  if (datos.bodega) {
+    const n = bod ? bod.productos.filter(pocoStock).length : datos.bodega.alertas;
+    $('secc').innerHTML = [['pedidos', 'Pedidos', 0], ['bodega', 'Mi bodega', n]].map(([s, t, a]) =>
+      `<button type="button" role="tab" aria-selected="${seccion === s}" data-secc="${s}">${t}${a ? `<i aria-label="${plural(a, 'alerta', 'alertas')}">${a}</i>` : ''}</button>`).join('');
+  }
+  ['rec-caja', 'carga', 'lista'].forEach(id => { $(id).hidden = enBodega; });
+  $('bod').hidden = !enBodega;
+  document.body.classList.toggle('con-barra', enBodega && modo !== 'ver');
+  if (!enBodega) $('barra').hidden = true;
+  pintarAnulados();
+  if (enBodega) return pintarBodega();
+
   const falta = datos.pedidos.filter(p => (p.etapa === 'despachar' || p.etapa === 'ruta') && !p.camion && !p.revision).length;
   $('saludo').textContent = falta ? `Tienes ${plural(falta, 'pedido', 'pedidos')} por entregar` : 'No tienes pedidos por entregar';
   $('zonas').textContent = datos.encargado;
@@ -251,11 +321,6 @@ function pintar() {
     const n = cuantos(e);
     return `<button class="est${n ? '' : ' cero'}" role="tab" type="button" aria-selected="${etapa === e}" data-etapa="${e}"><span class="n">${n}</span><span class="t">${t}</span></button>`;
   }).join('');
-
-  // v81 · lo que la oficina anuló en los últimos días y todavía no se entregaba.
-  const an = datos.anulados || [];
-  $('anulados').innerHTML = an.length ? `<div class="aviso-anul" role="status"><b>${an.length === 1 ? 'Pedido anulado: no lo entregues' : 'Pedidos anulados: no los entregues'}</b>${
-    an.map(p => `<span>${esc(p.cliente)}${p.folio ? ' · ' + esc(p.folio) : ''}</span>`).join('')}</div>` : '';
 
   const ps = de(etapa).sort(orden);
   pintarCarga(ps);
@@ -268,6 +333,13 @@ function pintar() {
     antes = t;
     return cab + tarjeta(p);
   }).join('');
+}
+
+// v81 · lo que la oficina anuló en los últimos días y todavía no se entregaba.
+function pintarAnulados() {
+  const an = datos.anulados || [];
+  $('anulados').innerHTML = an.length ? `<div class="aviso-anul" role="status"><b>${an.length === 1 ? 'Pedido anulado: no lo entregues' : 'Pedidos anulados: no los entregues'}</b>${
+    an.map(p => `<span>${esc(p.cliente)}${p.folio ? ' · ' + esc(p.folio) : ''}</span>`).join('')}</div>` : '';
 }
 
 const fechaEntrega = p => p.dia ? aDia(p.dia) : p.movido ? new Date(p.movido) : p.llego ? new Date(p.llego) : null;
@@ -363,6 +435,8 @@ function acciones(p) {
       <div class="acc"><button class="b b-lin b-chi" type="button" data-cancelar>Cancelar</button><button class="b b-ent" type="submit"${off}>Confirmar entrega</button></div>
     </form>`;
   const b = (a, txt, cls) => `<button class="b ${cls}" type="button" data-a="${a}"${off}>${txt}</button>`;
+  // Lo que el cliente viene a buscar no sale a ruta.
+  if (p.etapa === 'despachar' && p.retiro) return `<div class="acc">${b('entregado', 'Ya lo retiró', 'b-ent')}</div>`;
   if (p.etapa === 'despachar') return `<div class="acc">${b('ruta', 'Poner en ruta', 'b-ruta')}${b('entregado', 'Marcar entregado', 'b-lin b-chi')}</div>`;
   if (p.etapa === 'ruta') return `<div class="acc">${b('entregado', 'Marcar entregado', 'b-ent')}${b('despachar', 'Volver a por despachar', 'b-lin b-chi')}</div>`;
   return `<div class="acc dos">${b('ruta', 'Volver a en ruta', 'b-lin b-chi')}${b('despachar', 'Volver a por despachar', 'b-lin b-chi')}</div>`;
@@ -388,6 +462,289 @@ async function mover(id, a, recibe, esDeshacer) {
   moviendo = null;
   pintar();
 }
+
+// ══════════════════════════════════════════════════════════════
+//  MI BODEGA (v83)
+//
+//  El stock no se escribe: sale de los movimientos. Baja solo cuando un pedido
+//  pasa a En ruta y sube cuando la oficina registra lo que le manda. Tomar
+//  inventario lo deja igual a lo que se contó, y queda anotado en Bodega ›
+//  Conteos con el antes y el después.
+//
+//  Las cantidades viajan en unidades. Lo que viene en caja se cuenta en cajas
+//  más sueltas, y su alerta va en cajas.
+// ══════════════════════════════════════════════════════════════
+let bod = null;              // lo que responde el Worker
+let modo = 'ver';            // ver, contar, revisar o alertas
+let cuenta = {};             // id → { cj, su, visto }: lo escrito, tal cual
+let avisos = {};             // id → lo escrito como alerta
+let agregados = new Set();   // productos que sumó a mano al conteo
+let movidos = new Set();     // cambiaron mientras contaba: van de nuevo
+let guardandoB = false;
+const LLAVE_CONTEO = 'nativo_conteo';
+const ICO_ALERTA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 1 1 12 0c0 6 2.500 7 2.500 7h-17S6 15 6 9z"/><path d="M10 20a2.200 2.200 0 0 0 4 0"/></svg>';
+
+const redondo = n => Math.round(n * 1000) / 1000;
+const pocoStock = p => p.minimo != null && p.saldo <= p.minimo * p.caja;
+const prodBod = id => bod.productos.find(p => p.id === Number(id));
+// «2 cajas y 6 sueltas», o el número solo si se vende por unidad.
+function cantTxt(p, n) {
+  if (p.caja === 1) return num(redondo(n));
+  const s = n < 0 ? '−' : '', a = Math.abs(n), c = Math.floor(a / p.caja + 1e-9), u = redondo(a - c * p.caja);
+  return s + ([c && `${num(c)} caja${c === 1 ? '' : 's'}`, u && `${num(u)} suelta${u === 1 ? '' : 's'}`].filter(Boolean).join(' y ') || '0 cajas');
+}
+const sinRepetir = t => String(t || '').toLowerCase().replace(/×/g, 'x').replace(/[^\p{L}\p{N},]/gu, '');
+// El número y su unidad no se separan al cortar la línea: «3,6 L».
+const juntos = t => String(t).replace(/(\d) (?=(?:l|kg|g|gr|ml|un|oz)\b)/gi, '$1\u00a0');
+const nombreProd = p => esc(juntos(p.nombre)) + (p.formato && !sinRepetir(p.nombre).includes(sinRepetir(p.formato)) ? ` <small>${esc(p.formato)}</small>` : '');
+const porNombre = (a, b) => a.familia.localeCompare(b.familia, 'es') || a.nombre.localeCompare(b.nombre, 'es');
+// Un número escrito a mano: acepta coma. null si está vacío, NaN si no se entiende.
+const leerNum = t => { const v = String(t == null ? '' : t).trim(); return v === '' ? null : /^\d+([.,]\d+)?$/.test(v) ? Number(v.replace(',', '.')) : NaN; };
+
+function contadoDe(p) {
+  const c = cuenta[p.id];
+  if (!c) return null;
+  const cj = p.caja > 1 ? leerNum(c.cj) : 0, su = leerNum(c.su);
+  if (cj === null && su === null) return null;
+  if (p.caja === 1 && su === null) return null;
+  return redondo((cj || 0) * p.caja + (su || 0) + (Number.isNaN(cj) || Number.isNaN(su) ? NaN : 0));
+}
+const enLista = () => bod.productos.filter(p => p.suyo || agregados.has(p.id)).sort(porNombre);
+
+function pintarBodega() {
+  document.title = 'Mi bodega · nativo';
+  $('zonas').textContent = bod ? `${datos.encargado} · ${bod.nombre}` : datos.encargado;
+  if (!bod) { $('saludo').textContent = 'Mi bodega'; $('bod').innerHTML = '<div class="vacio"><b>Cargando tu bodega…</b></div>'; $('barra').hidden = true; return; }
+  const n = bod.productos.filter(pocoStock).length;
+  $('saludo').textContent = { contar: 'Tomar inventario', revisar: 'Revisa antes de guardar', alertas: 'Alertas de stock' }[modo] ||
+    (!bod.contada ? 'Parte contando tu bodega' : n ? `${plural(n, 'producto', 'productos')} por acabarse` : 'Tu bodega está al día');
+  $('barra').hidden = modo === 'ver';
+  ({ ver: verBodega, contar: verConteo, revisar: verRevision, alertas: verAlertas })[modo]();
+}
+
+// ── lo que hay ──
+function verBodega() {
+  if (!bod.contada) {
+    $('bod').innerHTML = `<div class="tj"><h2>Cuenta lo que tienes hoy</h2>
+      <p class="dir">Es el punto de partida. Después el stock baja solo cuando pasas un pedido a «En ruta», y sube cuando la oficina te manda mercadería.</p>
+      ${bod.clientes ? '<p class="dir">Desde ese momento, quien compre en tu link va a ver cuánto queda de cada producto.</p>' : ''}
+      <div class="acc"><button class="b b-mora" type="button" data-modo="contar">Tomar inventario</button></div></div>`;
+    return;
+  }
+  const ps = bod.productos.filter(p => p.suyo), poco = ps.filter(pocoStock), resto = ps.filter(p => !pocoStock(p));
+  const grupo = (t, l, ojo) => l.length ? `<h2 class="grupo${ojo ? ' ojo' : ''}">${t}</h2><ul class="prs">${l.map(filaStock).join('')}</ul>` : '';
+  const inv = bod.inventario ? new Date(bod.inventario) : null;
+  $('bod').innerHTML = `<div class="bod-cab"><p>${inv ? `Último inventario: ${diaTxt(inv)} a las ${hora(inv)}` : 'La oficina contó tu bodega.'}</p>
+      <div class="acc"><button class="b b-lin b-chi" type="button" data-modo="alertas">Fijar alertas</button><button class="b b-mora b-chi" type="button" data-modo="contar">Tomar inventario</button></div></div>` +
+    grupo('Por acabarse', poco.sort((a, b) => a.saldo / a.caja - b.saldo / b.caja), true) +
+    grupo('En tu bodega', resto.filter(p => p.saldo > 0).sort(porNombre)) +
+    grupo('Sin stock', resto.filter(p => p.saldo <= 0).sort(porNombre));
+}
+
+function filaStock(p) {
+  const libre = redondo(p.saldo - p.reservado), cj = p.caja > 1 ? Math.floor(Math.max(0, p.saldo) / p.caja + 1e-9) : p.saldo, su = p.caja > 1 ? redondo(Math.max(0, p.saldo) - cj * p.caja) : 0;
+  const det = !p.reservado ? '' : libre < 0 ? `<b>Faltan ${esc(cantTxt(p, -libre))}</b> para los pedidos que tienes`
+    : `${esc(cantTxt(p, p.reservado))} para pedidos · ${libre ? 'quedan ' + esc(cantTxt(p, libre)) : 'no queda nada'} libre${p.caja === 1 && libre !== 1 && libre ? 's' : ''}`;
+  return `<li class="pr${p.saldo <= 0 ? ' nada' : pocoStock(p) ? ' poco' : ''}" data-prod="${p.id}">
+    <h3>${nombreProd(p)}</h3>
+    <div class="pr-c"><b>${num(p.saldo < 0 && p.caja === 1 ? p.saldo : cj)}</b>${p.caja > 1 ? ` caja${cj === 1 ? '' : 's'}${su ? ` + ${num(su)}` : ''}` : ''}</div>
+    <div class="pr-d">${det}</div>
+    <button type="button" class="pr-a${p.minimo == null ? ' sin' : ''}" data-alerta="${p.id}">${ICO_ALERTA}${p.minimo == null ? 'Poner alerta' : `Avisa con ${num(p.minimo)}${p.caja > 1 ? ` caja${p.minimo === 1 ? '' : 's'}` : ''}`}</button></li>`;
+}
+
+// ── tomar inventario ──
+function verConteo() {
+  const ps = enLista();
+  $('bod').innerHTML = `<div class="aviso">Cuenta todo lo que está en tu bodega, también lo de pedidos que todavía no salen. Lo que dejes en blanco no cambia.</div>
+    <ul class="prs">${ps.map(p => {
+      const c = cuenta[p.id] || {}, otra = movidos.has(p.id);
+      const casilla = (campo, t) => `<label>${t}<input type="text" inputmode="decimal" autocomplete="off" maxlength="8" data-cuenta="${campo}" value="${esc(c[campo] == null ? '' : c[campo])}" placeholder="–" aria-label="${esc(p.nombre)}, ${t.toLowerCase()}"></label>`;
+      return `<li class="pr ed${otra ? ' otra' : ''}" data-prod="${p.id}"><div><h3>${nombreProd(p)}</h3>
+        <div class="pr-d">${otra ? 'Se movió mientras contabas. ' : ''}${bod.contada ? `Según el sistema: ${esc(cantTxt(p, p.saldo))}` : ''} <span class="dif"></span></div></div>
+        <div class="cas">${p.caja > 1 ? casilla('cj', 'Cajas') + casilla('su', 'Sueltas') : casilla('su', 'Hay')}</div></li>`;
+    }).join('')}</ul>
+    <h2 class="grupo">¿Tienes algo que no está en la lista?</h2>
+    <input class="busca" id="busca" type="search" placeholder="Busca el producto por su nombre" aria-label="Buscar otro producto" autocomplete="off">
+    <div class="halla" id="halla"></div>`;
+  ps.forEach(pintarDif);
+  barraConteo();
+}
+function pintarDif(p) {
+  const li = $('bod').querySelector(`[data-prod="${p.id}"]`), d = li && li.querySelector('.dif');
+  if (!d) return;
+  const v = contadoDe(p), x = v === null || Number.isNaN(v) ? null : redondo(v - p.saldo);
+  li.querySelectorAll('input').forEach(i => i.classList.toggle('mal', Number.isNaN(leerNum(i.value))));
+  d.className = 'dif' + (x === 0 ? ' ok' : x === null && !Number.isNaN(v) ? '' : ' no');
+  d.textContent = Number.isNaN(v) ? 'Escribe solo números' : x === null || !bod.contada ? '' : x === 0 ? '· Calza' : `· ${x < 0 ? 'Faltan' : 'Sobran'} ${cantTxt(p, Math.abs(x))}`;
+}
+function resumenConteo() {
+  const ps = enLista().map(p => ({ p, v: contadoDe(p) })), con = ps.filter(x => x.v !== null);
+  return { ps, con, malos: con.filter(x => Number.isNaN(x.v)), dif: con.filter(x => !Number.isNaN(x.v) && redondo(x.v - x.p.saldo) !== 0) };
+}
+function barraConteo() {
+  const { ps, con, malos } = resumenConteo();
+  ponerBarra(`${con.length} de ${ps.length} contados`, 'Cancelar', 'Revisar', !con.length || malos.length > 0);
+}
+function ponerBarra(txt, no, si, off) {
+  $('barra').innerHTML = `<div class="barra-in">${txt ? `<p>${esc(txt)}</p>` : ''}<div class="acc"><button class="b b-lin b-chi" type="button" data-barra="no">${no}</button>
+    <button class="b b-mora" type="button" data-barra="si"${off || guardandoB ? ' disabled' : ''}>${guardandoB ? 'Guardando…' : si}</button></div></div>`;
+}
+
+function verRevision() {
+  const { ps, con, dif } = resumenConteo(), blancos = ps.length - con.length, calzan = con.length - dif.length;
+  $('bod').innerHTML = (dif.length ? `<ul class="prs">${dif.map(({ p, v }) => { const x = redondo(v - p.saldo); return `<li class="pr"><h3>${nombreProd(p)}</h3>
+      <div class="pr-c"><b>${esc(cantTxt(p, v))}</b></div>
+      <div class="pr-d">${bod.contada ? `El sistema decía ${esc(cantTxt(p, p.saldo))}` : 'Primer conteo'}</div>
+      ${bod.contada ? `<div class="pr-d dif ${x < 0 ? 'no' : 'ok'}">${x < 0 ? '−' : '+'}${esc(cantTxt(p, Math.abs(x)))}</div>` : ''}</li>`; }).join('')}</ul>`
+      : '<div class="vacio"><b>Todo calza</b><span>Lo que contaste es igual a lo que dice el sistema.</span></div>') +
+    (dif.length && calzan ? `<div class="aviso" style="margin-top:12px">${plural(calzan, 'producto calza', 'productos calzan')} con el sistema.</div>` : '') +
+    (blancos ? `<div class="aviso" style="margin-top:12px">${blancos === 1 ? 'Dejaste 1 producto en blanco' : `Dejaste ${blancos} productos en blanco`}${
+      !bod.contada && bod.clientes ? `: tus clientes ${blancos === 1 ? 'lo' : 'los'} verán «sin stock»` : blancos === 1 ? ': queda como está' : ': quedan como están'}.</div>` : '');
+  ponerBarra('', 'Volver', 'Guardar inventario');
+}
+
+async function guardarInventario() {
+  const { con } = resumenConteo();
+  guardandoB = true; verRevision();
+  try {
+    const d = await pedir('inventario', { lineas: con.map(({ p, v }) => ({ id: p.id, contado: v, visto: cuenta[p.id].visto })) });
+    limpiarConteo();
+    guardandoB = false; modo = 'ver'; movidos.clear();
+    avisar(d.cambios ? `Inventario guardado: ${plural(d.cambios, 'producto corregido', 'productos corregidos')}` : 'Inventario guardado. Todo calzaba.');
+    window.scrollTo({ top: 0 });
+    await cargar();
+  } catch (e) {
+    guardandoB = false;
+    if (e.movidos) {
+      // Lo que se movió se borra y se cuenta de nuevo. El resto se conserva.
+      movidos = new Set(e.movidos);
+      e.movidos.forEach(id => { delete cuenta[id]; });
+      modo = 'contar';
+      try { bod = await pedir('bodega'); } catch (_) { /* queda con lo que había */ }
+      guardarBorrador();
+    }
+    avisar(e.message, null, true);
+    if (e.status === 403) { modo = 'ver'; await cargar(); return; }
+    pintar();
+  }
+}
+
+// Contar puede tomar un rato y el celular se bloquea o recarga la página: lo
+// escrito queda guardado en el teléfono hasta terminar o cancelar.
+function guardarBorrador() {
+  if (OFICINA) return;
+  try { Object.keys(cuenta).length ? localStorage.setItem(LLAVE_CONTEO, JSON.stringify({ codigo, en: Date.now(), cuenta, agregados: [...agregados] })) : localStorage.removeItem(LLAVE_CONTEO); } catch (_) {}
+}
+function limpiarConteo() { cuenta = {}; agregados.clear(); try { localStorage.removeItem(LLAVE_CONTEO); } catch (_) {} }
+function retomarConteo() {
+  if (OFICINA) return;
+  let b = null;
+  try { b = JSON.parse(localStorage.getItem(LLAVE_CONTEO) || 'null'); } catch (_) {}
+  if (!b || b.codigo !== codigo || !(Date.now() - b.en < 12 * 3600e3) || !b.cuenta) return;
+  agregados = new Set((b.agregados || []).filter(prodBod));
+  Object.entries(b.cuenta).forEach(([id, c]) => {
+    const p = prodBod(id);
+    if (!p) return;
+    if (Math.abs(p.saldo - c.visto) > 0.0005) movidos.add(p.id); else cuenta[id] = c;
+  });
+  if (Object.keys(cuenta).length) avisar('Seguimos con lo que llevabas contado');
+}
+
+// ── alertas ──
+function verAlertas() {
+  $('bod').innerHTML = `<div class="aviso">Cuando quede esa cantidad o menos, el producto pasa a «Por acabarse», aquí y en el panel de Nativo. En blanco no avisa.</div>
+    <ul class="prs">${enLista().map(p => `<li class="pr ed" data-prod="${p.id}"><div><h3>${nombreProd(p)}</h3><div class="pr-d">${bod.contada ? `Hoy hay ${esc(cantTxt(p, p.saldo))}` : ''}${p.caja > 1 ? `${bod.contada ? ' · la' : 'La'} alerta va en cajas` : ''}</div></div>
+      <div class="cas"><label>Avisar con<input type="text" inputmode="decimal" autocomplete="off" maxlength="6" data-aviso value="${esc(avisos[p.id] == null ? '' : avisos[p.id])}" placeholder="–" aria-label="Avisar cuando queden, ${esc(p.nombre)}"></label></div></li>`).join('')}</ul>`;
+  barraAlertas();
+}
+const cambiosAlertas = () => enLista().map(p => ({ p, v: leerNum(avisos[p.id]) })).filter(({ p, v }) => Number.isNaN(v) || (v || null) !== p.minimo);
+function barraAlertas() {
+  const c = cambiosAlertas();
+  ponerBarra(c.some(x => Number.isNaN(x.v)) ? 'Hay una alerta que no es un número' : '', 'Cancelar', 'Guardar alertas', !c.length || c.some(x => Number.isNaN(x.v)));
+}
+async function guardarAlertas() {
+  const c = cambiosAlertas();
+  guardandoB = true; barraAlertas();
+  try {
+    await pedir('alertas', { filas: c.map(({ p, v }) => ({ id: p.id, minimo: v || null })) });
+    guardandoB = false; modo = 'ver';
+    avisar(c.length === 1 ? 'Alerta guardada' : 'Alertas guardadas');
+    window.scrollTo({ top: 0 });
+    await cargar();
+  } catch (e) {
+    guardandoB = false;
+    avisar(e.message, null, true);
+    if (e.status === 403) { modo = 'ver'; await cargar(); } else barraAlertas();
+  }
+}
+
+async function cambiarModo(m, id) {
+  if (guardandoB) return;
+  if (m !== 'ver' && m !== 'revisar') {
+    // Se cuenta contra el stock de este momento, no el de hace un rato.
+    try { if (modo === 'ver') bod = await pedir('bodega'); } catch (e) { return avisar(e.message, null, true); }
+  }
+  if (m === 'contar' && modo === 'ver') { cuenta = {}; agregados.clear(); movidos.clear(); retomarConteo(); }
+  if (m === 'alertas') { avisos = {}; bod.productos.forEach(p => { if (p.minimo != null) avisos[p.id] = String(p.minimo).replace('.', ','); }); }
+  modo = m;
+  pintar();
+  const i = id && $('bod').querySelector(`[data-prod="${id}"] input`);
+  if (i) { i.focus(); i.select(); i.scrollIntoView({ block: 'center' }); } else window.scrollTo({ top: 0 });
+}
+
+$('secc').addEventListener('click', async e => {
+  const b = e.target.closest('[data-secc]'); if (!b || b.dataset.secc === seccion) return;
+  if (seccion === 'bodega' && modo !== 'ver') { if (guardandoB) return; modo = 'ver'; }
+  seccion = b.dataset.secc; confirmando = null;
+  pintar();
+  if (seccion === 'bodega') await cargar();
+});
+$('bod').addEventListener('click', e => {
+  const m = e.target.closest('[data-modo]'), a = e.target.closest('[data-alerta]'), g = e.target.closest('[data-agrega]');
+  if (m) cambiarModo(m.dataset.modo);
+  if (a) cambiarModo('alertas', a.dataset.alerta);
+  if (g) {
+    agregados.add(Number(g.dataset.agrega)); verConteo();
+    const i = $('bod').querySelector(`[data-prod="${g.dataset.agrega}"] input`); i.focus(); i.scrollIntoView({ block: 'center' });
+  }
+});
+$('bod').addEventListener('input', e => {
+  const i = e.target, li = i.closest('[data-prod]');
+  if (i.id === 'busca') return buscarOtro(i.value);
+  if (!li) return;
+  const p = prodBod(li.dataset.prod);
+  if (i.dataset.cuenta) {
+    const c = cuenta[p.id] || (cuenta[p.id] = { visto: p.saldo });
+    c[i.dataset.cuenta] = i.value;
+    if (contadoDe(p) === null) delete cuenta[p.id];
+    movidos.delete(p.id); li.classList.remove('otra');
+    pintarDif(p); barraConteo(); guardarBorrador();
+  } else { avisos[p.id] = i.value; i.classList.toggle('mal', Number.isNaN(leerNum(i.value))); barraAlertas(); }
+});
+// Enter salta a la casilla siguiente: se cuenta sin soltar el teclado.
+$('bod').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || !e.target.matches('.cas input')) return;
+  e.preventDefault();
+  const is = [...$('bod').querySelectorAll('.cas input')], s = is[is.indexOf(e.target) + 1];
+  if (s) { s.focus(); s.select(); } else e.target.blur();
+});
+function buscarOtro(q) {
+  const t = sinTildes(q).trim();
+  if (t.length < 2) { $('halla').innerHTML = ''; return; }
+  const l = bod.productos.filter(p => !p.suyo && !agregados.has(p.id) && t.split(/\s+/).every(x => sinTildes(p.nombre + ' ' + p.formato).includes(x))).sort(porNombre);
+  $('halla').innerHTML = l.slice(0, 8).map(p => `<button type="button" data-agrega="${p.id}">＋ ${nombreProd(p)}</button>`).join('') +
+    (l.length > 8 ? `<p>Hay ${l.length - 8} más: escribe algo más del nombre.</p>` : l.length ? '' : '<p>No hay otro producto con ese nombre. Si es nuevo, pídele a la oficina que lo cree.</p>');
+}
+const sinTildes = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+$('barra').addEventListener('click', e => {
+  const b = e.target.closest('[data-barra]'); if (!b || guardandoB) return;
+  const si = b.dataset.barra === 'si';
+  if (modo === 'revisar') return si ? guardarInventario() : cambiarModo('contar');
+  if (modo === 'contar' && si) return cambiarModo('revisar');
+  if (modo === 'alertas' && si) return guardarAlertas();
+  if (modo === 'contar') limpiarConteo();
+  modo = 'ver'; pintar(); window.scrollTo({ top: 0 });
+});
 
 function avisar(txt, deshacer, mal) {
   const t = $('toast');
@@ -423,13 +780,16 @@ $('act').addEventListener('click', () => cargar(true));
 $('puerta-btn').addEventListener('click', () => cargar(true));
 
 // Se actualiza sola una vez por minuto mientras está a la vista, y al volver a
-// ella. No mientras se escribe quién recibió, para no borrar lo escrito.
-setInterval(() => { if (!document.hidden && datos && !confirmando && !moviendo) cargar(); }, 60000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden && datos && !confirmando && !moviendo) cargar(); });
+// ella. No mientras se escribe quién recibió, ni al contar o fijar alertas,
+// para no borrar lo escrito.
+const libre = () => !document.hidden && datos && !confirmando && !moviendo && modo === 'ver';
+setInterval(() => { if (libre()) cargar(); }, 60000);
+document.addEventListener('visibilitychange', () => { if (libre()) cargar(); });
 
 function partir() {
   codigo = decodeURIComponent(location.hash.slice(1)).trim() || guardado.leer();
   datos = null; etapa = ''; ultima = null; confirmando = null;
+  seccion = 'pedidos'; bod = null; modo = 'ver'; cuenta = {}; agregados.clear(); movidos.clear(); guardandoB = false;
   $('toast').hidden = true;
   if (!codigo) return puerta('Abre esta página con el link que te mandó la oficina de Nativo.');
   puerta('Cargando tus pedidos…');

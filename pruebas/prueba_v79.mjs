@@ -1,5 +1,5 @@
-// v79 a v82 · Worker: links de compra con catálogo propio, repartos y
-// choferes, y el stock que se mueve con el pedido.
+// v79 a v83 · Worker: links de compra con catálogo propio, repartos y
+// choferes, el stock que se mueve con el pedido y la bodega de quien reparte.
 // Se corre con:  node pruebas/prueba_v79.mjs   (no toca la base real)
 import { readFileSync } from 'node:fs';
 import { Sim } from './sim.mjs';
@@ -50,7 +50,17 @@ const pedido = (mas = {}) => ({ emp: 'X', rut: '1', dir: 'x', email: 'a@b.cl', c
 const entrar = async mas => { const x = await llamar('POST', '/supabase/pedidos', { cuerpo: pedido(mas) }); return { ...x, p: db.tablas.pedidos.at(-1) }; };
 nueva();
 r = await entrar({ link: 'jessie-m4q7r' });
-ok('por el link de Jessie no queda asignado a nadie: eso lo elige la oficina', r.p.reparto_id == null, r.p);
+ok('por el link de Jessie entra asignado a Jessie', r.p.reparto_id === 3, r.p);
+ok('y a ella le aparece al tiro, esperando su factura', (await rep(COD.jessie, 'ver')).d.pedidos.some(p => p.id === r.p.id && p.etapa === 'facturar') && !(await rep(COD.gabriela, 'ver')).d.pedidos.some(p => p.id === r.p.id));
+ok('por el de Gabriela, a Gabriela', (await entrar({ link: 'gabriela-x8k2p' })).p.reparto_id === 2);
+ok('por el portal general, a nadie', (await entrar({})).p.reparto_id == null);
+ok('el cliente no puede elegir a quién se le asigna', (await entrar({ reparto_id: 4 })).p.reparto_id == null && (await entrar({ link: 'jessie-m4q7r', reparto_id: 4 })).p.reparto_id === 3);
+db.tablas.repartos[2].activo = false; ok('si Jessie está desactivada, entra igual y lo elige la oficina', (await entrar({ link: 'jessie-m4q7r' })).p.reparto_id == null); db.tablas.repartos[2].activo = true;
+db.tablas.portal_links[1].reparto_id = null; ok('un link sin encargado tampoco asigna', (await entrar({ link: 'jessie-m4q7r' })).p.reparto_id == null); db.tablas.portal_links[1].reparto_id = 3;
+r = await entrar({ link: 'jessie-m4q7r', entrega: 'retiro' }); ok('un retiro por su link también es de Jessie', r.p.entrega === 'retiro' && r.p.reparto_id === 3, r.p);
+Object.assign(r.p, { factura_num: '3801', estado: 'facturado', detalle: 'Balde Açaí Nativo 3,6 L (3,6 L) x2' }); await rep(COD.jessie, 'mover', { id: r.p.id, a: 'entregado' });
+ok('y al entregarlo sale de su bodega', r.p.estado === 'entregado' && db.tablas.bod_movimientos.filter(m => m.pedido_id === r.p.id).map(m => [m.bodega_id, m.cantidad]).join() === '3,2');
+r = await entrar({ link: 'jessie-m4q7r' });
 ok('queda con link, quién atiende y zona', r.status === 201 && r.p.link_id === 2 && r.p.link_nombre === 'Pichilemu' && r.p.vendedora === 'Jessie' && r.p.zona === 'pichilemu', r);
 ok('no se guardan los códigos', !('link' in r.p) && !('pichilemu' in r.p) && !('_comuna' in r.p) && !('portal_pin' in r.p));
 ok('entra pendiente, para facturar', r.p.estado === 'pendiente' && r.p.tipo === 'venta');
@@ -185,7 +195,7 @@ s = await disp('?link=1');
 ok('un link sin bodega propia usa la del camión', s.bodega === 'Bodega Oficina' && s.propia === false);
 
 console.log('Lo de siempre');
-ok('/salud dice v82', /^v82/.test((await llamar('GET', '/salud')).d.version));
+ok('/salud dice v83', /^v83/.test((await llamar('GET', '/salud')).d.version));
 ok('el bodeguero sigue igual', (await llamar('PATCH', '/supabase/pedidos?id=eq.1302', { token: 'bodega-de-prueba', cuerpo: { estado: 'en-ruta' } })).status === 204 &&
   (await llamar('PATCH', '/supabase/pedidos?id=eq.1302', { token: 'bodega-de-prueba', cuerpo: { reparto_marca: {} } })).status === 403);
 const tras = doc => ({ token: 'bodega-de-prueba', cuerpo: [{ tipo: 'traslado', producto_id: 4, bodega_id: 1, bodega_destino_id: 3, cantidad: 2, medida: 'caja', ...(doc ? { doc } : {}) }] });
@@ -324,6 +334,64 @@ ok('lo del camión de otro no', (await rep(COD.alvaro, 'mover', { id: de('Cafete
 de('Mercado Verde').ruta_id = 8; ok('si bodega lo cambia de camión, cambia de chofer', !(await rep(COD.alvaro, 'ver')).d.pedidos.some(p => p.cliente === 'Mercado Verde') && (await rep(COD.michael, 'ver')).d.pedidos.some(p => p.cliente === 'Mercado Verde'));
 de('Traslado · Almafrigo → Bodega Pichilemu').reparto_id = 3; ok('lo interno no lo ve quien tiene su bodega', !(await rep(COD.jessie, 'ver')).d.pedidos.some(p => /Traslado/.test(p.cliente)));
 await llamar('PATCH', '/supabase/bod_rutas?id=eq.8', { ...B, cuerpo: { chofer: 'ALVARO' } }); ok('si bodega cambia el nombre del chofer, cambia quién lo ve', db.tablas.bod_rutas[1].chofer_id === 5 && (await rep(COD.alvaro, 'ver')).d.pedidos.some(p => p.cliente === 'Cafetería Volcán'));
+
+// ══ v83 ══
+console.log('Jessie maneja su bodega');
+nueva();
+const enBod = id => db.saldo(3, id).saldo, prod = (d, id) => d.productos.find(x => x.id === id);
+r = await rep(COD.jessie, 'bodega'); let bo = r.d;
+ok('ve su bodega', r.status === 200 && bo.nombre === 'Bodega Pichilemu' && bo.contada === true && bo.clientes === true && !!bo.inventario, bo);
+ok('con lo que hay, lo comprometido y su alerta', prod(bo, 4).saldo === 30 && prod(bo, 4).reservado === 16 && prod(bo, 4).minimo === 5, prod(bo, 4));
+ok('lo que viene en caja, con su caja', prod(bo, 10).caja === 12 && prod(bo, 10).saldo === 30, prod(bo, 10));
+ok('su lista: lo que tiene, tuvo o vende; el resto aparte', prod(bo, 7).suyo && prod(bo, 33).suyo && !prod(bo, 90).suyo, bo.productos.map(x => [x.id, x.suyo]));
+db.tablas.portal_links[1].catalogo['nutella 3 kg'] = 'oculto'; ok('lo oculto en su link no parte en su lista', !prod((await rep(COD.jessie, 'bodega')).d, 33).suyo);
+db.tablas.portal_links[1].catalogo['nutella 3 kg'] = 'agotado';
+ok('no ve costos ni el stock de otras bodegas', !/costo|140|sku/.test(JSON.stringify(bo)));
+r = await rep(COD.jessie, 'ver'); ok('la portada dice cuántas alertas tiene', r.d.bodega && r.d.bodega.alertas === 1, r.d.bodega);
+r = await rep(COD.gabriela, 'ver'); ok('Gabriela sigue igual, sin bodega', r.status === 200 && r.d.bodega === null);
+for (const a of ['bodega', 'inventario', 'alertas']) ok('Gabriela no puede: ' + a, (await rep(COD.gabriela, a, { lineas: [{ id: 4, contado: 1, visto: 18 }], filas: [{ id: 4, minimo: 1 }] })).status === 403);
+ok('sin código tampoco', (await rep('z'.repeat(32), 'inventario', { lineas: [{ id: 4, contado: 1, visto: 30 }] })).status === 404 && enBod(4) === 30);
+r = await rep(COD.jessie, 'inventario', { lineas: [{ id: 4, contado: 28, visto: 30 }, { id: 10, contado: 30, visto: 30 }, { id: 7, contado: 5, visto: 0 }] });
+ok('guarda el inventario', r.status === 200 && r.d.contados === 3 && r.d.cambios === 2 && enBod(4) === 28 && enBod(7) === 5 && enBod(10) === 30, r);
+let aj = db.tablas.bod_movimientos.filter(m => m.tipo === 'ajuste' && m.usuario === 'Jessie' && m.id > 3);
+ok('queda anotado como un conteo, a su nombre', aj.length === 2 && aj[0].nota === 'antes 30 → contado 28' && aj[0].cantidad === -2 && aj[0].bodega_id === 3, aj);
+r = await rep(COD.jessie, 'inventario', { lineas: [{ id: 4, contado: 20, visto: 30 }, { id: 7, contado: 9, visto: 5 }] });
+ok('si algo se movió mientras contaba, no guarda nada y dice qué', r.status === 409 && r.d.movidos.join() === '4' && enBod(4) === 28 && enBod(7) === 5, r);
+for (const [t, ls] of [['vacío', []], ['negativo', [{ id: 4, contado: -1, visto: 28 }]], ['con letras', [{ id: 4, contado: 'x', visto: 28 }]], ['sin producto', [{ contado: 1, visto: 28 }]], ['sin lo que veía', [{ id: 4, contado: 1 }]], ['enorme', [{ id: 4, contado: 1e9, visto: 28 }]]])
+  ok('rechaza un inventario ' + t, (await rep(COD.jessie, 'inventario', { lineas: ls })).status === 400 && enBod(4) === 28);
+r = await rep(COD.jessie, 'inventario', { lineas: [{ id: 4, contado: 27, visto: 28 }], bodega_id: 1 }); ok('no elige bodega: siempre la suya', enBod(4) === 27 && db.saldo(1, 4).saldo === 140);
+await rep(COD.jessie, 'inventario', { oficina: true, lineas: [{ id: 4, contado: 28, visto: 27 }] }); ok('si lo hace la oficina, queda como Oficina', db.tablas.bod_movimientos.at(-1).usuario === 'Oficina');
+r = await rep(COD.jessie, 'alertas', { filas: [{ id: 4, minimo: 30 }, { id: 5, minimo: null }, { id: 7, minimo: 2 }] });
+bo = (await rep(COD.jessie, 'bodega')).d;
+ok('fija, cambia y quita alertas', r.status === 200 && prod(bo, 4).minimo === 30 && prod(bo, 5).minimo === null && prod(bo, 7).minimo === 2, r);
+ok('y la portada las cuenta', (await rep(COD.jessie, 'ver')).d.bodega.alertas === 2);
+ok('una alerta rara no', (await rep(COD.jessie, 'alertas', { filas: [{ id: 4, minimo: 'cinco' }] })).status === 400 && (await rep(COD.jessie, 'alertas', { filas: [{ id: 4, minimo: -3 }] })).status === 400);
+q = de('Surf Bowls Infiernillo'); await rep(COD.jessie, 'mover', { id: q.id, a: 'ruta' });
+ok('al salir un pedido, baja su bodega', enBod(6) === 4 && enBod(5) === 4 && prod((await rep(COD.jessie, 'bodega')).d, 6).reservado === 0, [enBod(6), enBod(5)]);
+db.sinFunciones = true; ok('sin el SQL, avisa que se está instalando', (await rep(COD.jessie, 'inventario', { lineas: [{ id: 4, contado: 1, visto: 28 }] })).status === 503); db.sinFunciones = false;
+db.tablas.repartos[2].maneja_stock = false; ok('si la oficina lo apaga, deja de poder', (await rep(COD.jessie, 'bodega')).status === 403 && (await rep(COD.jessie, 'ver')).d.bodega === null);
+
+console.log('El cliente ve el stock, solo en el link de Jessie');
+nueva();
+const portal = async v => (await llamar('GET', '/portal' + (v ? '?v=' + v : ''))).d;
+let po = await portal('jessie-m4q7r');
+ok('ve lo que queda sin lo comprometido', po.stock && po.stock['balde açaí nativo 3,6 l'] === 14 && po.stock['balde açaí blue monkey 5 l'] === 4, po.stock);
+ok('lo que viene en caja, en cajas completas', po.stock['scoopable açaí nativo 500 ml'] === 2);
+ok('lo que no tiene, en cero', po.stock['nutella 3 kg'] === 0);
+ok('nada que no esté en el catálogo', !Object.keys(po.stock).some(k => /saco/.test(k)));
+db.tablas.portal_links[1].catalogo['granola zero 1 kg'] = 'oculto'; ok('ni lo oculto', !('granola zero 1 kg' in (await portal('jessie-m4q7r')).stock)); delete db.tablas.portal_links[1].catalogo['granola zero 1 kg'];
+ok('el general y el de Gabriela no muestran nada', (await portal('')).stock === null && (await portal('gabriela-x8k2p')).stock === null);
+r = await entrar({ link: 'jessie-m4q7r', detalle: 'Balde Açaí Nativo 3,6 L (3,6 L) x6' });
+ok('un pedido recién llegado ya cuenta', r.p.reparto_id === 3 && (await portal('jessie-m4q7r')).stock['balde açaí nativo 3,6 l'] === 8);
+ok('y no se le resta a la bodega nuestra', (await disp('?canal=general')).productos.find(x => x.id === 4).disponible === 119);
+r.p.reparto_id = null; ok('también si queda sin nadie asignado', (await portal('jessie-m4q7r')).stock['balde açaí nativo 3,6 l'] === 8);
+r.p.reparto_id = 5; ok('si se lo lleva Álvaro, vuelve a estar disponible', (await portal('jessie-m4q7r')).stock['balde açaí nativo 3,6 l'] === 14);
+r.p.reparto_id = 3; r.p.salida_bodegas = { 'balde açaí nativo 3,6 l (3,6 l)': 1 }; ok('si se eligió otra bodega para ese producto, también', (await portal('jessie-m4q7r')).stock['balde açaí nativo 3,6 l'] === 14);
+r.p.salida_bodegas = null; r.p.detalle = 'Balde Açaí Nativo 3,6 L (3,6 L) x60'; ok('nunca muestra menos de cero', (await portal('jessie-m4q7r')).stock['balde açaí nativo 3,6 l'] === 0);
+db.tablas.bod_movimientos = db.tablas.bod_movimientos.filter(m => m.tipo !== 'ajuste'); ok('si su bodega nunca se ha contado, no muestra nada', (await portal('jessie-m4q7r')).stock === null && (await rep(COD.jessie, 'bodega')).d.contada === false);
+nueva(); db.tablas.portal_links[1].stock_visible = false; ok('si la oficina lo apaga, tampoco', (await portal('jessie-m4q7r')).stock === null);
+nueva(); delete db.tablas.bod_saldos; po = await portal('jessie-m4q7r'); ok('si el stock no se puede leer, el portal abre igual', po.stock === null && po.link.nombre === 'Pichilemu', po);
+nueva(); s = await disp('?link=2'); ok('en el panel, distingue lo que su bodega nunca ha tenido', s.productos.find(x => x.id === 4).enBodega === true && s.productos.find(x => x.id === 7).enBodega === false, s.productos.map(x => [x.id, x.enBodega]));
 
 console.log(`\n${bien} bien · ${mal.length} mal`);
 process.exit(mal.length ? 1 : 0);

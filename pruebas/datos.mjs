@@ -20,9 +20,9 @@ const ped = o => ({ id: ++n, folio: 'NTV-' + (n * 7919).toString(36).toUpperCase
 export function datosBase() {
   n = 1300;
   const links = [
-    { id: 1, slug: 'gabriela-x8k2p', nombre: 'San Vicente', atiende: 'Gabriela', zona: 'san-vicente', bodega_id: 4, activo: true, creado: iso(-90),
+    { id: 1, slug: 'gabriela-x8k2p', nombre: 'San Vicente', atiende: 'Gabriela', zona: 'san-vicente', bodega_id: 4, reparto_id: 2, stock_visible: false, activo: true, creado: iso(-90),
       catalogo: { 'nutella 3 kg': 'agotado', 'té matcha 1 kg': 'oculto', 'cacao nibs 100 g': 'oculto' } },
-    { id: 2, slug: 'jessie-m4q7r', nombre: 'Pichilemu', atiende: 'Jessie', zona: 'pichilemu', bodega_id: 3, activo: true, creado: iso(-80),
+    { id: 2, slug: 'jessie-m4q7r', nombre: 'Pichilemu', atiende: 'Jessie', zona: 'pichilemu', bodega_id: 3, reparto_id: 3, stock_visible: true, activo: true, creado: iso(-80),
       catalogo: { 'nutella 3 kg': 'agotado', 'té matcha 1 kg': 'oculto' } }
   ];
   const deLink = l => ({ link_id: l.id, link_nombre: l.nombre, vendedora: l.atiende, zona: l.zona, reparto_id: l.id === 1 ? 2 : 3 });
@@ -50,8 +50,8 @@ export function datosBase() {
     portal_links: links,
     repartos: [
       { id: 1, codigo: COD.nosotros, encargado: 'Nosotros', zonas: [], propio: true, bodega_id: null, activo: true, ultimo_acceso: null, creado: iso(-30) },
-      { id: 2, codigo: COD.gabriela, encargado: 'Gabriela Ferrell', zonas: [], propio: false, bodega_id: 4, activo: true, ultimo_acceso: iso(-1, 19, 5), creado: iso(-30) },
-      { id: 3, codigo: COD.jessie, encargado: 'Jessie', zonas: [], propio: false, bodega_id: 3, activo: true, ultimo_acceso: iso(0, 9, 30), creado: iso(-30) },
+      { id: 2, codigo: COD.gabriela, encargado: 'Gabriela Ferrell', zonas: [], propio: false, bodega_id: 4, maneja_stock: false, inventario_en: null, activo: true, ultimo_acceso: iso(-1, 19, 5), creado: iso(-30) },
+      { id: 3, codigo: COD.jessie, encargado: 'Jessie', zonas: [], propio: false, bodega_id: 3, maneja_stock: true, inventario_en: iso(-6, 18, 20), activo: true, ultimo_acceso: iso(0, 9, 30), creado: iso(-30) },
       { id: 4, codigo: COD.tono, encargado: 'Toño', zonas: [], propio: false, bodega_id: 5, activo: true, ultimo_acceso: null, creado: iso(-30) },
       // v82 · los que salen en nuestros camiones
       { id: 5, codigo: COD.alvaro, encargado: 'Álvaro', zonas: [], propio: false, bodega_id: null, camion: 'camion-1', activo: true, ultimo_acceso: null, creado: iso(-5) },
@@ -73,7 +73,8 @@ export function datosBase() {
       { clave: 'portal_disponibilidad', valor: JSON.stringify({ general: { 'nueces cuarto 2 kg': 'agotado' }, pichilemu: { 'nutella 3 kg': 'agotado' }, panel: {} }) },
       { clave: 'portal_precios', valor: JSON.stringify({ 'balde açaí nativo 3,6 l': 24990, 'balde açaí blue monkey 5 l': 31990 }) },
       { clave: 'productos_extra', valor: '[]' },
-      { clave: 'productos_sku', valor: JSON.stringify({ 'balde açaí nativo 3,6 l': '753182613574', 'balde açaí blue monkey 5 l': '79434036764170', 'balde pitaya blue monkey 3,6 l': '77185192252870', 'granola zero 1 kg': '77223105198511' }) },
+      { clave: 'productos_sku', valor: JSON.stringify({ 'balde açaí nativo 3,6 l': '753182613574', 'balde açaí blue monkey 5 l': '79434036764170', 'balde pitaya blue monkey 3,6 l': '77185192252870', 'granola zero 1 kg': '77223105198511',
+        'scoopable açaí nativo 500 ml': '753182613580', 'nutella 3 kg': '80177609001' }) },
       { clave: 'vendedoras_pichilemu', valor: JSON.stringify([{ slug: 'gabriela-x8k2p', nombre: 'Gabriela', activa: true }]) }
     ],
     bod_bodegas: [{ id: 1, nombre: 'Bodega Oficina', activa: true }, { id: 2, nombre: 'Almafrigo', activa: true }, { id: 3, nombre: 'Bodega Pichilemu', activa: true },
@@ -82,12 +83,17 @@ export function datosBase() {
       { id: 4, nombre: 'Balde Açaí Nativo 3,6 L', formato: '3,6 L', sku: '753182613574', unidades_caja: 1, activo: true },
       { id: 5, nombre: 'Balde Pitaya Blue Monkey 3,6 L', formato: '3,6 L', sku: '77185192252870', unidades_caja: 1, activo: true },
       { id: 6, nombre: 'Balde Açaí Blue Monkey 5 L', formato: '5 L', sku: '79434036764170', unidades_caja: 1, activo: true },
-      { id: 7, nombre: 'Granola Zero 1 kg', formato: '1 kg', sku: '77223105198511', unidades_caja: 1, activo: true }
+      { id: 7, nombre: 'Granola Zero 1 kg', formato: '1 kg', sku: '77223105198511', unidades_caja: 1, activo: true },
+      { id: 10, nombre: 'Scoopable Açaí Nativo 500 ml', formato: '500 ml', sku: '753182613580', unidades_caja: 12, activo: true },
+      { id: 33, nombre: 'Nutella 3 kg', formato: '3 kg', sku: '80177609001', unidades_caja: 1, activo: true },
+      // Sin SKU: no está en ningún catálogo.
+      { id: 90, nombre: 'Saco Açaí', formato: '20 kg', sku: null, unidades_caja: 1, activo: true }
     ],
     bod_motivos: [{ id: 1, nombre: 'Venta', tipo: 'salida', es_venta: true, activo: true, orden: 1 }, { id: 2, nombre: 'Muestra comercial', tipo: 'salida', es_venta: false, activo: true, orden: 2 }, { id: 3, nombre: 'Devolución de ruta', tipo: 'entrada', es_venta: false, activo: true, orden: 3 }],
     bod_saldos: [
       { bodega_id: 1, producto_id: 4, saldo: 140, minimo: 20, unidades_caja: 1 }, { bodega_id: 1, producto_id: 6, saldo: 60, minimo: 10, unidades_caja: 1 }, { bodega_id: 1, producto_id: 7, saldo: 25, minimo: 5, unidades_caja: 1 },
       { bodega_id: 3, producto_id: 4, saldo: 30, minimo: 5, unidades_caja: 1 }, { bodega_id: 3, producto_id: 5, saldo: 6, minimo: 2, unidades_caja: 1 }, { bodega_id: 3, producto_id: 6, saldo: 8, minimo: 2, unidades_caja: 1 },
+      { bodega_id: 3, producto_id: 10, saldo: 30, minimo: 3, unidades_caja: 12 },
       { bodega_id: 4, producto_id: 4, saldo: 18, minimo: 5, unidades_caja: 1 }, { bodega_id: 4, producto_id: 6, saldo: 5, minimo: 2, unidades_caja: 1 }
     ],
     // Los dos que ya salieron, ya descontaron.
@@ -95,7 +101,10 @@ export function datosBase() {
       const p = pedidos.find(x => x.emp === emp);
       return { id: i + 1, fecha: dia(d), tipo: 'salida', producto_id: 4, bodega_id: 3, bodega_destino_id: null, cantidad, medida: 'caja', motivo_id: 1,
         doc: p.factura_num, nota: `Pedido #${p.id} · ${p.folio} · al salir a ruta`, usuario: 'Jessie', revierte_a: null, pedido_id: p.id, creado: iso(d), editado: null, original: null };
-    }), bod_minimos: [], bod_propuestas: [], bod_propuestas_abiertas: [], bod_ventas: [], bod_cortesias: [], bod_pedidos_sin_descargo: [], bod_ventas_por_factura: [], bod_rutas: [], agenda_dias: [], pedido_lineas: [], prod_lotes: [], clientes: [], sucursales: [],
+      // El inventario con que partió la bodega de Jessie.
+    }).concat([{ id: 3, fecha: dia(-6), tipo: 'ajuste', producto_id: 4, bodega_id: 3, bodega_destino_id: null, cantidad: 37, medida: 'unidad', motivo_id: null,
+      doc: 'Inventario Bodega Pichilemu', nota: 'antes 0 → contado 37', usuario: 'Jessie', revierte_a: null, pedido_id: null, creado: iso(-6), editado: null, original: null }]),
+    bod_minimos: [[4, 5], [5, 2], [6, 2], [10, 3]].map(([producto_id, minimo], i) => ({ id: i + 1, bodega_id: 3, producto_id, minimo })), bod_propuestas: [], bod_propuestas_abiertas: [], bod_ventas: [], bod_cortesias: [], bod_pedidos_sin_descargo: [], bod_ventas_por_factura: [], bod_rutas: [], agenda_dias: [], pedido_lineas: [], prod_lotes: [], clientes: [], sucursales: [],
     portal_clientes: [{ id: 1, rut: '76543210-3', razon_social: 'Comercial Demo SpA', nombre_local: 'Café Demo', giro: 'Cafetería', encargado_nombre: 'Paula Demo',
       encargado_email: 'paula@demo.cl', encargado_telefono: '+56 9 5555 0999', dir_facturacion: 'Uno 1, Santiago', pin: '1234', creado: iso(-20) }],
     portal_direcciones: [

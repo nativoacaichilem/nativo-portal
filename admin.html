@@ -704,6 +704,11 @@ tr.fila-anul .cli-ped>b{color:var(--texto-medio)}
 .lk-form .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
 .lk-form input[type=text],.lk-form select{background:var(--white)}
 .lk-ayuda{font-size:11.5px;font-weight:700;color:var(--texto-medio);margin-top:4px;line-height:1.45}
+.lk-form .lk-si{text-transform:none;letter-spacing:0;display:flex;gap:10px;align-items:flex-start;margin-top:12px;padding:11px 13px;background:var(--white);border:1px solid #e4daf0;border-radius:10px;cursor:pointer}
+.lk-si input{width:20px;height:20px;flex:none;margin:1px 0 0;accent-color:var(--mora)}
+.lk-si b{display:block;font-size:13.5px;font-weight:900;color:var(--mora-d)}
+.lk-si small{display:block;font-size:12px;font-weight:700;color:var(--texto-medio);line-height:1.45;margin-top:2px}
+.lk-si.off{opacity:.7;cursor:default}
 .rp-et{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;grid-column:1/-1}
 .rp-et div{background:#faf7fd;border-radius:9px;padding:7px 6px;text-align:center;font-size:11.5px;font-weight:800;color:var(--texto-medio)}
 .rp-et b{display:block;font-size:19px;font-weight:900;color:var(--mora-d);font-variant-numeric:tabular-nums;line-height:1.2}
@@ -1671,7 +1676,9 @@ body.lat-activa .action-bar{left:216px}
         <button class="btn bmora bsm" id="lk-crear" onclick="lkForm('nuevo')">+ Crear link</button></div>
       <details class="ayuda"><summary>Cómo funciona</summary><div>
         Cada link abre el portal de pedidos con <b>su propio catálogo</b>. El pedido llega a «Por documentar» diciendo por
-        cuál entró. Quién lo entrega lo eligen ustedes en su fila.
+        cuál entró y, si el link tiene encargado, <b>ya asignado a esa persona</b>: le aparece al tiro en su link de reparto
+        y sale de su bodega. En su fila se puede cambiar. Un link con bodega propia puede mostrarle al cliente
+        <b>cuánto queda</b> de cada producto: se enciende en Editar datos.
       </div></details>
       <div id="lk-alert"></div>
       <div id="lk-form"></div>
@@ -1737,6 +1744,7 @@ body.lat-activa .action-bar{left:216px}
         Cada chofer tiene un <b>link privado</b> con lo que le asignaron. Desde ahí lo pasa a
         «En ruta» o «Entregado», y también de vuelta. Un pedido sin factura ni guía lo ve, pero no lo puede mover.
         No ve el RUT, los montos ni la nota interna. Usar el link es opcional: también lo puedes marcar tú.
+        Quien tiene su propia bodega puede además <b>manejar su stock</b> desde ahí: verlo, tomar inventario y fijar sus alertas. Se enciende en Editar.
       </div></details>
       <div id="rp-alert"></div>
       <div id="rp-avisos"></div>
@@ -2736,6 +2744,10 @@ function splitDet(s) {
 const tiene = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
 const esRetiro = p => (p.entrega || 'despacho') === 'retiro';
+// v83 · un retiro no siempre es en la oficina: lo pedido en el link de Jessie
+// se retira con Jessie y sale de su bodega. Es de ella si lo tiene asignado.
+const retiraCon = p => { const r = esRetiro(p) ? repartoDe(p) : null; return r && r.bodega_id ? r : null; };
+const enOficina = p => esRetiro(p) && !retiraCon(p);
 
 // ══════════════════════════════════════════
 //  ZONAS DESDE LA BASE
@@ -2830,7 +2842,8 @@ function entregaBadge(p) {
   if (!esRetiro(p)) return zbadge(p.zona);
   // un retiro ya entregado no hay que coordinarlo, esté facturado o no
   const falta = !diaEntrega(p) && !yaEntregado(p.estado);
-  return '<span class="badge bret">🏢 Retiro</span>' +
+  const con = retiraCon(p);
+  return `<span class="badge bret">${con ? '🏠 Retira con ' + hesc(con.encargado) : '🏢 Retiro'}</span>` +
     (falta ? '<div class="coord">⏳ coordinar horario</div>' : '');
 }
 
@@ -5784,7 +5797,7 @@ function abrir(id) {
   document.getElementById('mfact').value     = p.factura_num   || '';
   document.getElementById('mguia').value     = p.guia_num      || '';
   document.getElementById('msinguia').checked = !!p.sin_guia;
-  document.getElementById('mquien-box').hidden = ret || !repartosOK;
+  document.getElementById('mquien-box').hidden = enOficina(p) || !repartosOK;
   pintarChoferFicha(null, p);
   document.getElementById('mfecha').value    = p.fecha         || '';
   document.getElementById('mcontacto').value = p.contacto      || '';
@@ -6208,7 +6221,7 @@ async function guardar() {
     btn.innerHTML = 'Guardar'; btn.disabled = false;
     return toastRojo(`${chN.nombre} no lleva traslados, producción ni mermas: elige un chofer nuestro.`);
   }
-  if (esRetiro(row) ? orig.ruta_id : cambiaCh || (row.fecha_entrega || '') !== diaDe(orig) && !yaSalio(row.estado)) {
+  if (esRetiro(row) ? orig.ruta_id || (cambiaCh && !enOficina(orig)) : cambiaCh || (row.fecha_entrega || '') !== diaDe(orig) && !yaSalio(row.estado)) {
     try {
       Object.assign(row, await destinoDe({ ...orig, entrega: row.entrega }, row.fecha_entrega || '', chN, cambiaCh || !chN ? undefined : chN.camion));
       if ('ruta_id' in row && orig.ruta_id) viejas.add(Number(orig.ruta_id));
@@ -6316,7 +6329,7 @@ function exportCSV() {
     p.id, p.folio || '', p.fecha || '', fechaEntregaVisible(p), p.emp, p.rut,
     p.contacto || '', p.telefono || '',
     TIPOS_PEDIDO[tipoDe(p)].lbl, esWeb(p) ? 'Página web' : 'Mayorista', p.razon || '',
-    esRetiro(p) ? 'Retiro en oficina' : 'Despacho',
+    enOficina(p) ? 'Retiro en oficina' : esRetiro(p) ? 'Retiro con ' + retiraCon(p).encargado : 'Despacho',
     p.dir, p.zona || '', p.detalle || '', p.mensaje || '',
     p.devuelto_tipo ? 'Devuelto · ' + ({ 'no-salio': 'no salió', 'no-subio': 'no subió', 'no-entregado': 'no se entregó' }[p.devuelto_tipo] || '') +
       (p.devuelto_motivo ? ' · ' + p.devuelto_motivo : '') : estadoLabel(p.estado),
@@ -9345,7 +9358,7 @@ function selRepartoHtml() {
 
 // Quién lo lleva, en la fila. En Por documentar se puede ir eligiendo.
 function quienHtml(p) {
-  if (p.devuelto_tipo || esRetiro(p)) return '';
+  if (p.devuelto_tipo || enOficina(p)) return '';
   const c = choferDe(p);
   if (pedTab !== 'facturar')
     return pedTab === 'entregados' && c && !p.ruta_id && !marcaReparto(p) ? `<div class="camion-ped rep">🛵 ${hesc(c.nombre)}</div>` : '';
@@ -9486,7 +9499,10 @@ async function rutaPara(dia, camion, ch) {
 async function destinoDe(p, dia, ch, camion) {
   const cambio = { fecha_entrega: dia || null };
   const fuera = { ruta_id: null, carga: null, cargado_en: null };
-  if (esRetiro(p)) return p.ruta_id ? { ...cambio, ...fuera } : cambio;
+  if (enOficina(p)) return p.ruta_id ? { ...cambio, ...fuera } : cambio;
+  // Se retira con otra persona: solo puede pasar a quien tenga bodega propia, o
+  // quedar en la oficina.
+  if (esRetiro(p)) return { ...cambio, reparto_id: !ch || ch.id == null ? null : (choferPorId(ch.id) || {}).bodega_id ? ch.id : p.reparto_id };
   const cam = ch ? (camion === undefined ? ch.camion || '' : camion) : '';
   const r = dia && cam ? await rutaPara(dia, cam, ch) : null;
   if (r && Number(r.id) !== Number(p.ruta_id)) {
@@ -9520,6 +9536,7 @@ async function asignar(ids, { dia, chofer, camion } = {}) {
   if (cargados.length && !confirm(`${cargados.length === 1 ? cargados[0].emp + ' ya está cargado' : cargados.length + ' ya están cargados'} en el camión.\n\n¿Cambiarlos igual? Avísale a bodega.`)) return { bien, mal, no: true };
   for (const p of ps) {
     if (chofer && !esRetiro(p) && !puedeLlevar(p, chofer)) { mal.push(`${p.emp} (lo interno lo lleva un chofer nuestro)`); continue; }
+    if (chofer && retiraCon(p) && !(choferPorId(chofer.id) || {}).bodega_id) { mal.push(`${p.emp} (es un retiro: el cliente lo busca con ${retiraCon(p).encargado})`); continue; }
     const act = choferActual(p), ch = chofer === undefined ? act : chofer;
     const antes = { ...p }, d = dia === undefined ? diaDe(p) : dia;
     try {
@@ -9560,14 +9577,14 @@ function contarAsignado({ bien, mal, no }) {
 function opChofer(p) {
   const c = choferDe(p);
   return `<option value="">— Chofer —</option>${c && c.id == null ? `<option value="actual" selected>${hesc(c.nombre || 'Sin chofer')} · ${hesc(nombreCamion(c.camion))}</option>` : ''}${
-    choferes().filter(r => puedeLlevar(p, r)).map(r => `<option value="${Number(r.id)}"${c && c.id === Number(r.id) ? ' selected' : ''}>${hesc(r.encargado)}</option>`).join('')
+    choferes().filter(r => puedeLlevar(p, r) && (!esRetiro(p) || r.bodega_id)).map(r => `<option value="${Number(r.id)}"${c && c.id === Number(r.id) ? ' selected' : ''}>${hesc(r.encargado)}</option>`).join('')
     }<option value="nuevo">＋ Nuevo chofer…</option>`;
 }
 function controlesAsig(p) {
   const d = diaEntrega(p), c = choferDe(p);
   return `<div class="as-ctl"><input type="date" value="${hesc(d)}" class="${d ? '' : 'falta'}" aria-label="Día de ${hesc(p.emp)}" onchange="ponerDia(${Number(p.id)}, this)">${
-    esRetiro(p) ? '<span class="badge bret" style="justify-self:start">🏢 Retiro</span>'
-      : `<select class="${c ? '' : 'falta'}" aria-label="Chofer de ${hesc(p.emp)}" onchange="ponerChofer(${Number(p.id)}, this)">${opChofer(p)}</select>`}</div>`;
+    enOficina(p) ? '<span class="badge bret" style="justify-self:start">🏢 Retiro</span>'
+      : `${esRetiro(p) ? '<span class="badge bret" style="justify-self:start">🏠 Lo retira</span>' : ''}<select class="${c ? '' : 'falta'}" aria-label="Chofer de ${hesc(p.emp)}" onchange="ponerChofer(${Number(p.id)}, this)">${opChofer(p)}</select>`}</div>`;
 }
 function pintarChoferFicha(id, p) {
   const sel = document.getElementById('mquien'), ped = p || pedidos.find(x => String(x.id) === String(eid)) || {};
@@ -9717,7 +9734,7 @@ function txtCarga(ls) {
 function gruposChofer(lista) {
   const m = new Map();
   lista.forEach(p => {
-    const ret = esRetiro(p), c = ret ? null : choferDe(p), d = diaDe(p);
+    const ret = enOficina(p), c = ret ? null : choferDe(p), d = diaDe(p);
     const k = d + '|' + (ret ? 'retiro' : p.ruta_id ? 'r' + p.ruta_id : c ? 'p' + c.id : 'nadie');
     if (!m.has(k)) m.set(k, { k, d, ret, c, ruta: c && c.ruta, items: [] });
     m.get(k).items.push(p);
@@ -9742,6 +9759,7 @@ function tarjetasChofer(lista) {
 }
 function tarjetaChofer(g) {
   const ids = g.items.map(p => Number(p.id)), js = `[${ids.join(',')}]`, enRuta = pedTab === 'ruta', r = g.ruta;
+  const salen = g.items.filter(p => !esRetiro(p)).map(p => Number(p.id));   // un retiro no sale a ruta
   const todos = ids.every(id => checked.includes(id)), x = g.c && g.c.id != null ? choferPorId(g.c.id) : null;
   const carga = lineasCarga(g.items.filter(p => !esTarea(p)).map(p => p.detalle || '').filter(Boolean).join(', '));
   const bod = x && x.bodega_id && !r ? bodBodegas.find(b => String(b.id) === String(x.bodega_id)) : null;
@@ -9759,7 +9777,7 @@ function tarjetaChofer(g) {
   const pie = [
     !enRuta && r && r.estado === 'armada' ? `<button class="btn bam2 bsm" onclick="publicarGrupo(${Number(r.id)}, true)">📣 Mandar a bodega</button>` : '',
     enRuta ? (ids.length > 1 ? `<button class="btn bol bsm" onclick="moverGrupo(${js},'entregado')">✔ Entregados todos</button>` : '')
-      : g.ret ? '' : `<button class="btn ${r && r.estado === 'armada' ? 'bol' : 'bmora'} bsm" onclick="moverGrupo(${js},'en-ruta')">🚚 Pasar a En ruta</button>`,
+      : !salen.length ? '' : `<button class="btn ${r && r.estado === 'armada' ? 'bol' : 'bmora'} bsm" onclick="moverGrupo([${salen.join(',')}],'en-ruta')">🚚 Pasar a En ruta</button>`,
     !enRuta && !g.ret ? `<button class="btn-mini" onclick="abrirAsig(${js})" aria-label="${sinNombre ? 'Elegir chofer' : 'Cambiar día o chofer'}" title="Cambiar día o chofer">${sinNombre ? '⚠️ Elegir chofer' : 'Cambiar'}</button>` : '',
     carga.length && !enRuta ? `<button class="btn-mini" aria-expanded="${chTotales.has(g.k)}" data-k="${hesc(g.k)}" onclick="verTotal(this.dataset.k)">Total a cargar</button>` : '',
     extra ? `<details class="ch-mas"><summary aria-label="Más opciones">Más ▾</summary>${extra}</details>` : ''
@@ -9786,7 +9804,7 @@ function lineaChofer(p) {
   return `<li class="cl${entrega ? ' con-acc' : ''}${sel ? ' sel' : ''}${String(pedAbierto) === k ? ' abierto' : ''}" data-id="${Number(p.id)}">
     <input type="checkbox" ${sel ? 'checked' : ''} aria-label="Marcar ${hesc(p.emp)}" onchange="marcarVarios([${Number(p.id)}])">
     <button type="button" class="cl-m" onclick="abrir(${Number(p.id)})" title="Abrir la ficha"><b>${hesc(p.emp) || '(sin nombre)'} ${ico}</b>
-      <span>${[tipo, z && hesc(z), hesc(suc ? suc.nombre : p.dir || 'sin dirección')].filter(Boolean).join(' · ')}</span>${
+      <span>${[tipo, retiraCon(p) && '🏠 Lo retira el cliente', z && hesc(z), hesc(suc ? suc.nombre : p.dir || 'sin dirección')].filter(Boolean).join(' · ')}</span>${
         enRuta && mr ? `<span class="cl-rep">🛵 Lo puso ${hesc(mr.quien)} · ${hesc(cuandoMarca(mr.en))}</span>` : ''}</button>
     <div class="cl-d"><b>${txtCarga(lineasCarga(p.detalle || '')) || '—'}</b>${hesc(doc) || `<span style="color:var(--rd)">Falta ${noEsVenta(p) ? 'guía' : 'factura'}</span>`}</div>
     ${entrega ? `<button type="button" class="btn-mini cl-ok" onclick="moverGrupo([${Number(p.id)}],'entregado')">✔ ${esRetiro(p) ? 'Lo retiró' : 'Entregado'}</button>` : ''}
@@ -9897,6 +9915,8 @@ async function guardarChofer() {
 }
 
 // ── piezas comunes de las dos páginas ──
+// ¿Ya se corrió sql/v83-bodega-propia.sql? Sin él, las casillas no aparecen.
+const hayV83 = () => repartos.some(r => 'maneja_stock' in r);
 const urlBase = () => `${location.origin}${location.pathname.replace(/[^/]*$/, '')}`;
 const urlLink = l => urlBase() + (l ? `?l=${encodeURIComponent(l.slug)}` : '');
 const urlReparto = r => `${urlBase()}repartos.html#${r.codigo}`;
@@ -9931,7 +9951,7 @@ function pintarLinks() {
     linksCompra.map(l => {
       const z = l.zona ? zonaPorId(l.zona) : null, n = cuantosDe(l), off = l.activo === false;
       return `<div class="lk${off ? ' off' : ''}"><div><div class="lk-n">${hesc(l.nombre)}${z ? ' ' + zbadge(l.zona) : ''}${off ? ' <span class="chip">desactivado</span>' : ''}</div>
-        <div class="lk-s">${l.atiende ? 'Atiende ' + hesc(l.atiende) + ' · ' : ''}${z ? 'zona ' + hesc(z.nombre) : 'zona según la comuna'} · ${cat(l.catalogo)} · ${n} pedido${n === 1 ? '' : 's'}</div></div>
+        <div class="lk-s">${l.atiende ? 'Atiende ' + hesc(l.atiende) + ' · ' : ''}${lkEncargado(l)}${z ? 'zona ' + hesc(z.nombre) : 'zona según la comuna'} · ${cat(l.catalogo)}${l.stock_visible && l.bodega_id ? ' · 👁 el cliente ve el stock' : ''} · ${n} pedido${n === 1 ? '' : 's'}</div></div>
         <div class="lk-acc"><button class="btn-mini" onclick="lkCatalogo('link:${Number(l.id)}')">Editar catálogo</button>
           <button class="btn-mini" onclick="lkForm(${Number(l.id)})">Editar datos</button>
           <button class="btn-mini" onclick="lkActivar(${Number(l.id)}, ${off})">${off ? 'Activar' : 'Desactivar'}</button>
@@ -9952,34 +9972,66 @@ function lkForm(cual) {
       <div><label for="lk-atiende">Quién atiende</label><input type="text" id="lk-atiende" maxlength="60" value="${hesc(l ? l.atiende : '')}" placeholder="Ej: Gabriela">
         <div class="lk-ayuda">El cliente lee «te atiende…». Puede quedar vacío.</div></div>
       <div><label for="lk-zona">Zona</label><select id="lk-zona">${opZonas(l ? l.zona : '', 'Según la comuna del cliente')}</select>
-        <div class="lk-ayuda">Solo ordena las rutas. Quién entrega se elige en cada pedido.</div></div>
-      <div><label for="lk-bod">Stock de referencia</label><select id="lk-bod"><option value="">Bodega del camión${bodCamion() ? ' (' + hesc(bodCamion().nombre) + ')' : ''}</option>${
+        <div class="lk-ayuda">Solo ordena las rutas.</div></div>
+      ${hayV83() ? `<div><label for="lk-quien">Quién entrega</label><select id="lk-quien" onchange="lkEligeQuien()"><option value="">Lo eligen ustedes en cada pedido</option>${
+        choferes().map(r => `<option value="${Number(r.id)}"${l && String(l.reparto_id) === String(r.id) ? ' selected' : ''}>${hesc(r.encargado)}</option>`).join('')}</select>
+        <div class="lk-ayuda">Lo que se pida en este link queda asignado a esa persona.</div></div>` : ''}
+      <div><label for="lk-bod">Stock de referencia</label><select id="lk-bod" onchange="lkVerStock()"><option value="">Bodega del camión${bodCamion() ? ' (' + hesc(bodCamion().nombre) + ')' : ''}</option>${
         bodVivas().map(b => `<option value="${Number(b.id)}"${l && String(l.bodega_id) === String(b.id) ? ' selected' : ''}>${hesc(b.nombre)}</option>`).join('')}</select>
-        <div class="lk-ayuda">El que ves al lado de cada producto al editar su catálogo. El cliente no lo ve.</div></div>
+        <div class="lk-ayuda">El que ves al lado de cada producto al editar su catálogo.</div></div>
       ${l ? '' : `<div><label for="lk-base">Partir con el catálogo de</label><select id="lk-base"><option value="general">Portal general</option>${
         linksCompra.map(x => `<option value="link:${Number(x.id)}">${hesc(nombreLink(x))}</option>`).join('')}</select>
         <div class="lk-ayuda">Se copia. Después lo cambias sin tocar el original.</div></div>`}
     </div>
+    ${hayV83() ? `<label class="lk-si" id="lk-stock-caja"><input type="checkbox" id="lk-stock"${l && l.stock_visible ? ' checked' : ''}>
+      <span><b>El cliente ve cuánto queda de cada producto</b><small id="lk-stock-txt"></small></span></label>` : ''}
     <div class="pcl-acc"><button class="btn bmora bsm" id="lk-guardar" onclick="lkGuardar()">${l ? 'Guardar cambios' : 'Crear link'}</button>
       <button class="btn-mini" onclick="lkForm(null)">Cancelar</button></div></div>`;
   pintarLinks();
-  if (cual) document.getElementById('lk-nombre').focus();
+  if (cual) { lkVerStock(); document.getElementById('lk-nombre').focus(); }
+}
+// v83 · a quién se le asigna lo que entra por un link.
+function lkEncargado(l) {
+  if (!hayV83()) return '';
+  const r = l.reparto_id != null && repartos.find(x => String(x.id) === String(l.reparto_id));
+  return !r ? 'sin encargado: ustedes eligen quién entrega · ' : r.activo === false ? `⚠️ ${hesc(r.encargado)} está desactivado: ustedes eligen quién entrega · ` : `se asigna a ${hesc(r.encargado)} · `;
+}
+// Lo normal es que su link muestre el stock de su bodega y lleve su nombre.
+function lkEligeQuien() {
+  const r = repartos.find(x => String(x.id) === document.getElementById('lk-quien').value);
+  if (!r) return;
+  if (r.bodega_id) document.getElementById('lk-bod').value = String(r.bodega_id);
+  const a = document.getElementById('lk-atiende');
+  if (!a.value.trim()) a.value = r.encargado.split(' ')[0];
+  lkVerStock();
+}
+// v83 · mostrar el stock pide una bodega propia: la del camión abastece a
+// todos y su número no le dice nada al cliente de un link.
+function lkVerStock() {
+  const c = document.getElementById('lk-stock'), b = document.getElementById('lk-bod').value;
+  if (!c) return;
+  c.disabled = !b;
+  document.getElementById('lk-stock-caja').classList.toggle('off', !b);
+  document.getElementById('lk-stock-txt').textContent = b
+    ? 'Lo que hay en esa bodega menos lo ya comprometido. Aparece después del primer conteo, y puede pedir más de lo que hay.'
+    : 'Elige arriba una bodega propia de este link para poder mostrarlo.';
 }
 
 async function lkGuardar() {
   const v = id => document.getElementById(id).value.trim().replace(/\s+/g, ' ');
   const nombre = v('lk-nombre'), atiende = v('lk-atiende'), zona = document.getElementById('lk-zona').value,
-    bodega_id = Number(document.getElementById('lk-bod').value) || null;
+    bodega_id = Number(document.getElementById('lk-bod').value) || null, chk = document.getElementById('lk-stock'),
+    ver = chk ? { stock_visible: !!bodega_id && chk.checked, reparto_id: Number(document.getElementById('lk-quien').value) || null } : {};
   if (!nombre) { document.getElementById('lk-nombre').focus(); return toastRojo('Ponle un nombre al link.'); }
   const b = document.getElementById('lk-guardar');
   b.disabled = true;
   try {
-    if (lkEdit !== 'nuevo') await sbSend(`portal_links?id=eq.${Number(lkEdit)}`, 'PATCH', { nombre, atiende, zona, bodega_id });
+    if (lkEdit !== 'nuevo') await sbSend(`portal_links?id=eq.${Number(lkEdit)}`, 'PATCH', { nombre, atiende, zona, bodega_id, ...ver });
     else {
       // El nombre más una parte al azar: así no se adivina un link cambiando
       // el nombre en la dirección.
       const base = sinTilde(atiende || nombre).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30) || 'link';
-      await sbSend('portal_links', 'POST', { slug: `${base}-${azarTxt(6, 'abcdefghjkmnpqrstuvwxyz23456789')}`, nombre, atiende, zona, bodega_id,
+      await sbSend('portal_links', 'POST', { slug: `${base}-${azarTxt(6, 'abcdefghjkmnpqrstuvwxyz23456789')}`, nombre, atiende, zona, bodega_id, ...ver,
         catalogo: { ...ptLista(document.getElementById('lk-base').value) }, activo: true });
     }
     const nuevo = lkEdit === 'nuevo';
@@ -10024,10 +10076,11 @@ function pintarRepartos() {
 
   const av = [];
   // Una bodega sin movimientos partiría en negativo con la primera entrega.
-  const vacias = bodListo ? repartos.filter(r => r.activo !== false && r.bodega_id && !bodSaldos.some(s => String(s.bodega_id) === String(r.bodega_id))) : [];
+  // (bodSaldos trae todas las bodegas con todos los productos: sin stock, en cero.)
+  const vacias = bodListo ? repartos.filter(r => r.activo !== false && r.bodega_id && !r.inventario_en && !bodSaldos.some(s => String(s.bodega_id) === String(r.bodega_id) && Number(s.saldo) > 0)) : [];
   if (vacias.length) av.push(`<div class="alert an" style="line-height:1.55">📦 <b>Falta cargar el stock de partida</b> de ${
     hesc(vacias.map(r => `${(bodBodegas.find(b => String(b.id) === String(r.bodega_id)) || {}).nombre || 'su bodega'} (${r.encargado})`).join(', '))}.
-    Se hace una vez, en <a href="bodega.html#conteo">Conteos</a>. Después, lo que les mandes va como <a href="bodega.html#traslados">traslado</a>.</div>`);
+    Se hace una vez, en <a href="bodega.html#conteo">Conteos</a>${vacias.some(r => r.maneja_stock) ? `, o lo cuenta ${hesc(vacias.filter(r => r.maneja_stock).map(r => r.encargado).join(' o '))} desde su link` : ''}. Después, lo que les mandes va como <a href="bodega.html#traslados">traslado</a>.</div>`);
   document.getElementById('rp-avisos').innerHTML = av.join('');
 
   caja.innerHTML = repartos.map(r => {
@@ -10038,7 +10091,8 @@ function pintarRepartos() {
     const off = r.activo === false, u = urlReparto(r), bod = r.bodega_id && bodBodegas.find(b => String(b.id) === String(r.bodega_id));
     const vio = r.ultimo_acceso ? 'Lo abrió ' + cuandoMarca(r.ultimo_acceso) : 'Todavía no lo abre';
     return `<div class="lk${off ? ' off' : ''}"><div><div class="lk-n">${hesc(r.encargado)}${off ? ' <span class="chip">desactivado</span>' : ''}</div>
-      <div class="lk-s">${r.propio ? 'Todo lo que no tiene chofer · ' : `${r.camion ? '🚚 ' + nombreCamion(r.camion) : 'Su vehículo'} · `}${bod ? 'Sale de ' + hesc(bod.nombre) + ' · ' : ''}${vio}</div></div>
+      <div class="lk-s">${r.propio ? 'Todo lo que no tiene chofer · ' : `${r.camion ? '🚚 ' + nombreCamion(r.camion) : 'Su vehículo'} · `}${bod ? 'Sale de ' + hesc(bod.nombre) + ' · ' : ''}${vio}</div>${
+        r.maneja_stock && bod ? `<div class="lk-s">📦 Maneja su stock · ${r.inventario_en ? 'último inventario ' + hesc(cuandoMarca(r.inventario_en)) : 'todavía no toma inventario'}</div>` : ''}</div>
       <div class="lk-acc"><button class="btn-mini" onclick="rpForm(${Number(r.id)})">Editar</button>
         <button class="btn-mini" onclick="rpCambiarLink(${Number(r.id)})">Cambiar link</button>
         <button class="btn-mini" onclick="rpActivar(${Number(r.id)}, ${off})">${off ? 'Activar' : 'Desactivar'}</button>
@@ -10060,14 +10114,25 @@ function rpForm(cual) {
       <div><label for="rp-enc">Nombre *</label><input type="text" id="rp-enc" maxlength="60" value="${hesc(r ? r.encargado : '')}" placeholder="Ej: Gabriela Ferrell"></div>
       <div${r && r.propio ? ' hidden' : ''}><label for="rp-cam">Sale normalmente en</label><select id="rp-cam">${opCamion(r && r.camion)}</select>
         <div class="lk-ayuda">Se puede cambiar cada vez que le asignes pedidos.</div></div>
-      <div><label for="rp-bod">De qué bodega sale lo que lleva</label><select id="rp-bod"><option value="">La del camión${bodCamion() ? ' (' + hesc(bodCamion().nombre) + ')' : ''}</option>${
+      <div><label for="rp-bod">De qué bodega sale lo que lleva</label><select id="rp-bod" onchange="rpVerStock()"><option value="">La del camión${bodCamion() ? ' (' + hesc(bodCamion().nombre) + ')' : ''}</option>${
         bodVivas().map(b => `<option value="${Number(b.id)}"${r && String(r.bodega_id) === String(b.id) ? ' selected' : ''}>${hesc(b.nombre)}</option>`).join('')}</select>
         <div class="lk-ayuda">Si tiene stock propio, elige su bodega: ahí se descuenta lo que entregue. Si no está, créala en Bodegas y productos.</div></div>
     </div>
+    ${hayV83() && !(r && r.propio) ? `<label class="lk-si" id="rp-stock-caja"><input type="checkbox" id="rp-stock"${r && r.maneja_stock ? ' checked' : ''}>
+      <span><b>Maneja el stock de su bodega</b><small id="rp-stock-txt"></small></span></label>` : ''}
     <div class="pcl-acc" style="margin-top:12px"><button class="btn bmora bsm" id="rp-guardar" onclick="rpGuardar()">Guardar cambios</button>
       <button class="btn-mini" onclick="rpForm(null)">Cancelar</button></div></div>`;
   pintarRepartos();
-  if (cual) document.getElementById('rp-enc').focus();
+  if (cual) { rpVerStock(); document.getElementById('rp-enc').focus(); }
+}
+function rpVerStock() {
+  const c = document.getElementById('rp-stock'), b = document.getElementById('rp-bod').value;
+  if (!c) return;
+  c.disabled = !b;
+  document.getElementById('rp-stock-caja').classList.toggle('off', !b);
+  document.getElementById('rp-stock-txt').textContent = b
+    ? 'Desde su link ve lo que tiene, toma inventario y fija sus alertas. Sus conteos quedan en Bodega › Conteos.'
+    : 'Elige arriba su bodega para poder encenderlo.';
 }
 
 const codigoReparto = () => azarTxt(32, '0123456789abcdef');
@@ -10077,6 +10142,8 @@ async function rpGuardar() {
   const otro = choferes().find(r => String(r.id) !== String(rpEdit) && nombreSimple(r.encargado) === nombreSimple(encargado));
   if (otro) return toastRojo(`Ya hay un chofer que se llama ${otro.encargado}.`);
   const fila = { encargado, bodega_id: Number(document.getElementById('rp-bod').value) || null, camion: document.getElementById('rp-cam').value || null };
+  const chk = document.getElementById('rp-stock');
+  if (chk) fila.maneja_stock = !!fila.bodega_id && chk.checked;
   const b = document.getElementById('rp-guardar');
   b.disabled = true;
   try {
@@ -11538,6 +11605,6 @@ window.addEventListener('hashchange', () => {
   if (TOKEN && (id !== 'pedidos')) cargar();
 })();
 </script>
-<div id="version-marca" style="position:fixed;bottom:4px;right:8px;font-size:10px;font-weight:700;color:#9b8ab0;opacity:.7;z-index:5;pointer-events:none;font-family:sans-serif">v82</div>
+<div id="version-marca" style="position:fixed;bottom:4px;right:8px;font-size:10px;font-weight:700;color:#9b8ab0;opacity:.7;z-index:5;pointer-events:none;font-family:sans-serif">v83</div>
 </body>
 </html>
