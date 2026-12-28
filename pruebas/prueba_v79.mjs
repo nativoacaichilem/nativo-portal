@@ -1,4 +1,4 @@
-// v79 a v84 · Worker: links de compra con catálogo propio, repartos y
+// v79 a v85 · Worker: links de compra con catálogo propio, repartos y
 // choferes, el stock que se mueve con el pedido y la bodega de quien reparte.
 // Se corre con:  node pruebas/prueba_v79.mjs   (no toca la base real)
 import { readFileSync } from 'node:fs';
@@ -195,7 +195,7 @@ s = await disp('?link=1');
 ok('un link sin bodega propia usa la del camión', s.bodega === 'Bodega Oficina' && s.propia === false);
 
 console.log('Lo de siempre');
-ok('/salud dice v84', /^v84/.test((await llamar('GET', '/salud')).d.version));
+ok('/salud dice v85', /^v85/.test((await llamar('GET', '/salud')).d.version));
 ok('el bodeguero sigue igual', (await llamar('PATCH', '/supabase/pedidos?id=eq.1302', { token: 'bodega-de-prueba', cuerpo: { estado: 'en-ruta' } })).status === 204 &&
   (await llamar('PATCH', '/supabase/pedidos?id=eq.1302', { token: 'bodega-de-prueba', cuerpo: { reparto_marca: {} } })).status === 403);
 const tras = doc => ({ token: 'bodega-de-prueba', cuerpo: [{ tipo: 'traslado', producto_id: 4, bodega_id: 1, bodega_destino_id: 3, cantidad: 2, medida: 'caja', ...(doc ? { doc } : {}) }] });
@@ -413,6 +413,20 @@ Object.assign(r.p, { factura_num: '3901', estado: 'facturado' }); await rep(COD.
 ok('y descuenta la caja completa', db.saldo(3, 10).saldo === 13 && db.saldo(3, 75).saldo === -20, [db.saldo(3, 10).saldo, db.saldo(3, 75).saldo]);
 await rep(COD.jessie, 'mover', { id: r.p.id, de: 'ruta', a: 'despachar' }); ok('si vuelve atrás, regresa lo mismo', db.saldo(3, 75).saldo === 4 && db.saldo(3, 10).saldo === 25, [db.saldo(3, 75).saldo, db.saldo(3, 10).saldo]);
 nueva(); delete db.tablas.portal_links[1].por_unidad; ok('sin el SQL de la v84, queda por caja como siempre', (await portal('jessie-m4q7r')).por_unidad === false);
+
+// ══ v85 ══
+console.log('Nosotros');
+nueva(); const trN = de('Traslado · Almafrigo → Bodega Pichilemu'); trN.guia_num = '51';
+Object.assign(de('Mercado Verde'), { reparto_id: 1 }); Object.assign(de('Kiosko Caleta'), { reparto_id: 5 });
+const vn = (await rep(COD.nosotros, 'ver')).d.pedidos.map(x => x.cliente);
+ok('el link de Nosotros ve lo suyo, lo de su equipo y lo que nadie tiene', ['Mercado Verde', 'Kiosko Caleta', 'Local sin zona'].every(e => vn.includes(e)) && !vn.includes('Surf Bowls Infiernillo') && !vn.includes('Cafetería Volcán'), vn);
+ok('un traslado sin asignar no aparece ahí', !vn.some(e => /^Traslado/.test(e)));
+trN.reparto_id = 1; ok('asignado a Nosotros, sí', (await rep(COD.nosotros, 'ver')).d.pedidos.some(x => x.id === trN.id) && !(await rep(COD.jessie, 'ver')).d.pedidos.some(x => x.id === trN.id));
+ok('y no suelta a quién está asignado cada uno', !JSON.stringify((await rep(COD.nosotros, 'ver')).d).includes('reparto_id'));
+ok('Nosotros lo entrega y sale de la bodega del camión', (await rep(COD.nosotros, 'mover', { id: de('Mercado Verde').id, a: 'entregado' })).status === 200 && de('Mercado Verde').estado === 'entregado' && db.tablas.bod_movimientos.some(m => m.pedido_id === de('Mercado Verde').id && m.bodega_id === 1 && m.cantidad === 6));
+ok('lo de Álvaro también se mueve desde ahí', (await rep(COD.nosotros, 'mover', { id: de('Kiosko Caleta').id, a: 'ruta' })).status === 200);
+de('Hostal Punta de Lobos').reparto_id = 1; const s1 = (await portal('jessie-m4q7r')).stock['balde açaí nativo 3,6 l'];
+de('Hostal Punta de Lobos').reparto_id = 3; ok('un pedido del link de Jessie que tomamos nosotros deja de comprometer lo de ella', s1 - (await portal('jessie-m4q7r')).stock['balde açaí nativo 3,6 l'] === 10, s1);
 
 console.log(`\n${bien} bien · ${mal.length} mal`);
 process.exit(mal.length ? 1 : 0);
