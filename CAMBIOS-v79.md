@@ -95,5 +95,5 @@
 
 - SQL en PostgreSQL 16, con las zonas y bodegas reales: dos corridas seguidas, sin pisar cambios hechos entremedio, y con la configuración anterior vacía o mal escrita.
 - Worker: 70 pruebas, y que el menú sea igual en las seis pantallas (`npm run test:v79`).
-- Pantallas en Chrome, a 390, 950 y 1360 px: 172 pruebas (`npm run test:pantallas-v79`).
+- Pantallas en Chrome, a 390, 950 y 1360 px: 174 pruebas (`npm run test:pantallas-v79`).
 - Todo contra una base inventada con la misma forma. No se probó contra la base real.
