@@ -281,6 +281,16 @@ body{font-family:'Nunito',sans-serif;background:var(--crema);color:var(--text);m
 .prod-pasa{font-size:11.5px;font-weight:700;color:#713f12;background:#fef9c3;border-radius:7px;padding:4px 8px;margin-top:5px;line-height:1.35}
 .oc-stock{background:#fef9c3;color:#713f12;border-radius:12px;padding:11px 14px;font-size:13.5px;font-weight:700;line-height:1.45;margin-bottom:14px}
 .oc-stock b{display:block;font-weight:900}
+/* ── UNIDAD O CAJA (v84) ── solo en los links que lo ofrecen */
+.med{display:grid;grid-template-columns:1fr 1fr;gap:3px;background:#e9dff5;border-radius:10px;padding:3px}
+.med button{border:0;border-radius:8px;background:none;min-height:40px;padding:4px 2px;cursor:pointer;font-family:'Nunito',sans-serif;color:var(--mora-d);display:grid;align-content:center;line-height:1.15}
+.med b{font-size:12.5px;font-weight:800}
+.med small{font-size:10.5px;font-weight:700;opacity:.85}
+.med button[aria-pressed=true]{background:var(--mora);color:#fff}
+.med button:disabled{cursor:not-allowed;opacity:.55}
+.med button:focus-visible{outline:2px solid var(--mora-d);outline-offset:1px}
+.med-eq{font-size:11.5px;font-weight:800;color:var(--mora-d);line-height:1.3}
+.med-eq:empty{display:none}
 .pich-nota{background:rgba(255,255,255,.12);color:#fff;border-radius:10px;padding:8px 14px;
   font-size:13px;font-weight:800;margin-top:14px;display:none}
 .pich-chip{background:var(--am);color:var(--mora-d);border-radius:20px;padding:4px 10px;
@@ -619,6 +629,9 @@ const CATS = [
   // que en admin, que es lo que une el pedido con bodega. Si hay que sacarlo
   // del portal, se marca «Oculto» en Pedidos › Portal, sin tocar el código.
   //
+  // `c` (v84) es lo mismo en las barras y alfajores, que ya dicen «– Caja xN»
+  // en el nombre. Solo se usa en los links donde se elige unidad o caja.
+  //
   // v78 · los nombres son los oficiales de Bsale (las barras y alfajores,
   // más «– Caja xN», porque aquí se venden por caja). Lo que une cada
   // producto con bodega ya no es el nombre sino su SKU de Bsale, que está en
@@ -716,16 +729,16 @@ const CATS = [
     {n:'Tapa PS 90 mm para Vaso 12 oz', f:'50 un'}
   ]},
   {id:'barras', icon:'🍫', label:'Natural Bars', items:[
-    {n:'Cereal Almendra Barra 45 gr – Caja x16', f:'16 un'},
-    {n:'Cereal Arándano Barra 45 gr – Caja x16', f:'16 un'},
-    {n:'Cereal Chocolate Barra 45 gr – Caja x16', f:'16 un'},
-    {n:'Strong Chocolate Barra 40 gr – Caja x12', f:'12 un'},
-    {n:'Strong Clasica Barra 40 gr – Caja x12', f:'12 un'},
-    {n:'Best Caramelo Barra 60 gr – Caja x10', f:'10 un'},
-    {n:'Best Frutos Rojos Barra 60 gr – Caja x10', f:'10 un'},
-    {n:'Granola Blanco Alfajor 60 gr – Caja x8', f:'8 un'},
-    {n:'Raw Blanco Alfajor 80 gr – Caja x8', f:'8 un'},
-    {n:'Raw Negro Alfajor 80 gr – Caja x8', f:'8 un'}
+    {n:'Cereal Almendra Barra 45 gr – Caja x16', f:'16 un', c:16},
+    {n:'Cereal Arándano Barra 45 gr – Caja x16', f:'16 un', c:16},
+    {n:'Cereal Chocolate Barra 45 gr – Caja x16', f:'16 un', c:16},
+    {n:'Strong Chocolate Barra 40 gr – Caja x12', f:'12 un', c:12},
+    {n:'Strong Clasica Barra 40 gr – Caja x12', f:'12 un', c:12},
+    {n:'Best Caramelo Barra 60 gr – Caja x10', f:'10 un', c:10},
+    {n:'Best Frutos Rojos Barra 60 gr – Caja x10', f:'10 un', c:10},
+    {n:'Granola Blanco Alfajor 60 gr – Caja x8', f:'8 un', c:8},
+    {n:'Raw Blanco Alfajor 80 gr – Caja x8', f:'8 un', c:8},
+    {n:'Raw Negro Alfajor 80 gr – Caja x8', f:'8 un', c:8}
   ]}
 ];
 
@@ -748,11 +761,13 @@ const precioDe = n => {
   const v = precios[String(n == null ? '' : n).toLowerCase().trim().replace(/\s+/g, ' ')];
   return Number.isInteger(v) && v > 0 ? v : null;
 };
+// El precio publicado es el de la caja: por unidad se confirma en la factura.
+const precioLinea = n => enUnidad(n) ? null : precioDe(n);
 const fmtPeso = n => '$' + Number(n).toLocaleString('es-CL');
 // Lo elegido, sumado: el total neto de lo que tiene precio y cuántos no tienen.
 function totalNeto() {
   let total = 0, sinPrecio = 0;
-  Object.entries(qtys).forEach(([n, q]) => { const p = precioDe(n); if (p) total += p * q; else sinPrecio++; });
+  Object.entries(qtys).forEach(([n, q]) => { const p = precioLinea(n); if (p) total += p * q; else sinPrecio++; });
   return { total, sinPrecio };
 }
 
@@ -788,7 +803,33 @@ const normTxt = t => String(t == null ? '' : t).toLowerCase().trim().replace(/\s
 const estadoDe = n => estados[normTxt(n)] || '';
 // null si no se muestra o no se sabe.
 const stockDe = n => { const v = stock ? stock[normTxt(n)] : null; return Number.isInteger(v) ? v : null; };
-const ponerStock = d => { stock = d.stock && typeof d.stock === 'object' && !Array.isArray(d.stock) ? d.stock : null; stockLeido = Date.now(); };
+const ponerStock = d => {
+  const mapa = v => v && typeof v === 'object' && !Array.isArray(v) ? v : null;
+  stock = mapa(d.stock); sueltas = mapa(d.sueltas); stockLeido = Date.now();
+};
+
+// ══════════════════════════════════════════════════════════════
+//  UNIDAD O CAJA (v84)
+//
+//  En los links que lo tienen encendido (hoy, el de Jessie), lo que viene en
+//  caja se puede pedir por unidad o por caja. Parte en caja, como siempre, y
+//  la tarjeta dice a cuántas unidades equivale.
+//
+//  En la línea del pedido va escrito: «x3 un» o «x2 cajas». Así lo leen el
+//  panel, bodega y el Worker para descontar lo que corresponde.
+// ══════════════════════════════════════════════════════════════
+let porUnidad = false;
+let sueltas = null;   // nombre en minúsculas → cuántas unidades quedan, de lo que viene en caja
+let meds = {};        // nombre → 'unidad'. Lo que no está, por caja
+const cajaDe = it => Number(it.u) > 1 ? Number(it.u) : Number(it.c) || 1;
+const seElige = it => porUnidad && !!it && cajaDe(it) > 1;
+const itemDe = n => CATS.flatMap(c => c.items).find(x => x.n === n);
+const enUnidad = n => porUnidad && meds[n] === 'unidad';
+// Donde se elige, «– Caja x12» sale del nombre: lo dice el botón.
+const nombreVisto = it => seElige(it) ? it.n.replace(/\s*–\s*Caja x\d+$/i, '') : it.n;
+const unidadesTxt = q => `${q} unidad${q === 1 ? '' : 'es'}`;
+const cajasTxt = q => `${q} caja${q === 1 ? '' : 's'}`;
+const cantVista = (it, q) => !seElige(it) ? String(q) : enUnidad(it.n) ? unidadesTxt(q) : cajasTxt(q);
 
 async function cargarDisponibilidad() {
   try {
@@ -804,6 +845,7 @@ async function cargarDisponibilidad() {
     else if (d.canal === 'pichilemu') linkPortal = { nombre: 'Pichilemu', atiende: String(d.vendedora || '') };
     estados = (d.estados && typeof d.estados === 'object') ? d.estados : {};
     precios = (d.precios && typeof d.precios === 'object' && !Array.isArray(d.precios)) ? d.precios : {};
+    porUnidad = d.por_unidad === true;
     ponerStock(d);
     // v73 · los productos que creó la oficina y activó en este portal. Se
     // suman a su categoría, una sola vez.
@@ -1241,7 +1283,7 @@ function cambiarDireccion() {
 }
 
 function logout() {
-  sess = {}; qtys = {}; entrega = 'despacho';
+  sess = {}; qtys = {}; meds = {}; entrega = 'despacho';
   perfil = null; direccionSel = null; catalogoListo = false; pinSesion = ''; rutPendiente = '';
   document.getElementById('olvido-txt').hidden = true;
   document.getElementById('mensaje').value = '';
@@ -1282,29 +1324,43 @@ const formatoVisible = (f, u, n) => {
   return base;
 };
 
+// Lo que va bajo el nombre. Donde se elige unidad o caja, el botón ya dice
+// cuántas trae.
+const formatoDe = it => !seElige(it) ? formatoVisible(it.f, it.u, it.n) : it.c || formatoEnNombre(it.n, it.f) ? '' : it.f;
+
 // ── lo que queda (v83) ──
 const enCajas = (n, u) => Number(u) > 1 ? `${n} caja${n === 1 ? '' : 's'}` : String(n);
+// Lo que queda en la medida elegida (v84). Null si no se sabe.
+const quedanDe = it => {
+  if (!enUnidad(it.n)) return stockDe(it.n);
+  const v = sueltas ? sueltas[normTxt(it.n)] : null;
+  return Number.isInteger(v) ? v : null;
+};
 function textoStock(n, u) {
-  const v = stockDe(n);
+  const it = itemDe(n), v = quedanDe(it);
   if (v === null || estadoDe(n) === 'agotado') return '';
+  if (seElige(it) && v > 0) return `<div class="prod-stock${v <= 3 ? ' poco' : ''}">${v === 1 ? 'Queda' : 'Quedan'} ${cantVista(it, v)}</div>`;
+  // Sin cajas completas, pero con unidades: que no diga «sin stock».
+  const s = seElige(it) && !enUnidad(n) && sueltas ? sueltas[normTxt(n)] : 0;
+  if (s > 0) return `<div class="prod-stock poco">Sin cajas completas. ${s === 1 ? 'Queda' : 'Quedan'} ${unidadesTxt(s)}</div>`;
   return `<div class="prod-stock${v === 0 ? ' nada' : v <= 3 ? ' poco' : ''}">${v === 0 ? 'Sin stock por ahora' : `${v === 1 ? 'Queda' : 'Quedan'} ${enCajas(v, u)}`}</div>`;
 }
 const confirma = () => quienAtiende() || 'Nativo';
 // Lo pedido por sobre lo que hay: [{ n, u, q, hay }]
-const sobreStock = () => CATS.flatMap(c => c.items).filter(({ n }) => qtys[n] && stockDe(n) !== null && qtys[n] > stockDe(n))
-  .map(({ n, u }) => ({ n, u, q: qtys[n], hay: stockDe(n) }));
+const sobreStock = () => CATS.flatMap(c => c.items).filter(it => qtys[it.n] && quedanDe(it) !== null && qtys[it.n] > quedanDe(it))
+  .map(it => ({ it, q: qtys[it.n], hay: quedanDe(it), txt: v => seElige(it) ? cantVista(it, v) : enCajas(v, it.u) }));
 function pintarStock(n) {
-  const card = document.getElementById('pc-' + slug(n)), it = CATS.flatMap(c => c.items).find(x => x.n === n);
+  const card = document.getElementById('pc-' + slug(n)), it = itemDe(n);
   if (!card || !it) return;
   card.querySelector('.st').innerHTML = textoStock(n, it.u);
-  const hay = stockDe(n), q = qtys[n] || 0;
+  const hay = quedanDe(it), q = qtys[n] || 0;
   card.querySelector('.pasa').innerHTML = hay !== null && q > hay
     ? `<div class="prod-pasa">${esc(confirma())} te confirma ${hay ? 'el resto' : 'cuándo llega'}.</div>` : '';
 }
 function pintarSobreStock() {
   const l = sobreStock(), c = document.getElementById('oc-stock');
   c.hidden = !l.length;
-  c.innerHTML = l.length ? `<b>Pides más de lo que hay en stock hoy</b>${l.map(x => `${esc(x.n)}: pides ${enCajas(x.q, x.u)}, ${x.hay ? `hay ${enCajas(x.hay, x.u)}` : 'sin stock'}`).join('<br>')}<br>Puedes enviarlo igual: ${esc(confirma())} te confirma lo que falta.` : '';
+  c.innerHTML = l.length ? `<b>Pides más de lo que hay en stock hoy</b>${l.map(x => `${esc(nombreVisto(x.it))}: pides ${x.txt(x.q)}, ${x.hay ? `hay ${x.txt(x.hay)}` : 'sin stock'}`).join('<br>')}<br>Puedes enviarlo igual: ${esc(confirma())} te confirma lo que falta.` : '';
 }
 // El stock cambia mientras el cliente elige. Se vuelve a leer al entrar al
 // catálogo y al revisar la orden, si lo que hay tiene más de un minuto.
@@ -1317,6 +1373,26 @@ async function refrescarStock() {
     CATS.forEach(c => c.items.forEach(({ n }) => pintarStock(n)));
     pintarSobreStock();
   } catch (_) { /* queda lo que ya se veía */ }
+}
+
+// ── el botón de unidad o caja (v84) ──
+const htmlMed = (it, ag) => !seElige(it) ? '' : `<div class="med" role="group" aria-label="Pedir por unidad o por caja">
+                <button type="button" data-med="unidad" aria-pressed="${enUnidad(it.n)}"${ag ? ' disabled' : ''}><b>Unidad</b><small>suelta</small></button>
+                <button type="button" data-med="caja" aria-pressed="${!enUnidad(it.n)}"${ag ? ' disabled' : ''}><b>Caja</b><small>${cajaDe(it)} un.</small></button></div>`;
+const htmlPrecio = it => precioLinea(it.n) ? `<div class="prod-precio">${fmtPeso(precioLinea(it.n))} <span>neto${seElige(it) ? ' la caja' : ''}</span></div>` : '';
+function pintarMed(it) {
+  const card = document.getElementById('pc-' + slug(it.n));
+  if (!card || !seElige(it)) return;
+  const q = qtys[it.n] || 0;
+  card.querySelectorAll('[data-med]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.med === 'unidad') === enUnidad(it.n))));
+  card.querySelector('.pr').innerHTML = htmlPrecio(it);
+  card.querySelector('.med-eq').textContent = !q || enUnidad(it.n) ? '' : `${cajasTxt(q)} = ${unidadesTxt(q * cajaDe(it))}`;
+}
+function elegirMed(n, m) {
+  if (estadoDe(n) === 'agotado' || (m === 'unidad') === enUnidad(n)) return;
+  if (m === 'unidad') meds[n] = m; else delete meds[n];
+  if (qtys[n]) sess.folio = null;   // cambió el pedido: cambia el folio
+  pintarMed(itemDe(n)); pintarStock(n); updateCart();
 }
 
 function buildCatalogo() {
@@ -1337,20 +1413,22 @@ function buildCatalogo() {
       </div>
       <div class="sec-body" id="body-${cat.id}">
         <div class="prod-grid">
-          ${cat.items.map(({n,f,u}) => { const ag = estadoDe(n) === 'agotado'; const off = ag ? ' disabled' : ''; return `
+          ${cat.items.map(it => { const {n,u} = it; const ag = estadoDe(n) === 'agotado'; const off = ag ? ' disabled' : ''; return `
             <div class="prod-card${ag ? ' agotado' : ''}" id="pc-${slug(n)}" data-prod="${esc(n)}">
               <div>
-                <div class="prod-name">${esc(n)}</div>
-                <div class="prod-format">${esc(formatoVisible(f, u, n))}</div>
-                ${precioDe(n) ? `<div class="prod-precio">${fmtPeso(precioDe(n))} <span>neto</span></div>` : ''}
+                <div class="prod-name">${esc(nombreVisto(it))}</div>
+                <div class="prod-format">${esc(formatoDe(it))}</div>
+                <div class="pr">${htmlPrecio(it)}</div>
                 ${ag ? '<div class="prod-agotado">No disponible por ahora</div>' : ''}
                 <div class="st">${textoStock(n, u)}</div><div class="pasa" aria-live="polite"></div>
               </div>
+              ${htmlMed(it, ag)}
               <div class="qty-row">
                 <button class="qty-btn" data-menos="${slug(n)}"${off}>−</button>
                 <input class="qty-inp" type="number" min="0" id="qi-${slug(n)}" value="0" data-set="${slug(n)}"${off}>
                 <button class="qty-btn" data-mas="${slug(n)}"${off}>+</button>
               </div>
+              ${seElige(it) ? '<div class="med-eq" aria-live="polite"></div>' : ''}
             </div>`; }).join('')}
         </div>
       </div>
@@ -1364,6 +1442,8 @@ function buildCatalogo() {
     b.onclick = () => chg(b.dataset.menos, nombreDe(b), -1));
   document.querySelectorAll('[data-mas]').forEach(b =>
     b.onclick = () => chg(b.dataset.mas, nombreDe(b), 1));
+  document.querySelectorAll('[data-med]').forEach(b =>
+    b.onclick = () => elegirMed(nombreDe(b), b.dataset.med));
   document.querySelectorAll('[data-set]').forEach(i =>
     i.onchange = () => setQ(i.dataset.set, nombreDe(i), i.value));
 }
@@ -1392,6 +1472,7 @@ function upd(id, name, v) {
   // y no queremos que la base confunda dos pedidos distintos.
   sess.folio = null;
   pintarStock(name);
+  pintarMed(itemDe(name));
   updateCart();
 }
 function updateCart() {
@@ -1402,7 +1483,7 @@ function updateCart() {
     (n > 0 ? `${n} producto${n > 1 ? 's' : ''} seleccionado${n > 1 ? 's' : ''}` : '0 productos seleccionados') +
     (total ? ` · ${fmtPeso(total)} neto` : '');
   document.getElementById('cart-preview').textContent =
-    n > 0 ? items.map(([k,q]) => `${k} ×${q}`).join(', ') : 'Selecciona productos del catálogo';
+    n > 0 ? items.map(([k,q]) => `${nombreVisto(itemDe(k))} ×${cantVista(itemDe(k), q)}`).join(', ') : 'Selecciona productos del catálogo';
   document.getElementById('btn-oc').disabled = n === 0;
 }
 
@@ -1431,7 +1512,8 @@ function nuevoFolio() {
 
 function lineasPedido() {
   return CATS.flatMap(({items}) =>
-    items.filter(({n}) => qtys[n]).map(({n,f}) => `${n} (${f}) x${qtys[n]}`));
+    items.filter(({n}) => qtys[n]).map(it => `${it.n} (${it.f}) x${qtys[it.n]}${
+      !seElige(it) ? '' : enUnidad(it.n) ? ' un' : qtys[it.n] === 1 ? ' caja' : ' cajas'}`));
 }
 
 const esRetiro = () => entrega === 'retiro';
@@ -1485,7 +1567,7 @@ function pintarDocumento() {
 
   // v70 · con precios, la orden suma: precio neto y subtotal por línea, y el
   // total neto de lo que tiene precio. Sin ningún precio, queda como antes.
-  const conPrecio = Object.keys(qtys).some(n => precioDe(n));
+  const conPrecio = Object.keys(qtys).some(n => precioLinea(n));
   // Con precio, el formato va bajo el nombre: cuatro columnas que caben en un
   // celular sin esconder nada.
   const cols = conPrecio ? 4 : 3;
@@ -1494,12 +1576,13 @@ function pintarDocumento() {
     const sel = items.filter(({n}) => qtys[n]);
     if (!sel.length) return;
     rows += `<tr class="doc-cat"><td colspan="${cols}">${esc(label)}</td></tr>`;
-    sel.forEach(({n,f,u}) => {
-      const p = precioDe(n);
+    sel.forEach(it => {
+      const {n} = it, p = precioLinea(n), cant = esc(cantVista(it, qtys[n]));
+      const fmt = esc(!seElige(it) ? formatoDe(it) : enUnidad(n) ? 'Por unidad' : `Caja de ${cajaDe(it)}`);
       rows += conPrecio
-        ? `<tr><td>${esc(n)}<small class="doc-fmt">${esc(formatoVisible(f, u, n))}</small></td><td>${qtys[n]}</td>
+        ? `<tr><td>${esc(nombreVisto(it))}<small class="doc-fmt">${fmt}</small></td><td>${cant}</td>
              <td class="num">${p ? fmtPeso(p) : '—'}</td><td class="num">${p ? fmtPeso(p * qtys[n]) : '—'}</td></tr>`
-        : `<tr><td>${esc(n)}</td><td style="color:var(--textl);font-size:12px">${esc(formatoVisible(f, u, n))}</td><td>${qtys[n]}</td></tr>`;
+        : `<tr><td>${esc(nombreVisto(it))}</td><td style="color:var(--textl);font-size:12px">${fmt}</td><td>${cant}</td></tr>`;
     });
   });
   const { total, sinPrecio } = totalNeto();
@@ -1703,8 +1786,8 @@ function pantallaConfirmacion(lineas, yaEstaba) {
       <div class="confirm-box-title" style="margin-bottom:10px">Productos pedidos</div>
       ${items.map(([n,q]) => `
         <div class="confirm-prod-item">
-          <span class="confirm-prod-name">${esc(n)}</span>
-          <span class="confirm-prod-qty">×${q}</span>
+          <span class="confirm-prod-name">${esc(nombreVisto(itemDe(n)))}</span>
+          <span class="confirm-prod-qty">×${esc(cantVista(itemDe(n), q))}</span>
         </div>`).join('')}
     </div>
     <div style="text-align:center">
@@ -1718,7 +1801,7 @@ function pantallaConfirmacion(lineas, yaEstaba) {
 }
 
 function nuevosPedido() {
-  qtys = {};
+  qtys = {}; meds = {};
   sess.folio = null;                       // pedido nuevo, folio nuevo
   entrega = 'despacho';
   document.querySelector('input[name=entrega][value=despacho]').checked = true;
@@ -1726,6 +1809,7 @@ function nuevosPedido() {
   contarMensaje();
   document.querySelectorAll('.qty-inp').forEach(i => i.value = 0);
   document.querySelectorAll('.prod-card').forEach(c => { c.classList.remove('sel'); c.querySelector('.pasa').innerHTML = ''; });
+  if (porUnidad) CATS.forEach(c => c.items.forEach(it => { pintarMed(it); pintarStock(it.n); }));
   // Lo que se acaba de pedir ya está comprometido.
   stockLeido = 0; refrescarStock();
   cancelarConfirmacion();

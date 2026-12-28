@@ -23,4 +23,6 @@ El stock que ve un cliente (links con `stock_visible`) es el saldo de la bodega 
 
 Un pedido que entra por un link queda asignado a `portal_links.reparto_id`. Un retiro asignado a alguien con bodega propia se retira con esa persona (`retiraCon`); los demás, en la oficina.
 
+En un link con `por_unidad`, lo que viene en caja se pide por unidad o por caja. En el detalle va escrito `x3 un` o `x2 cajas`; sin medida son cajas. El saldo de bodega siempre está en unidades (`bod_productos.unidades_caja`).
+
 Los cambios de cada versión están en `CAMBIOS-vNN.md`.

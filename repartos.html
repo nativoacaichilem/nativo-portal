@@ -93,6 +93,8 @@ main{padding:16px 14px calc(96px + env(safe-area-inset-bottom))}
 .tj .lin{margin-top:12px;padding:10px 12px;background:#faf7fd;border-radius:11px}
 .lin li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;font-size:14.5px;font-weight:700;align-items:baseline}
 .lin b{font-size:17px;font-weight:900;color:var(--mora-d);text-align:right;font-variant-numeric:tabular-nums}
+.lin .med{font-style:normal;font-size:12.5px;font-weight:900;color:#92400e;background:#fef3c7;border-radius:6px;padding:1px 7px;white-space:nowrap}
+.lin .med.cj{color:var(--mora-d);background:#ece3f8}
 .lin small{font-size:12px;font-weight:800;color:#9a3412}
 .msj{margin-top:10px;font-size:14px;font-weight:700;color:#1e3a5f;background:#eff6ff;border-radius:11px;padding:9px 12px;overflow-wrap:anywhere}
 .quien{margin-top:12px;font-size:14px;font-weight:700;color:var(--medio)}
@@ -366,7 +368,7 @@ function pintarCarga(ps) {
   if (etapa === 'despachar' || etapa === 'ruta')
     ps.filter(p => !p.revision && !p.camion).forEach(p => p.lineas.forEach(l => {
       if (l.cant == null) return;
-      const k = l.nombre + (l.un ? ' · por unidad' : '');
+      const k = l.nombre + (l.un ? ' · por unidad' : l.cj ? ' · por caja' : '');
       suma.set(k, (suma.get(k) || 0) + l.cant);
     }));
   $('carga').innerHTML = ps.length > 1 && suma.size
@@ -414,7 +416,7 @@ function tarjeta(p) {
     ${marcas.length ? `<div class="marcas">${marcas.join('')}</div>` : ''}
     <h2>${esc(p.cliente) || 'Sin nombre'}</h2>
     ${p.dir ? `<div class="dir">${esc(p.dir)}</div>` : ''}
-    ${p.lineas.length ? `<ul class="lin">${p.lineas.map(l => `<li><b>${l.cant == null ? '' : num(l.cant)}</b><span>${esc(l.nombre)}${l.un ? ', por unidad' : ''}${l.muestra ? ' <small>(muestra)</small>' : ''}</span></li>`).join('')}</ul>` : ''}
+    ${p.lineas.length ? `<ul class="lin">${p.lineas.map(l => `<li><b>${l.cant == null ? '' : num(l.cant)}</b><span>${esc(l.nombre)}${l.un ? ' <em class="med">por unidad</em>' : l.cj ? ' <em class="med cj">por caja</em>' : ''}${l.muestra ? ' <small>(muestra)</small>' : ''}</span></li>`).join('')}</ul>` : ''}
     ${p.mensaje && viva ? `<div class="msj">${esc(p.mensaje)}</div>` : ''}
     ${viva && (p.contacto || tel) ? `<div class="quien">${p.contacto ? `Recibe <b>${esc(p.contacto)}</b>` : ''}${p.contacto && p.telefono ? ' · ' : ''}${esc(p.telefono)}</div>` : ''}
     ${viva && ir.length ? `<div class="ir">${ir.join('')}</div>` : ''}
@@ -544,7 +546,7 @@ function verBodega() {
 function filaStock(p) {
   const libre = redondo(p.saldo - p.reservado), cj = p.caja > 1 ? Math.floor(Math.max(0, p.saldo) / p.caja + 1e-9) : p.saldo, su = p.caja > 1 ? redondo(Math.max(0, p.saldo) - cj * p.caja) : 0;
   const det = !p.reservado ? '' : libre < 0 ? `<b>Faltan ${esc(cantTxt(p, -libre))}</b> para los pedidos que tienes`
-    : `${esc(cantTxt(p, p.reservado))} para pedidos · ${libre ? 'quedan ' + esc(cantTxt(p, libre)) : 'no queda nada'} libre${p.caja === 1 && libre !== 1 && libre ? 's' : ''}`;
+    : `${esc(cantTxt(p, p.reservado))} para pedidos · ${!libre ? 'no queda nada libre' : libre === 1 || libre === p.caja ? `queda ${esc(cantTxt(p, libre))} libre` : `quedan ${esc(cantTxt(p, libre))} libres`}`;
   return `<li class="pr${p.saldo <= 0 ? ' nada' : pocoStock(p) ? ' poco' : ''}" data-prod="${p.id}">
     <h3>${nombreProd(p)}</h3>
     <div class="pr-c"><b>${num(p.saldo < 0 && p.caja === 1 ? p.saldo : cj)}</b>${p.caja > 1 ? ` caja${cj === 1 ? '' : 's'}${su ? ` + ${num(su)}` : ''}` : ''}</div>

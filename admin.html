@@ -619,6 +619,10 @@ tr.fila-anul .cli-ped>b{color:var(--texto-medio)}
 .pf-linea{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;align-items:center;
   padding:4px 8px;border-radius:7px;background:#faf7fd;font-size:13px}
 .pf-q{font-weight:900;color:var(--mora-d);text-align:right;font-variant-numeric:tabular-nums}
+.prod-fact.con-med .pf-linea{grid-template-columns:74px minmax(0,1fr) auto}
+.q-med{font-style:normal;font-size:.8em;font-weight:800}
+.q-med.un{background:#fef3c7;color:#92400e;border-radius:5px;padding:1px 5px}
+.mp-prods.con-med .q{min-width:86px}
 .pf-n{font-weight:700;overflow-wrap:anywhere}
 .pf-sku{border:1px solid #c4b5fd;background:#fff;color:var(--mora-d);font:800 12px ui-monospace,Menlo,Consolas,monospace;
   border-radius:6px;padding:3px 8px;cursor:pointer;white-space:nowrap}
@@ -940,8 +944,10 @@ details.mp-mas summary{cursor:pointer;padding:12px 0;font-weight:900;color:var(-
 .vacio-ped b{display:block;color:var(--text);font-size:15px;margin-bottom:4px}
 @media(max-width:640px){
   .tabla-pedidos .td-emp{min-width:0;width:auto}
+  .tabla-pedidos td.c-marcas{flex-wrap:wrap;gap:5px}
   /* El SKU baja a su propia línea: al lado dejaba el nombre en una letra por renglón. */
   .pf-linea{grid-template-columns:30px minmax(0,1fr)}
+  .prod-fact.con-med .pf-linea{grid-template-columns:66px minmax(0,1fr)}
   .pf-linea>:nth-child(3){grid-column:2;justify-self:start}
   .barra-ped #buscar{flex-basis:100%}
   .barra-ped>*{flex:1 1 auto;max-width:none!important}
@@ -1678,7 +1684,8 @@ body.lat-activa .action-bar{left:216px}
         Cada link abre el portal de pedidos con <b>su propio catálogo</b>. El pedido llega a «Por documentar» diciendo por
         cuál entró y, si el link tiene encargado, <b>ya asignado a esa persona</b>: le aparece al tiro en su link de reparto
         y sale de su bodega. En su fila se puede cambiar. Un link con bodega propia puede mostrarle al cliente
-        <b>cuánto queda</b> de cada producto: se enciende en Editar datos.
+        <b>cuánto queda</b> de cada producto, y en cualquiera se puede dejar que <b>elija entre unidad y caja</b>: se enciende en
+        Editar datos.
       </div></details>
       <div id="lk-alert"></div>
       <div id="lk-form"></div>
@@ -3797,11 +3804,11 @@ function filaPed(p) {
   // pegarlo en el sistema de facturación.
   const prodHtml = !lineas.length ? ''
     : enFact
-    ? `<div class="prod-fact">${lineas.map(l => {
+    ? `<div class="prod-fact${conMedida(lineas)}">${lineas.map(l => {
         const sku = skuDe(l.nombre);
         return `<div class="pf-linea">
-          <span class="pf-q">${l.cant != null ? Number(l.cant).toLocaleString('es-CL') : ''}</span>
-          <span class="pf-n">${hesc(l.nombre)}${l.muestra ? ' <span class="pf-mu">🎁 muestra</span>' : ''}</span>
+          <span class="pf-q">${cantHtml(l)}</span>
+          <span class="pf-n">${hesc(l.ver)}${l.muestra ? ' <span class="pf-mu">🎁 muestra</span>' : ''}</span>
           ${sku ? `<button class="pf-sku" title="Copiar SKU" data-sku="${hesc(sku)}"
                     onclick="event.stopPropagation();copiarSku(this)">${hesc(sku)} <span>📋</span></button>`
                 : '<span class="pf-nosku">sin SKU</span>'}
@@ -3809,7 +3816,7 @@ function filaPed(p) {
       }).join('')}</div>`
     : conSalida && bodAbiertas.has(String(p.id)) ? productosSalida(p)
     : `<div class="prod-ped${completo ? '' : ' una'}">${lineas.map(l => l.cant != null
-        ? `<span><b>${Number(l.cant).toLocaleString('es-CL')}</b> × ${hesc(l.nombre)}</span>` : `<span>${hesc(l.nombre)}</span>`)
+        ? `<span><b>${cantHtml(l)}</b> × ${hesc(l.ver)}</span>` : `<span>${hesc(l.ver)}</span>`)
         .join(' · ')}</div>`;
   // Dirección y RUT, grandes y en su propia línea: son lo que se mira para
   // facturar. El RUT del pedido manda; si no trae, el del cliente.
@@ -3889,7 +3896,7 @@ function filaPed(p) {
       ${pedTab === 'asignar' && marcasHtml ? `<div class="as-marcas">${marcasHtml}</div>` : ''}
       ${notaCelda(p)}
     </td>
-    <td data-rot="Día">${diaHtml}</td>
+    <td data-rot="Día"><div>${diaHtml}</div></td>
     <td class="c-estado" data-rot="Estado">${estadoHtml}</td>
     <td data-rot="Documento"><div>${factHtml}</div></td>
     <td class="c-marcas" data-rot="Marcas">${marcasHtml}</td>
@@ -4034,7 +4041,7 @@ function filaAnulado(p) {
     <td class="td-check"></td>
     <td class="td-emp cli-ped"><b>${hesc(p.emp) || '(sin nombre)'}</b>${tipo ? `<span class="tipo-ped">${tipo.ico} ${hesc(tipo.lbl)}</span>` : ''}
       <div class="sub-ped">${hesc(p.dir || '')}${p.dir ? ' · ' : ''}<span class="folio-chico">${hesc(p.folio || '#' + p.id)}</span></div>
-      <div class="prod-ped una">${lineas.map(l => l.cant != null ? `<span><b>${Number(l.cant).toLocaleString('es-CL')}</b> × ${hesc(l.nombre)}</span>` : `<span>${hesc(l.nombre)}</span>`).join(' · ')}</div></td>
+      <div class="prod-ped una">${lineas.map(l => l.cant != null ? `<span><b>${cantHtml(l)}</b> × ${hesc(l.ver)}</span>` : `<span>${hesc(l.ver)}</span>`).join(' · ')}</div></td>
     <td data-rot="Anulado"><div class="dia-ped">${d ? diaCortoPed(d) : '—'}</div>${p.anulado_por && p.anulado_por !== 'panel' ? `<div class="an-det">por ${hesc(p.anulado_por)}</div>` : ''}</td>
     <td class="c-estado" data-rot="Razón"><div class="an-razon">${hesc(p.anulado_razon)}</div>${
       p.anulado_detalle ? `<div class="an-det">${hesc(p.anulado_detalle)}</div>` : ''}</td>
@@ -4109,7 +4116,7 @@ function verAnulado(id) {
   document.getElementById('an-ver').innerHTML = `<div class="alert ae" style="line-height:1.55"><b>Anulado${d ? ' el ' + d.split('-').reverse().join('-') : ''}${
       p.anulado_por && p.anulado_por !== 'panel' ? ' por ' + hesc(p.anulado_por) : ''}</b>${p.anulado_desde ? ' · estaba «' + hesc(estadoLabel(p.anulado_desde)) + '»' : ''}</div>
     <div style="font-size:13px;font-weight:700;line-height:1.6;margin-top:10px">
-      ${lineasPedido(p.detalle).map(l => `${l.cant != null ? `<b>${Number(l.cant).toLocaleString('es-CL')}</b> × ` : ''}${hesc(l.nombre)}`).join('<br>') || 'Sin productos'}
+      ${lineasPedido(p.detalle).map(l => `${l.cant != null ? `<b>${cantHtml(l)}</b> × ` : ''}${hesc(l.ver)}`).join('<br>') || 'Sin productos'}
       <div style="color:var(--texto-medio);margin-top:6px">${[doc, p.folio || '#' + p.id, p.dir, p.rut && 'RUT ' + p.rut, p.contacto, p.telefono].filter(Boolean).map(hesc).join(' · ')}</div>
       ${String(p.comentario || '').trim() ? `<div style="color:var(--texto-medio);margin-top:6px;white-space:pre-line">🔒 ${hesc(p.comentario)}</div>` : ''}</div>`;
   document.getElementById('an-razon-lbl').textContent = 'Razón';
@@ -5865,15 +5872,24 @@ function abrir(id) {
 
 // ── v65 · piezas de la tarjeta ──
 // Las líneas del pedido: "Nombre (formato) x3" → { nombre, cant }.
+// v84 · y la medida, si está escrita: `un` («x3 un») o `cj` («x2 cajas»). Quien
+// factura tiene que ver «3 un.» y no un 3 que se lee como tres cajas. `ver` es
+// el nombre para mostrar: tres barras sueltas no son «Caja x12».
+const sinCaja = n => String(n || '').replace(/\s*[–-]\s*Caja x\d+(?:\s*\(\d+ un\))?$/i, '');
+const medidaTxt = l => l.un ? 'un.' : l.cj ? (l.cant === 1 ? 'caja' : 'cajas') : '';
+const cantTxt = l => l.cant == null ? '' : [Number(l.cant).toLocaleString('es-CL'), medidaTxt(l)].filter(Boolean).join(' ');
+const cantHtml = l => l.cant == null ? '' : Number(l.cant).toLocaleString('es-CL') + (medidaTxt(l) ? ` <em class="q-med${l.un ? ' un' : ''}">${medidaTxt(l)}</em>` : '');
+const conMedida = ls => ls.some(l => l.cant != null && medidaTxt(l)) ? ' con-med' : '';
 function lineasPedido(det) {
   return splitDet(det).map(t => {
     const txt = String(t || '').trim();
     // v74 · «[muestra]» al final marca la línea como muestra.
     const muestra = /\[muestra\]\s*$/i.test(txt);
     const base = txt.replace(/\s*\[muestra\]\s*$/i, '');
-    const m = base.match(/^(.*?)\s*[x×]\s*(\d+(?:[.,]\d+)?)\s*(?:cajas?|un\.?|unidades?)?\s*$/i);
-    return m ? { nombre: m[1].trim(), cant: Number(m[2].replace(',', '.')), txt, muestra }
-             : { nombre: base, cant: null, txt, muestra };
+    const m = base.match(/^(.*?)\s*[x×]\s*(\d+(?:[.,]\d+)?)\s*(cajas?|un\.?|unidades?)?\s*$/i);
+    if (!m) return { nombre: base, ver: base, cant: null, txt, muestra };
+    const nombre = m[1].trim(), un = /^un/i.test(m[3] || '');
+    return { nombre, ver: un ? sinCaja(nombre) : nombre, cant: Number(m[2].replace(',', '.')), un, cj: /^caja/i.test(m[3] || ''), txt, muestra };
   }).filter(l => l.nombre);
 }
 
@@ -5906,10 +5922,12 @@ async function copiarDato(btn) {
 function pintarProductosModal() {
   const ls = lineasPedido(document.getElementById('mdet').value);
   const tot = ls.reduce((a, l) => a + (l.cant || 0), 0);
+  document.getElementById('mp-prods').classList.toggle('con-med', !!conMedida(ls));
+  const suma = ls.some(l => l.un) ? txtCarga(lineasCarga(document.getElementById('mdet').value)) : '';
   document.getElementById('mp-prods').innerHTML = ls.length
-    ? ls.map(l => `<div class="mp-prod"><span class="q">${l.cant != null ? Number(l.cant).toLocaleString('es-CL') : ''}</span>
-        <span class="${l.cant != null ? '' : 'sinq'}">${hesc(l.nombre)}${l.muestra ? ' <span class="pf-mu">🎁 muestra</span>' : ''}</span></div>`).join('') +
-      (ls.length > 1 && tot ? `<div class="mp-prod tot"><span class="q">${tot.toLocaleString('es-CL')}</span><span>en total</span></div>` : '')
+    ? ls.map(l => `<div class="mp-prod"><span class="q">${cantHtml(l)}</span>
+        <span class="${l.cant != null ? '' : 'sinq'}">${hesc(l.ver)}${l.muestra ? ' <span class="pf-mu">🎁 muestra</span>' : ''}</span></div>`).join('') +
+      (ls.length > 1 && tot ? `<div class="mp-prod tot"><span class="q">${suma ? '' : tot.toLocaleString('es-CL')}</span><span>${suma ? hesc(suma) + ' ' : ''}en total</span></div>` : '')
     : '<div class="mp-prod"><span class="sinq">Sin productos anotados</span></div>';
 }
 // ══════════════════════════════════════════
@@ -6059,7 +6077,7 @@ function copiarParaFacturar() {
     p.folio ? 'Folio: ' + p.folio : '',
     '',
     'Productos:',
-    ...ls.map(l => l.cant != null ? `${l.cant} × ${l.nombre}` : l.nombre)
+    ...ls.map(l => l.cant != null ? `${l.un ? l.cant + (l.cant === 1 ? ' unidad' : ' unidades') : cantTxt(l)} × ${l.ver}` : l.ver)
   ].filter((x, i) => x !== '' || i === 4).join('\n');
   const listo = () => toast('Copiado: razón social, RUT, dirección y productos.');
   const respaldo = () => {
@@ -7041,7 +7059,7 @@ function totalesTexto(lista) {
 
   const filas = [...tot.values()]
     .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
-    .map(x => `- ${x.nombre}: ${x.cantidad} ${x.medida === 'caja'
+    .map(x => `- ${x.medida === 'caja' ? x.nombre : sinCaja(x.nombre)}: ${x.cantidad} ${x.medida === 'caja'
       ? (x.cantidad === 1 ? 'caja' : 'cajas')
       : (x.cantidad === 1 ? 'unidad' : 'unidades')}`);
 
@@ -7236,16 +7254,16 @@ const CATS = [
     {n:'Tapa PS 90 mm para Vaso 12 oz', f:'50 un'}
   ]},
   {id:'barras', icon:'🍫', label:'Natural Bars', items:[
-    {n:'Cereal Almendra Barra 45 gr – Caja x16', f:'16 un'},
-    {n:'Cereal Arándano Barra 45 gr – Caja x16', f:'16 un'},
-    {n:'Cereal Chocolate Barra 45 gr – Caja x16', f:'16 un'},
-    {n:'Strong Chocolate Barra 40 gr – Caja x12', f:'12 un'},
-    {n:'Strong Clasica Barra 40 gr – Caja x12', f:'12 un'},
-    {n:'Best Caramelo Barra 60 gr – Caja x10', f:'10 un'},
-    {n:'Best Frutos Rojos Barra 60 gr – Caja x10', f:'10 un'},
-    {n:'Granola Blanco Alfajor 60 gr – Caja x8', f:'8 un'},
-    {n:'Raw Blanco Alfajor 80 gr – Caja x8', f:'8 un'},
-    {n:'Raw Negro Alfajor 80 gr – Caja x8', f:'8 un'}
+    {n:'Cereal Almendra Barra 45 gr – Caja x16', f:'16 un', u:16},
+    {n:'Cereal Arándano Barra 45 gr – Caja x16', f:'16 un', u:16},
+    {n:'Cereal Chocolate Barra 45 gr – Caja x16', f:'16 un', u:16},
+    {n:'Strong Chocolate Barra 40 gr – Caja x12', f:'12 un', u:12},
+    {n:'Strong Clasica Barra 40 gr – Caja x12', f:'12 un', u:12},
+    {n:'Best Caramelo Barra 60 gr – Caja x10', f:'10 un', u:10},
+    {n:'Best Frutos Rojos Barra 60 gr – Caja x10', f:'10 un', u:10},
+    {n:'Granola Blanco Alfajor 60 gr – Caja x8', f:'8 un', u:8},
+    {n:'Raw Blanco Alfajor 80 gr – Caja x8', f:'8 un', u:8},
+    {n:'Raw Negro Alfajor 80 gr – Caja x8', f:'8 un', u:8}
   ]}
 ];
 
@@ -8051,6 +8069,7 @@ function pintarCat(pre) {
   el.innerHTML = html || '<div class="empty">Sin coincidencias en el catálogo.</div>';
 }
 
+const pieCaja = p => (/Caja x\d+$/.test(p.n) ? 'C' : `${p.f} · c`) + `aja de ${p.u}`;
 function prodRow(p, pre) {
   const q = CTX[pre].qtys[p.n] || 0;
   const md = medDe(pre, p.n);
@@ -8063,7 +8082,7 @@ function prodRow(p, pre) {
          <option value="unidad"${md === 'unidad' ? ' selected' : ''}>un</option>
        </select>` : '';
   const pie = Number(p.u) > 1
-    ? `<div class="prod-f">${hesc(p.f)} · caja de ${p.u}${
+    ? `<div class="prod-f">${hesc(pieCaja(p))}${
         q && md === 'caja' ? ` · son ${q * p.u} un` : ''}</div>`
     : `<div class="prod-f">${hesc(p.f)}</div>`;
 
@@ -8107,7 +8126,8 @@ function medDe(pre, nombre) {
   const c = CTX[pre];
   if (!c) return 'caja';
   if (c.meds && c.meds[nombre]) return c.meds[nombre];
-  return (c.canalWeb && c.canalWeb()) ? 'unidad' : 'caja';
+  // Las barras y alfajores dicen «Caja xN» en el nombre: parten en caja siempre.
+  return (c.canalWeb && c.canalWeb() && !/Caja x\d+$/.test(nombre)) ? 'unidad' : 'caja';
 }
 
 function qMedida(pre, id, valor) {
@@ -8190,7 +8210,7 @@ function qApply(pre, p, v, saltarInput) {
   // pedido, así que hay que repintarlo al cambiar la cantidad.
   if (Number(p.u) > 1) {
     const cel = row && row.querySelector('.prod-f');
-    if (cel) cel.textContent = `${p.f} · caja de ${p.u}` +
+    if (cel) cel.textContent = pieCaja(p) +
       (v && medDe(pre, p.n) === 'caja' ? ` · son ${v * p.u} un` : '');
   }
   if (c.alCambiar) c.alCambiar();
@@ -9597,11 +9617,12 @@ function pintarChoferFicha(id, p) {
 let bodAbiertas = new Set();
 const eligeBodega = p => bodListo && bodVivas().length > 1 && !nadaQueDescontar(p) && !yaSalio(p.estado) && !bodPedidosConMov.has(String(p.id));
 function productosSalida(p) {
-  return `<div class="prod-fact">${lineasPedido(p.detalle).map(l => {
+  const ls = lineasPedido(p.detalle);
+  return `<div class="prod-fact${conMedida(ls)}">${ls.map(l => {
     const sel = bodegaSalidaDe(p, l.txt) || (bodDe(p) || {}).id;
     return `<div class="pf-linea">
-      <span class="pf-q">${l.cant != null ? Number(l.cant).toLocaleString('es-CL') : ''}</span>
-      <span class="pf-n">${hesc(l.nombre)}${l.muestra ? ' <span class="pf-mu">🎁 muestra</span>' : ''}</span>
+      <span class="pf-q">${cantHtml(l)}</span>
+      <span class="pf-n">${hesc(l.ver)}${l.muestra ? ' <span class="pf-mu">🎁 muestra</span>' : ''}</span>
       <select class="pf-bod" title="De qué bodega sale" data-k="${hesc(claveLinea(l.txt))}"
         onclick="event.stopPropagation()" onchange="cambiarSalida(${Number(p.id)}, this.dataset.k, this.value).then(() => render())">${
         bodVivas().map(b => `<option value="${b.id}"${String(b.id) === String(sel) ? ' selected' : ''}>${hesc(b.nombre)}</option>`).join('')}</select>
@@ -9721,7 +9742,7 @@ let clAbiertas = new Set(), chTotales = new Set();
 function lineasCarga(det) {
   return splitDet(det).map(t => {
     const l = leerLinea(t);
-    if (l) return { nombre: l.nombre, cant: l.cantidad, un: l.medida === 'unidad' };
+    if (l) return { nombre: l.medida === 'unidad' ? sinCaja(l.nombre) : l.nombre, cant: l.cantidad, un: l.medida === 'unidad' };
     const x = lineasPedido(t)[0];
     return x && x.cant != null ? { nombre: x.nombre, cant: x.cant, un: false } : null;
   }).filter(Boolean);
@@ -9809,7 +9830,7 @@ function lineaChofer(p) {
     <div class="cl-d"><b>${txtCarga(lineasCarga(p.detalle || '')) || '—'}</b>${hesc(doc) || `<span style="color:var(--rd)">Falta ${noEsVenta(p) ? 'guía' : 'factura'}</span>`}</div>
     ${entrega ? `<button type="button" class="btn-mini cl-ok" onclick="moverGrupo([${Number(p.id)}],'entregado')">✔ ${esRetiro(p) ? 'Lo retiró' : 'Entregado'}</button>` : ''}
     <button type="button" class="cl-v" aria-expanded="${ab}" aria-label="Ver qué lleva ${hesc(p.emp)}" onclick="verLinea(${Number(p.id)})">${ab ? '▲' : '▼'}</button>
-    ${ab ? `<div class="cl-x">${eligeBodega(p) ? productosSalida(p) : `<div class="prod-ped">${lineasPedido(p.detalle).map(l => `${l.cant != null ? `<b>${Number(l.cant).toLocaleString('es-CL')}</b> × ` : ''}${hesc(l.nombre)}${l.muestra ? ' 🎁' : ''}`).join('<br>') || 'Sin productos'}</div>`}
+    ${ab ? `<div class="cl-x">${eligeBodega(p) ? productosSalida(p) : `<div class="prod-ped">${lineasPedido(p.detalle).map(l => `${l.cant != null ? `<b>${cantHtml(l)}</b> × ` : ''}${hesc(l.ver)}${l.muestra ? ' 🎁' : ''}`).join('<br>') || 'Sin productos'}</div>`}
       <div>📍 ${hesc(p.dir || 'Sin dirección')}</div>${c.nombre || c.telefono ? `<div>📞 ${hesc([c.nombre, c.telefono].filter(Boolean).join(' · '))}</div>` : ''}
       ${String(p.mensaje || '').trim() ? `<div class="msg-ped">💬 ${hesc(p.mensaje)}</div>` : ''}${notaCelda(p)}</div>` : ''}
     ${falta ? `<div class="cl-a"><button class="btn-desc" onclick="abrirDescargo(${Number(p.id)},null)" title="No se pudo descontar solo">📦 Descargar bodega</button></div>` : ''}</li>`;
@@ -9917,6 +9938,8 @@ async function guardarChofer() {
 // ── piezas comunes de las dos páginas ──
 // ¿Ya se corrió sql/v83-bodega-propia.sql? Sin él, las casillas no aparecen.
 const hayV83 = () => repartos.some(r => 'maneja_stock' in r);
+// ¿Y sql/v84-unidad-o-caja.sql?
+const hayV84 = () => linksCompra.some(l => 'por_unidad' in l);
 const urlBase = () => `${location.origin}${location.pathname.replace(/[^/]*$/, '')}`;
 const urlLink = l => urlBase() + (l ? `?l=${encodeURIComponent(l.slug)}` : '');
 const urlReparto = r => `${urlBase()}repartos.html#${r.codigo}`;
@@ -9951,7 +9974,7 @@ function pintarLinks() {
     linksCompra.map(l => {
       const z = l.zona ? zonaPorId(l.zona) : null, n = cuantosDe(l), off = l.activo === false;
       return `<div class="lk${off ? ' off' : ''}"><div><div class="lk-n">${hesc(l.nombre)}${z ? ' ' + zbadge(l.zona) : ''}${off ? ' <span class="chip">desactivado</span>' : ''}</div>
-        <div class="lk-s">${l.atiende ? 'Atiende ' + hesc(l.atiende) + ' · ' : ''}${lkEncargado(l)}${z ? 'zona ' + hesc(z.nombre) : 'zona según la comuna'} · ${cat(l.catalogo)}${l.stock_visible && l.bodega_id ? ' · 👁 el cliente ve el stock' : ''} · ${n} pedido${n === 1 ? '' : 's'}</div></div>
+        <div class="lk-s">${l.atiende ? 'Atiende ' + hesc(l.atiende) + ' · ' : ''}${lkEncargado(l)}${z ? 'zona ' + hesc(z.nombre) : 'zona según la comuna'} · ${cat(l.catalogo)}${l.stock_visible && l.bodega_id ? ' · 👁 el cliente ve el stock' : ''}${l.por_unidad ? ' · unidad o caja' : ''} · ${n} pedido${n === 1 ? '' : 's'}</div></div>
         <div class="lk-acc"><button class="btn-mini" onclick="lkCatalogo('link:${Number(l.id)}')">Editar catálogo</button>
           <button class="btn-mini" onclick="lkForm(${Number(l.id)})">Editar datos</button>
           <button class="btn-mini" onclick="lkActivar(${Number(l.id)}, ${off})">${off ? 'Activar' : 'Desactivar'}</button>
@@ -9985,6 +10008,8 @@ function lkForm(cual) {
     </div>
     ${hayV83() ? `<label class="lk-si" id="lk-stock-caja"><input type="checkbox" id="lk-stock"${l && l.stock_visible ? ' checked' : ''}>
       <span><b>El cliente ve cuánto queda de cada producto</b><small id="lk-stock-txt"></small></span></label>` : ''}
+    ${hayV84() ? `<label class="lk-si"><input type="checkbox" id="lk-unidad"${l && l.por_unidad ? ' checked' : ''}>
+      <span><b>El cliente elige entre unidad y caja</b><small>En lo que viene en caja: Scoopable, Açaí Fused, Açaí Puro, barras y alfajores. Apagado, se pide solo por caja.</small></span></label>` : ''}
     <div class="pcl-acc"><button class="btn bmora bsm" id="lk-guardar" onclick="lkGuardar()">${l ? 'Guardar cambios' : 'Crear link'}</button>
       <button class="btn-mini" onclick="lkForm(null)">Cancelar</button></div></div>`;
   pintarLinks();
@@ -10021,7 +10046,9 @@ async function lkGuardar() {
   const v = id => document.getElementById(id).value.trim().replace(/\s+/g, ' ');
   const nombre = v('lk-nombre'), atiende = v('lk-atiende'), zona = document.getElementById('lk-zona').value,
     bodega_id = Number(document.getElementById('lk-bod').value) || null, chk = document.getElementById('lk-stock'),
-    ver = chk ? { stock_visible: !!bodega_id && chk.checked, reparto_id: Number(document.getElementById('lk-quien').value) || null } : {};
+    ver = chk ? { stock_visible: !!bodega_id && chk.checked, reparto_id: Number(document.getElementById('lk-quien').value) || null } : {},
+    uni = document.getElementById('lk-unidad');
+  if (uni) ver.por_unidad = uni.checked;
   if (!nombre) { document.getElementById('lk-nombre').focus(); return toastRojo('Ponle un nombre al link.'); }
   const b = document.getElementById('lk-guardar');
   b.disabled = true;
@@ -11605,6 +11632,6 @@ window.addEventListener('hashchange', () => {
   if (TOKEN && (id !== 'pedidos')) cargar();
 })();
 </script>
-<div id="version-marca" style="position:fixed;bottom:4px;right:8px;font-size:10px;font-weight:700;color:#9b8ab0;opacity:.7;z-index:5;pointer-events:none;font-family:sans-serif">v83</div>
+<div id="version-marca" style="position:fixed;bottom:4px;right:8px;font-size:10px;font-weight:700;color:#9b8ab0;opacity:.7;z-index:5;pointer-events:none;font-family:sans-serif">v84</div>
 </body>
 </html>
