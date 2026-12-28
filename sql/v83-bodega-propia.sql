@@ -1,5 +1,6 @@
 -- ══════════════════════════════════════════════════════════════
---  v83 · Quien reparte maneja el stock de su bodega
+--  v83 · Quien reparte maneja el stock de su bodega, y lo que se pide en su
+--  link queda a su nombre
 --
 --  Se corre después de la v82 y se puede repetir.
 --  Supabase → SQL Editor → New query → pega todo → Run.
@@ -10,6 +11,10 @@
 --      `repartos.inventario_en`: cuándo tomó el último inventario.
 --   2. `portal_links.stock_visible`: en ese link de compra el cliente ve
 --      cuánto queda. Queda encendido solo en el de Jessie.
+--      `portal_links.reparto_id`: quién entrega lo que entra por ese link. El
+--      pedido llega ya asignado a esa persona. Cada link de hoy queda con
+--      quien tiene la misma bodega (el de Jessie, Jessie; el de Gabriela,
+--      Gabriela). Los pedidos que ya entraron no cambian.
 --   3. Dos funciones, las usa solo el Worker:
 --        reparto_inventario  guarda un conteo completo, o nada. Queda en
 --                            Bodega › Conteos como cualquier otro.
@@ -36,10 +41,19 @@ begin
     update portal_links set stock_visible = true
      where bodega_id in (select bodega_id from repartos where maneja_stock);
   end if;
+  if not exists (select 1 from information_schema.columns
+                  where table_schema = 'public' and table_name = 'portal_links' and column_name = 'reparto_id') then
+    alter table portal_links add column reparto_id bigint references repartos(id) on delete set null;
+    update portal_links l set reparto_id = r.id
+      from repartos r
+     where not r.propio and r.activo and r.bodega_id = l.bodega_id
+       and 1 = (select count(*) from repartos x where not x.propio and x.activo and x.bodega_id = l.bodega_id);
+  end if;
 end $$;
 alter table repartos add column if not exists inventario_en timestamptz;
 comment on column repartos.maneja_stock      is 'v83 · ve y cuenta su bodega (bodega_id) y fija sus alertas desde su link.';
 comment on column repartos.inventario_en     is 'v83 · cuándo tomó su último inventario.';
+comment on column portal_links.reparto_id    is 'v83 · a quién se le asigna lo que entra por este link. Vacío: lo elige la oficina.';
 comment on column portal_links.stock_visible is 'v83 · el cliente ve cuánto queda en la bodega de este link.';
 
 -- ── 3. Tomar inventario ──────────────────────────────────────
@@ -131,6 +145,9 @@ select 'Maneja su stock' as que, r.encargado as nombre, coalesce(b.nombre, 'SIN 
 union all
 select 'El cliente ve el stock', l.nombre, coalesce(b.nombre, 'SIN BODEGA')
   from portal_links l left join bod_bodegas b on b.id = l.bodega_id where l.stock_visible
+union all
+select 'Lo que entra por el link', l.nombre, coalesce('queda asignado a ' || r.encargado, 'lo asigna la oficina')
+  from portal_links l left join repartos r on r.id = l.reparto_id
 union all
 select 'Funciones instaladas', count(*)::text, 'de 2' from pg_proc where proname in ('reparto_inventario', 'reparto_alertas')
 order by 1, 2;

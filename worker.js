@@ -679,7 +679,8 @@ async function leerConfigPortal(leer) {
 
 // v79 · quiénes reparten. Sin la tabla (SQL de la v79 sin correr), nadie.
 const leerRepartos = leer => leer('repartos?select=id,encargado,propio,bodega_id,activo').catch(() => []);
-// v80 · quién entrega un pedido lo elige la oficina (`pedidos.reparto_id`).
+// Quién entrega un pedido está en `pedidos.reparto_id`: lo pone el link por el
+// que entró (v83) o lo elige la oficina (v80).
 // Vacío, o si esa persona ya no está activa: lo entrega Nativo.
 const repartoDePedido = (p, repartos) =>
   repartos.find(r => r.activo !== false && p.reparto_id != null && String(r.id) === String(p.reparto_id)) ||
@@ -691,10 +692,10 @@ const leerBodegasDeLinks = leer => leer('portal_links?select=id,bodega_id').catc
 // eligió otra para sus productos: la de quien lo entrega; en un camión nuestro
 // o si esa persona no tiene, la del camión.
 //
-// v83 · si todavía no se le asigna a nadie, la del link por el que entró: lo
-// que se pide en el link de Jessie está comprometido en su bodega desde que
-// llega, y el siguiente cliente no lo ve como disponible. Es solo para
-// reservar: de dónde se descuenta lo sigue decidiendo a quién se le asigna.
+// v83 · si no tiene a nadie asignado, la del link por el que entró: un link con
+// bodega y sin encargado igual compromete lo suyo desde que llega, y el
+// siguiente cliente no lo ve como disponible. Es solo para reservar: de dónde
+// se descuenta lo sigue decidiendo a quién se le asigna.
 const bodegaQueReserva = (p, repartos, links) => {
   if (p.ruta_id) return null;
   const asignado = repartos.some(r => r.activo !== false && p.reparto_id != null && String(r.id) === String(p.reparto_id));
@@ -1682,7 +1683,7 @@ export default {
       return json({
         // Qué versión está desplegada. Varias veces el problema fue que lo
         // que corría no era lo que se creía: con esto se ve de un vistazo.
-        version: 'v83 · Jessie maneja el stock de su bodega',
+        version: 'v83 · la bodega de Jessie, y cada link asigna a quien entrega',
         ok: !!key && !!env.ADMIN_TOKEN,
         supabase_url: !!(env.SUPABASE_URL || env.SB_URL || env.SUPABASE_PROJECT_URL) ? 'configurada' : 'por omisión',
         supabase_key: key ? 'configurada' : 'FALTA',
@@ -1953,6 +1954,13 @@ export default {
             cuerpo.link_nombre = String(link.nombre || '').slice(0, 120);
             cuerpo.vendedora = String(link.atiende || '').slice(0, 120);
             cuerpo.zona = String(link.zona || '');
+            // v83 · queda asignado a quien entrega lo de este link. Si ya no
+            // está activo, o no se pudo leer, entra sin nadie y lo elige la
+            // oficina, como antes.
+            if (link.reparto_id != null) {
+              const [quien] = await leer(`repartos?select=id,activo&id=eq.${Number(link.reparto_id)}&limit=1`).catch(() => []);
+              if (quien && quien.activo !== false) cuerpo.reparto_id = quien.id;
+            }
             notaLink = `[Link ${cuerpo.link_nombre}${cuerpo.vendedora ? ' · ' + cuerpo.vendedora : ''}]`;
           } else {
             // El link se eliminó mientras el cliente compraba, o no se pudo
@@ -1979,8 +1987,8 @@ export default {
           const comuna = datos._comuna;
           delete datos._comuna;
           Object.assign(cuerpo, datos);
-          // v79 · la zona, para armar la ruta (v80 · no decide quién entrega: eso
-          // lo elige la oficina): la del link o, si no tiene, la de la comuna. Un
+          // v79 · la zona, para armar la ruta (no decide quién entrega: eso lo dice
+          // el link o lo elige la oficina): la del link o, si no tiene, la de la comuna. Un
           // retiro sin link se retira en la oficina: no es de ninguna zona. Si
           // no se puede deducir queda vacía y la oficina la elige, como antes.
           if (!cuerpo.zona && cuerpo.entrega === 'despacho') {

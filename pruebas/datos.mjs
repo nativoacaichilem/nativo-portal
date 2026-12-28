@@ -20,9 +20,9 @@ const ped = o => ({ id: ++n, folio: 'NTV-' + (n * 7919).toString(36).toUpperCase
 export function datosBase() {
   n = 1300;
   const links = [
-    { id: 1, slug: 'gabriela-x8k2p', nombre: 'San Vicente', atiende: 'Gabriela', zona: 'san-vicente', bodega_id: 4, stock_visible: false, activo: true, creado: iso(-90),
+    { id: 1, slug: 'gabriela-x8k2p', nombre: 'San Vicente', atiende: 'Gabriela', zona: 'san-vicente', bodega_id: 4, reparto_id: 2, stock_visible: false, activo: true, creado: iso(-90),
       catalogo: { 'nutella 3 kg': 'agotado', 'té matcha 1 kg': 'oculto', 'cacao nibs 100 g': 'oculto' } },
-    { id: 2, slug: 'jessie-m4q7r', nombre: 'Pichilemu', atiende: 'Jessie', zona: 'pichilemu', bodega_id: 3, stock_visible: true, activo: true, creado: iso(-80),
+    { id: 2, slug: 'jessie-m4q7r', nombre: 'Pichilemu', atiende: 'Jessie', zona: 'pichilemu', bodega_id: 3, reparto_id: 3, stock_visible: true, activo: true, creado: iso(-80),
       catalogo: { 'nutella 3 kg': 'agotado', 'té matcha 1 kg': 'oculto' } }
   ];
   const deLink = l => ({ link_id: l.id, link_nombre: l.nombre, vendedora: l.atiende, zona: l.zona, reparto_id: l.id === 1 ? 2 : 3 });

@@ -230,6 +230,7 @@ export class Sim {
       // como el `on delete set null` de pedidos.link_id
       if (tabla === 'portal_links' && this.tablas.pedidos)
         this.tablas.pedidos.forEach(p => { if (filas.some(l => l.id === p.link_id)) p.link_id = null; });
+      if (tabla === 'repartos') ['portal_links', 'pedidos'].forEach(t => (this.tablas[t] || []).forEach(f => { if (filas.some(r => r.id === f.reparto_id)) f.reparto_id = null; }));
       return { status: 200, datos: [] };
     }
     return { status: 405, datos: {} };

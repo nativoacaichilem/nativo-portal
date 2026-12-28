@@ -21,4 +21,6 @@ El stock de un pedido lo mueve siempre el Worker (`stockDePedido`), lo cambie qu
 
 El stock que ve un cliente (links con `stock_visible`) es el saldo de la bodega del link menos lo comprometido (`productosDeBodega`), y solo si esa bodega ya se contó. Tomar inventario y fijar alertas desde un link pasa por `reparto_inventario` y `reparto_alertas` (`sql/v83-bodega-propia.sql`).
 
+Un pedido que entra por un link queda asignado a `portal_links.reparto_id`. Un retiro asignado a alguien con bodega propia se retira con esa persona (`retiraCon`); los demás, en la oficina.
+
 Los cambios de cada versión están en `CAMBIOS-vNN.md`.

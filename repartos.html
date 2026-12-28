@@ -435,6 +435,8 @@ function acciones(p) {
       <div class="acc"><button class="b b-lin b-chi" type="button" data-cancelar>Cancelar</button><button class="b b-ent" type="submit"${off}>Confirmar entrega</button></div>
     </form>`;
   const b = (a, txt, cls) => `<button class="b ${cls}" type="button" data-a="${a}"${off}>${txt}</button>`;
+  // Lo que el cliente viene a buscar no sale a ruta.
+  if (p.etapa === 'despachar' && p.retiro) return `<div class="acc">${b('entregado', 'Ya lo retiró', 'b-ent')}</div>`;
   if (p.etapa === 'despachar') return `<div class="acc">${b('ruta', 'Poner en ruta', 'b-ruta')}${b('entregado', 'Marcar entregado', 'b-lin b-chi')}</div>`;
   if (p.etapa === 'ruta') return `<div class="acc">${b('entregado', 'Marcar entregado', 'b-ent')}${b('despachar', 'Volver a por despachar', 'b-lin b-chi')}</div>`;
   return `<div class="acc dos">${b('ruta', 'Volver a en ruta', 'b-lin b-chi')}${b('despachar', 'Volver a por despachar', 'b-lin b-chi')}</div>`;
