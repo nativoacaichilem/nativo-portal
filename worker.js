@@ -768,8 +768,10 @@ async function productosDeBodega(leer, conf, bodId, camionId) {
              minimo: s && Number(s.minimo) > 0 ? Number(s.minimo) : null };
   }) };
 }
-// Cajas completas (o unidades) que quedan sin comprometer.
+// Cajas completas (o unidades, si no viene en caja) sin comprometer.
 const libresDe = x => Math.max(0, Math.floor((x.saldo - x.reservado + 1e-9) / x.caja));
+// Lo mismo, siempre en unidades (v84).
+const sueltasDe = x => Math.max(0, Math.floor(x.saldo - x.reservado + 1e-9));
 
 // La bodega del camión: la elegida en Bodegas y productos, o la que se llama
 // «Oficina».
@@ -878,6 +880,8 @@ async function disponibilidadPortal(SB_URL, SB_KEY, slug) {
   const estados = {};
   for (const [k, v] of Object.entries(crudo))
     if (v === 'agotado' || v === 'oculto') estados[String(k).slice(0, 120)] = v;
+  // Si el stock no se puede leer, el portal abre igual, sin mostrarlo.
+  const st = await stockParaCliente(leer, conf, link, estados).catch(() => null);
   // Los links no llevan el calendario de reparto: ahí entrega quien atiende.
   // El precio es el mismo en el portal general y en todos los links.
   //
@@ -888,8 +892,9 @@ async function disponibilidadPortal(SB_URL, SB_KEY, slug) {
            estados,
            extra: extrasVisibles(conf.productos_extra, crudo),
            precios: preciosLimpios(conf.portal_precios),
-           // Si el stock no se puede leer, el portal abre igual, sin mostrarlo.
-           stock: await stockParaCliente(leer, conf, link, estados).catch(() => null),
+           stock: st && st.hay, sueltas: st && st.sueltas,
+           // v84 · en este link, lo que viene en caja se pide por unidad o por caja.
+           por_unidad: !!link && link.por_unidad === true,
            calendario: link ? null : calendarioLimpio(conf.portal_calendario) };
 }
 
@@ -968,15 +973,17 @@ function seOfrece(p, dic, catalogos) {
 // cada producto que ese link ofrece, ya sin lo comprometido, en lo que se
 // vende (cajas o unidades). Null si ese link no lo muestra o si su bodega
 // todavía no se cuenta: diría «sin stock» en todo.
+//   hay      cajas completas, o unidades si no viene en caja
+//   sueltas  v84 · lo que viene en caja, contado en unidades
 async function stockParaCliente(leer, conf, link, estados) {
   if (!link || link.stock_visible !== true || !link.bodega_id) return null;
   const [contada, bodegas] = await Promise.all([bodegaContada(leer, link.bodega_id), leer('bod_bodegas?select=id,nombre,activa')]);
   if (!contada) return null;
   const camion = bodegaCamion(conf, bodegas);
   const { dic, productos } = await productosDeBodega(leer, conf, link.bodega_id, camion && camion.id);
-  const hay = {};
-  productos.filter(x => seOfrece(x.p, dic, [estados])).forEach(x => nombresDeCatalogo(x.p, dic).forEach(n => { hay[n] = libresDe(x); }));
-  return hay;
+  const hay = {}, sueltas = {};
+  productos.filter(x => seOfrece(x.p, dic, [estados])).forEach(x => nombresDeCatalogo(x.p, dic).forEach(n => { hay[n] = libresDe(x); if (x.caja > 1) sueltas[n] = sueltasDe(x); }));
+  return { hay, sueltas };
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -1389,7 +1396,8 @@ const REP_TIPOS = new Set(['venta', 'muestra', 'cortesia', 'tarea']);
 const REP_DIAS_ENTREGADOS = 45;
 const REP_DIAS_ANULADOS = 3;
 
-// Las líneas del pedido, para mostrarlas: cantidad, nombre y si es muestra.
+// Las líneas del pedido, para mostrarlas: cantidad, nombre, si se escribió en
+// unidades (`un`) o en cajas (`cj`), y si es muestra.
 function lineasReparto(detalle) {
   return separarDetalle(detalle).map(t => {
     const muestra = /\[muestra\]\s*$/i.test(t);
@@ -1397,8 +1405,10 @@ function lineasReparto(detalle) {
     const m = base.match(/^(.*?)\s*[x×]\s*(\d+(?:[.,]\d+)?)\s*(cajas?|un\.?|unidades?)?\s*$/i);
     // «Balde Açaí Nativo 3,6 L (3,6 L)»: si el nombre ya trae el formato, no se
     // repite.
-    if (m) m[1] = m[1].trim().replace(/^(.*\S)\s*\(([^()]*)\)$/, (t, n, f) => normTxt(n).includes(normTxt(f)) ? n : t);
-    return m ? { nombre: m[1].trim(), cant: Number(m[2].replace(',', '.')), un: /^un/i.test(m[3] || ''), muestra }
+    if (m) m[1] = m[1].trim().replace(/^(.*\S)\s*\(([^()]*)\)$/, (t, n, f) => normTxt(n).replace(/×/g, 'x').includes(normTxt(f).replace(/×/g, 'x')) ? n : t);
+    // v84 · tres barras sueltas no son «Caja x12».
+    if (m && /^un/i.test(m[3] || '')) m[1] = m[1].replace(/\s*[–-]\s*Caja x\d+(?:\s*\(\d+ un\))?$/i, '');
+    return m ? { nombre: m[1].trim(), cant: Number(m[2].replace(',', '.')), un: /^un/i.test(m[3] || ''), cj: /^caja/i.test(m[3] || ''), muestra }
              : { nombre: base, cant: null, un: false, muestra };
   }).filter(l => l.nombre);
 }
@@ -1683,7 +1693,7 @@ export default {
       return json({
         // Qué versión está desplegada. Varias veces el problema fue que lo
         // que corría no era lo que se creía: con esto se ve de un vistazo.
-        version: 'v83 · la bodega de Jessie, y cada link asigna a quien entrega',
+        version: 'v84 · unidad o caja en el link de Jessie',
         ok: !!key && !!env.ADMIN_TOKEN,
         supabase_url: !!(env.SUPABASE_URL || env.SB_URL || env.SUPABASE_PROJECT_URL) ? 'configurada' : 'por omisión',
         supabase_key: key ? 'configurada' : 'FALTA',

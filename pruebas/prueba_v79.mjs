@@ -1,4 +1,4 @@
-// v79 a v83 · Worker: links de compra con catálogo propio, repartos y
+// v79 a v84 · Worker: links de compra con catálogo propio, repartos y
 // choferes, el stock que se mueve con el pedido y la bodega de quien reparte.
 // Se corre con:  node pruebas/prueba_v79.mjs   (no toca la base real)
 import { readFileSync } from 'node:fs';
@@ -195,7 +195,7 @@ s = await disp('?link=1');
 ok('un link sin bodega propia usa la del camión', s.bodega === 'Bodega Oficina' && s.propia === false);
 
 console.log('Lo de siempre');
-ok('/salud dice v83', /^v83/.test((await llamar('GET', '/salud')).d.version));
+ok('/salud dice v84', /^v84/.test((await llamar('GET', '/salud')).d.version));
 ok('el bodeguero sigue igual', (await llamar('PATCH', '/supabase/pedidos?id=eq.1302', { token: 'bodega-de-prueba', cuerpo: { estado: 'en-ruta' } })).status === 204 &&
   (await llamar('PATCH', '/supabase/pedidos?id=eq.1302', { token: 'bodega-de-prueba', cuerpo: { reparto_marca: {} } })).status === 403);
 const tras = doc => ({ token: 'bodega-de-prueba', cuerpo: [{ tipo: 'traslado', producto_id: 4, bodega_id: 1, bodega_destino_id: 3, cantidad: 2, medida: 'caja', ...(doc ? { doc } : {}) }] });
@@ -392,6 +392,27 @@ db.tablas.bod_movimientos = db.tablas.bod_movimientos.filter(m => m.tipo !== 'aj
 nueva(); db.tablas.portal_links[1].stock_visible = false; ok('si la oficina lo apaga, tampoco', (await portal('jessie-m4q7r')).stock === null);
 nueva(); delete db.tablas.bod_saldos; po = await portal('jessie-m4q7r'); ok('si el stock no se puede leer, el portal abre igual', po.stock === null && po.link.nombre === 'Pichilemu', po);
 nueva(); s = await disp('?link=2'); ok('en el panel, distingue lo que su bodega nunca ha tenido', s.productos.find(x => x.id === 4).enBodega === true && s.productos.find(x => x.id === 7).enBodega === false, s.productos.map(x => [x.id, x.enBodega]));
+
+// ══ v84 ══
+console.log('Unidad o caja en el link de Jessie');
+nueva(); po = await portal('jessie-m4q7r');
+ok('su link deja elegir unidad o caja', po.por_unidad === true && (await portal('gabriela-x8k2p')).por_unidad === false && (await portal('')).por_unidad === false);
+ok('y dice lo que queda en cajas completas y en unidades', po.stock['scoopable açaí nativo 500 ml'] === 2 && po.sueltas['scoopable açaí nativo 500 ml'] === 30 && po.stock['strong chocolate barra 40 gr – caja x12'] === 0 && po.sueltas['strong chocolate barra 40 gr – caja x12'] === 7, [po.stock, po.sueltas]);
+ok('lo que no viene en caja no trae unidades', !('balde açaí nativo 3,6 l' in po.sueltas));
+r = await entrar({ link: 'jessie-m4q7r', detalle: 'Scoopable Açaí Nativo 500 ml (500 ml) x5 un, Strong Chocolate Barra 40 gr – Caja x12 (12 un) x3 un' });
+po = await portal('jessie-m4q7r');
+ok('un pedido en unidades compromete unidades', po.sueltas['scoopable açaí nativo 500 ml'] === 25 && po.stock['scoopable açaí nativo 500 ml'] === 2 && po.sueltas['strong chocolate barra 40 gr – caja x12'] === 4, po.sueltas);
+let lj = (await rep(COD.jessie, 'ver')).d.pedidos.find(p => p.id === r.p.id).lineas;
+ok('Jessie las ve por unidad, y la barra sin «Caja x12»', lj[0].cant === 5 && lj[0].un && lj[1].nombre === 'Strong Chocolate Barra 40 gr' && lj[1].un, lj);
+Object.assign(r.p, { factura_num: '3900', estado: 'facturado' }); await rep(COD.jessie, 'mover', { id: r.p.id, a: 'ruta' });
+ok('al salir descuenta las unidades, no cajas', db.saldo(3, 10).saldo === 25 && db.saldo(3, 75).saldo === 4, [db.saldo(3, 10).saldo, db.saldo(3, 75).saldo]);
+r = await entrar({ link: 'jessie-m4q7r', detalle: 'Scoopable Açaí Nativo 500 ml (500 ml) x1 caja, Strong Chocolate Barra 40 gr – Caja x12 (12 un) x2 cajas' });
+lj = (await rep(COD.jessie, 'ver')).d.pedidos.find(p => p.id === r.p.id).lineas;
+ok('por caja, también se dice', lj[0].cj && lj[1].cj && /Caja x12/.test(lj[1].nombre), lj);
+Object.assign(r.p, { factura_num: '3901', estado: 'facturado' }); await rep(COD.jessie, 'mover', { id: r.p.id, a: 'ruta' });
+ok('y descuenta la caja completa', db.saldo(3, 10).saldo === 13 && db.saldo(3, 75).saldo === -20, [db.saldo(3, 10).saldo, db.saldo(3, 75).saldo]);
+await rep(COD.jessie, 'mover', { id: r.p.id, de: 'ruta', a: 'despachar' }); ok('si vuelve atrás, regresa lo mismo', db.saldo(3, 75).saldo === 4 && db.saldo(3, 10).saldo === 25, [db.saldo(3, 75).saldo, db.saldo(3, 10).saldo]);
+nueva(); delete db.tablas.portal_links[1].por_unidad; ok('sin el SQL de la v84, queda por caja como siempre', (await portal('jessie-m4q7r')).por_unidad === false);
 
 console.log(`\n${bien} bien · ${mal.length} mal`);
 process.exit(mal.length ? 1 : 0);

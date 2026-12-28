@@ -1,4 +1,4 @@
-// v79 a v83 · Las pantallas en un navegador de verdad, contra el Worker y una base
+// v79 a v84 · Las pantallas en un navegador de verdad, contra el Worker y una base
 // de mentira. Requiere Playwright y Chrome:  node pruebas/pantallas_v79.mjs
 // Con FOTOS=carpeta guarda capturas.
 import { readFileSync, existsSync, mkdirSync } from 'node:fs';
@@ -764,19 +764,19 @@ ok('se alcanza con el dedo', (await p.$$eval('#bod button, #secc button', x => M
 ok('cabe', await sinDesborde(p)); await foto(p, '51-jessie-bodega', { fullPage: true });
 
 await p.click('[data-modo=contar]'); await p.waitForSelector('#bod .cas');
-ok('el inventario trae sus productos y espera que cuente', /0 de 6 contados/.test(await p.textContent('#barra')) && await p.isDisabled('[data-barra=si]'), await p.textContent('#barra'));
+ok('el inventario trae sus productos y espera que cuente', /0 de 7 contados/.test(await p.textContent('#barra')) && await p.isDisabled('[data-barra=si]'), await p.textContent('#barra'));
 const casilla = (n, i = 0) => fila$(n).locator('input').nth(i);
 await casilla('Açaí Nativo 3,6').fill('28'); ok('muestra la diferencia al escribir', /Faltan 2/.test(await fila$('Açaí Nativo 3,6').innerText()));
 await casilla('Scoopable').fill('2'); await casilla('Scoopable', 1).fill('6'); ok('cajas más sueltas', /Calza/.test(await fila$('Scoopable').innerText()), await fila$('Scoopable').innerText());
 await casilla('Pitaya').fill('siete'); ok('si no es un número, lo dice y no deja seguir', /Escribe solo números/.test(await fila$('Pitaya').innerText()) && await p.isDisabled('[data-barra=si]')); await casilla('Pitaya').fill('7');
 ok('Sobran', /Sobran 1/.test(await fila$('Pitaya').innerText()));
 await p.fill('#busca', 'saco'); await p.waitForSelector('#halla button'); await p.click('#halla button'); await casilla('Saco').fill('3');
-ok('agrega un producto que no estaba, sin perder lo escrito', await casilla('Açaí Nativo 3,6').inputValue() === '28' && /4 de 7 contados/.test(await p.textContent('#barra')), await p.textContent('#barra'));
+ok('agrega un producto que no estaba, sin perder lo escrito', await casilla('Açaí Nativo 3,6').inputValue() === '28' && /4 de 8 contados/.test(await p.textContent('#barra')), await p.textContent('#barra'));
 ok('cabe', await sinDesborde(p)); await foto(p, '52-jessie-contar', { fullPage: true });
 await p.reload(); await p.waitForSelector('.tj'); await p.click('[data-secc=bodega]'); await p.click('[data-modo=contar]'); await p.waitForSelector('#bod .cas');
 ok('si se recarga la página, sigue donde iba', await casilla('Açaí Nativo 3,6').inputValue() === '28' && await casilla('Saco').inputValue() === '3' && /Seguimos con lo que llevabas/.test(await p.textContent('#toast')));
 await p.click('[data-barra=si]');
-ok('antes de guardar muestra qué cambia', /Revisa antes de guardar/.test(await p.textContent('#saludo')) && await B$('.pr').count() === 3 && /El sistema decía 30/.test(await fila$('Açaí Nativo 3,6').innerText()) && /1 producto calza/.test(await p.innerText('#bod')) && /Dejaste 3 productos en blanco/.test(await p.innerText('#bod')), await p.innerText('#bod'));
+ok('antes de guardar muestra qué cambia', /Revisa antes de guardar/.test(await p.textContent('#saludo')) && await B$('.pr').count() === 3 && /El sistema decía 30/.test(await fila$('Açaí Nativo 3,6').innerText()) && /1 producto calza/.test(await p.innerText('#bod')) && /Dejaste 4 productos en blanco/.test(await p.innerText('#bod')), await p.innerText('#bod'));
 await foto(p, '53-jessie-revisar', { fullPage: true });
 await p.click('[data-barra=no]'); ok('se puede seguir contando', await casilla('Pitaya').inputValue() === '7'); await p.click('[data-barra=si]');
 // mientras contaba salió un pedido con pitaya y Blue Monkey
@@ -811,7 +811,7 @@ nueva(); db.tablas.bod_movimientos = db.tablas.bod_movimientos.filter(m => m.tip
 p = await pagina(390, 844, true); await p.goto(SITIO + 'repartos.html#' + COD.jessie); await p.waitForSelector('.tj'); await p.click('[data-secc=bodega]'); await p.waitForSelector('[data-modo=contar]');
 ok('la primera vez invita a contar y explica qué pasa después', /Parte contando tu bodega/.test(await p.textContent('#saludo')) && /va a ver cuánto queda/.test(await p.innerText('#bod')) && !(await B$('.pr').count())); await foto(p, '56-jessie-primera');
 await p.click('[data-modo=contar]'); await p.waitForSelector('.cas'); await casilla('Açaí Nativo 3,6').fill('40'); await p.click('[data-barra=si]');
-ok('avisa cómo se verá lo que deja en blanco', /Dejaste 5 productos en blanco: tus clientes los verán «sin stock»/.test(await p.innerText('#bod')) && /Primer conteo/.test(await p.innerText('#bod')), await p.innerText('#bod')); await foto(p, '57-jessie-primera-revisar');
+ok('avisa cómo se verá lo que deja en blanco', /Dejaste 6 productos en blanco: tus clientes los verán «sin stock»/.test(await p.innerText('#bod')) && /Primer conteo/.test(await p.innerText('#bod')), await p.innerText('#bod')); await foto(p, '57-jessie-primera-revisar');
 await p.click('[data-barra=si]'); await p.waitForSelector('.bod-cab'); ok('queda contada', saldoJ(4) === 40); await p.context().close();
 p = await pagina(390, 844, true); await p.goto(SITIO + 'repartos.html#' + COD.gabriela); await p.waitForSelector('.tj');
 ok('Gabriela ve lo mismo de siempre', !(await p.isVisible('#secc')) && await p.isVisible('#rec') && !p.errores.length); await foto(p, '58-gabriela'); await p.context().close();
@@ -896,8 +896,66 @@ nueva(); p = await pagina(390, 844, true); Object.assign(ped('Muestra Hotel Las 
 const dunas = p.locator('.tj', { hasText: 'Las Dunas' }); ok('un retiro no ofrece «Poner en ruta»', /Lo retira el cliente/.test(await dunas.innerText()) && !/Poner en ruta/.test(await dunas.innerText()) && /Ya lo retiró/.test(await dunas.innerText())); await dunas.scrollIntoViewIfNeeded(); await foto(p, '70-jessie-retiro');
 await p.context().close();
 
+console.log('Unidad o caja');
+nueva();
+p = await entrarPortal('jessie-m4q7r');
+const SC = 'Scoopable Açaí Nativo 500 ml', ST = 'Strong Chocolate Barra 40 gr – Caja x12', bMed = (n, m) => card(n).locator(`[data-med=${m}]`);
+ok('los productos de caja traen el botón, y los demás no', await card(SC).locator('.med').count() === 1 && await card('Açaí Puro Nativo 4x100 g').locator('.med').count() === 1 && await card(ST).locator('.med').count() === 1 && !(await card('Balde Açaí Nativo 3,6 L').locator('.med').count()) && !(await card('Miel 1 kg').locator('.med').count()));
+ok('parte en caja y dice cuántas trae', await bMed(SC, 'caja').getAttribute('aria-pressed') === 'true' && /12 un/.test(await bMed(SC, 'caja').innerText()) && /15 un/.test(await bMed('Açaí Puro Nativo 4x100 g', 'caja').innerText()));
+ok('la barra no dice «Caja x12» en el nombre', (await card(ST).locator('.prod-name').innerText()) === 'Strong Chocolate Barra 40 gr');
+ok('sin cajas completas pero con unidades, lo explica', /Sin cajas completas\. Quedan 7 unidades/.test(await card(ST).innerText()), await card(ST).innerText());
+await card(SC).locator('[data-mas]').click(); await card(SC).locator('[data-mas]').click();
+ok('por caja, dice a cuántas unidades equivale', /2 cajas = 24 unidades/.test(await card(SC).innerText()) && /Quedan 2 cajas/.test(await card(SC).innerText()), await card(SC).innerText());
+await bMed(SC, 'unidad').click();
+ok('por unidad, el stock también', /Quedan 30 unidades/.test(await card(SC).innerText()) && !/=/.test(await card(SC).innerText()) && await bMed(SC, 'unidad').getAttribute('aria-pressed') === 'true', await card(SC).innerText());
+await card(SC).locator('input').fill('5'); await card(SC).locator('input').blur();
+await bMed(ST, 'unidad').click(); await card(ST).locator('input').fill('9'); await card(ST).locator('input').blur();
+await card('Açaí Puro Nativo 4x100 g').locator('[data-mas]').click();
+ok('el tope se mira en la misma medida', /Quedan 7 unidades[^]*te confirma el resto/.test(await card(ST).innerText()) && !/te confirma/.test(await card(SC).innerText()));
+ok('el resumen de abajo dice la medida', /Scoopable Açaí Nativo 500 ml ×5 unidades/.test(await p.textContent('#cart-preview')) && /Açaí Puro Nativo 4x100 g ×1 caja/.test(await p.textContent('#cart-preview')), await p.textContent('#cart-preview'));
+ok('se toca con el dedo', (await p.$$eval('.med button', x => Math.min(...x.map(e => e.getBoundingClientRect().height).filter(Boolean)))) >= 40);
+ok('cabe', await sinDesborde(p)); await card(SC).scrollIntoViewIfNeeded(); await foto(p, '80-unidad-caja'); await card(ST).scrollIntoViewIfNeeded(); await foto(p, '81-unidad-barras');
+await p.click('#btn-oc'); await p.waitForSelector('#oc-doc table'); const oc = (await p.innerText('#oc-doc')).replace(/\s+/g, ' ');
+ok('la orden lo escribe', /Scoopable Açaí Nativo 500 ml Por unidad 5 unidades/.test(oc) && /Açaí Puro Nativo 4x100 g Caja de 15 1 caja/.test(oc) && /Strong Chocolate Barra 40 gr Por unidad 9 unidades/.test(oc), oc);
+ok('y avisa en unidades lo que falta', /Strong Chocolate Barra 40 gr: pides 9 unidades, hay 7 unidades/.test(await p.innerText('#oc-stock')), await p.innerText('#oc-stock')); ok('cabe', await sinDesborde(p)); await foto(p, '82-orden-unidades', { fullPage: true });
+await p.click('#btn-enviar'); await p.waitForTimeout(200); await p.click('#btn-enviar'); await p.waitForSelector('text=Número de pedido');
+const pu = db.tablas.pedidos.at(-1);
+ok('el pedido llega con la medida escrita', pu.detalle === 'Scoopable Açaí Nativo 500 ml (500 ml) x5 un, Açaí Puro Nativo 4x100 g (4×100 g) x1 caja, Strong Chocolate Barra 40 gr – Caja x12 (12 un) x9 un', pu.detalle);
+ok('la confirmación también', /Strong Chocolate Barra 40 gr[^]*×9 unidades/.test(await p.innerText('#oc-doc'))); await foto(p, '83-confirmacion-unidades', { fullPage: true });
+await p.getByRole('button', { name: /otro pedido/i }).click(); ok('el pedido siguiente parte de nuevo en caja', await bMed(SC, 'caja').getAttribute('aria-pressed') === 'true' && await bMed(ST, 'caja').getAttribute('aria-pressed') === 'true');
+ok('sin errores', !p.errores.length, p.errores); await p.context().close();
+for (const [q, n] of [['gabriela-x8k2p', 'el de Gabriela'], ['', 'el general']]) { p = await entrarPortal(q); await card(SC).locator('[data-mas]').click(); ok(`en ${n} sigue solo por caja`, !(await p.locator('.med').count()) && /por caja de 12/i.test(await card(SC).innerText()) && /Caja x12/.test(await card(ST).innerText()) && await p.evaluate(() => lineasPedido().join()) === 'Scoopable Açaí Nativo 500 ml (500 ml) x1', await card(SC).innerText()); await p.context().close(); }
+// con precio publicado, es el de la caja
+db.tablas.bod_config.push({ clave: 'portal_precios', valor: JSON.stringify({ 'scoopable açaí nativo 500 ml': 60000 }) });
+p = await entrarPortal('jessie-m4q7r'); ok('el precio publicado es el de la caja', /\$60\.000 neto la caja/.test(await card(SC).innerText())); await card(SC).locator('[data-mas]').click(); ok('y suma', /\$60\.000/.test(await p.textContent('#cart-count'))); await bMed(SC, 'unidad').click();
+ok('por unidad no muestra un precio que no es', !/60\.000/.test(await card(SC).innerText()) && !/60\.000/.test(await p.textContent('#cart-count'))); await p.context().close();
+db.tablas.bod_config.pop();
+// Jessie y la oficina ven lo mismo
+Object.assign(pu, { prioritario: true });
+p = await pagina(390, 844, true); await p.goto(SITIO + 'repartos.html#' + COD.jessie); await p.waitForSelector('#rec [data-etapa=facturar]'); await p.click('[data-etapa=facturar]');
+const tju = p.locator('.tj', { hasText: 'por unidad' }).first(); ok('Jessie ve cuáles van por unidad y cuáles por caja', /5\s*Scoopable Açaí Nativo 500 ml por unidad/.test((await tju.innerText()).replace(/\n/g, ' ')) && /1\s*Açaí Puro Nativo 4[x×]100 g por caja/.test((await tju.innerText()).replace(/\n/g, ' ')), await tju.innerText()); ok('cabe', await sinDesborde(p)); await foto(p, '84-jessie-unidades'); await p.context().close();
+for (const [w, h, m] of [[1360, 860, false], [390, 844, true]]) {
+  p = await pagina(w, h, m); await p.goto(SITIO + 'admin.html'); await p.fill('#login-pass, input[type=password]', 'clave'); await p.keyboard.press('Enter'); await p.waitForSelector('.fila-ped', { state: 'visible' });
+  const fu = p.locator('.fila-ped', { hasText: '9 un.' }).first(), tx = (await fu.innerText()).replace(/\s+/g, ' ');
+  ok(`quien factura ve «5 un.» y «1 caja» (${w} px)`, /5 un\. Scoopable/.test(tx) && /1 caja Açaí Puro/.test(tx) && /9 un\. Strong Chocolate Barra 40 gr(?! – Caja)/.test(tx) && /7809600075/.test(tx), tx);
+  ok('cabe', await sinDesborde(p)); await fu.scrollIntoViewIfNeeded(); await foto(p, `85-facturar-unidades-${w}`);
+  if (!m) {
+    await fu.locator('.cli-ped b').first().click(); await p.waitForSelector('#modal.open');
+    ok('la ficha también, y no suma cajas con unidades', /5 un\./.test(await p.innerText('#mp-prods')) && /1 caja \+ 14 un\. en total/.test((await p.innerText('#mp-prods')).replace(/\s+/g, ' ')), await p.innerText('#mp-prods')); await foto(p, '86-ficha-unidades');
+    const cop = await p.evaluate(async () => { let t = ''; Object.defineProperty(navigator, 'clipboard', { value: { writeText: async x => { t = x; } }, configurable: true }); copiarParaFacturar(); await new Promise(r => setTimeout(r, 50)); return t; });
+    ok('lo que se copia para facturar dice unidades', /5 unidades × Scoopable/.test(cop) && /1 caja × Açaí Puro/.test(cop) && /9 unidades × Strong Chocolate Barra 40 gr/.test(cop) && !/unidades × [^\n]*Caja x/.test(cop), cop);
+    ok('el pedido de una barra a mano parte en caja', await p.evaluate(() => { const d = medDe('wz', 'Strong Chocolate Barra 40 gr – Caja x12'); const c = CTX.wz.canalWeb; CTX.wz.canalWeb = () => true; const w = [medDe('wz', 'Strong Chocolate Barra 40 gr – Caja x12'), medDe('wz', 'Scoopable Açaí Nativo 500 ml')]; CTX.wz.canalWeb = c; return [d, ...w].join(); }) === 'caja,caja,unidad');
+  }
+  ok('sin errores', !p.errores.length, p.errores); await p.context().close();
+}
+p = await pagina(1360, 860); await p.goto(SITIO + 'admin.html'); await p.fill('#login-pass, input[type=password]', 'clave'); await p.keyboard.press('Enter'); await p.waitForSelector('.lat-item[data-sec=repartos]', { state: 'visible' });
+await p.click('.lat-item:has-text("Portal de clientes")'); await p.click('#ptv-links'); await p.waitForSelector('#lk-lista .lk');
+ok('la lista de links lo dice', /unidad o caja/.test(await lk('Atiende Jessie').innerText()) && !/unidad o caja/.test(await lk('Atiende Gabriela').innerText()));
+await lk('Atiende Gabriela').getByRole('button', { name: 'Editar datos' }).click(); ok('viene apagado en los demás', !(await p.isChecked('#lk-unidad'))); await p.check('#lk-unidad'); await foto(p, '87-link-unidad'); await p.click('#lk-guardar'); await p.waitForTimeout(400);
+ok('se puede encender en otro link', db.tablas.portal_links[0].por_unidad === true && db.tablas.portal_links[0].reparto_id === 2); ok('sin errores', !p.errores.length, p.errores); await p.context().close();
+
 // sin el SQL de la v83, el panel no ofrece ni manda lo nuevo
-nueva(); db.tablas.repartos.forEach(x => { delete x.maneja_stock; delete x.inventario_en; }); db.tablas.portal_links.forEach(x => { delete x.stock_visible; delete x.reparto_id; });
+nueva(); db.tablas.repartos.forEach(x => { delete x.maneja_stock; delete x.inventario_en; }); db.tablas.portal_links.forEach(x => { delete x.stock_visible; delete x.reparto_id; delete x.por_unidad; });
 db.columnas = { repartos: ['encargado', 'bodega_id', 'camion', 'activo', 'codigo', 'propio'], portal_links: ['nombre', 'atiende', 'zona', 'bodega_id', 'catalogo', 'activo', 'slug'] };
 p = await pagina(1360, 860); await p.goto(SITIO + 'admin.html'); await p.fill('#login-pass, input[type=password]', 'clave'); await p.keyboard.press('Enter'); await p.waitForSelector('.lat-item[data-sec=repartos]', { state: 'visible' });
 await p.click('.lat-item[data-sec=repartos]'); await p.waitForSelector('#rp-lista .lk'); await rj('Jessie').getByRole('button', { name: 'Editar' }).click(); ok('sin el SQL no aparece la casilla', !(await p.locator('#rp-stock').count())); await p.fill('#rp-enc', 'Jessie P'); await p.click('#rp-guardar'); await p.waitForTimeout(400); ok('y se guarda como siempre', db.tablas.repartos[2].encargado === 'Jessie P');
