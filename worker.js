@@ -600,7 +600,7 @@ function separarDetalle(s) {
 
 // Igual que leerLinea de admin.html: "Nombre (formato) x3" son 3 cajas,
 // "x3 cajas" también, "x5 un" son 5 unidades sueltas.
-const RE_LINEA = /^(.*?)\s*\(([^)]*)\)\s*[x×]\s*([\d.,]+)\s*(cajas?|un|unidades?)?\s*$/i;
+const RE_LINEA = /^(.*?)\s*\(([^)]*)\)\s*[x×]\s*([\d.,]+)\s*(cajas?|un|unidades?)?\s*(\[muestra\])?\s*$/i;
 function leerLinea(texto) {
   const m = String(texto || '').match(RE_LINEA);
   if (!m) return null;
@@ -609,7 +609,8 @@ function leerLinea(texto) {
     nombre:   m[1].trim(),
     formato:  m[2].trim(),
     cantidad: Number(String(m[3]).replace(',', '.')) || 0,
-    medida:   suf.startsWith('un') ? 'unidad' : 'caja'
+    medida:   suf.startsWith('un') ? 'unidad' : 'caja',
+    muestra:  !!m[5]
   };
 }
 
@@ -709,8 +710,10 @@ async function pedidosQueReservan(leer, bodId, bodCamion, repartos) {
   const ids = filas.map(p => p.id);
   for (let i = 0; i < ids.length; i += 150) {
     try {
-      const mv = await leer(`bod_movimientos?select=pedido_id&pedido_id=in.(${ids.slice(i, i + 150).join(',')})`);
-      mv.forEach(m => conMov.add(String(m.pedido_id)));
+      const mv = await leer(`bod_movimientos?select=pedido_id,tipo,bodega_id,producto_id,cantidad,medida&pedido_id=in.(${ids.slice(i, i + 150).join(',')})`);
+      const porPedido = new Map();
+      mv.forEach(m => porPedido.set(String(m.pedido_id), [...(porPedido.get(String(m.pedido_id)) || []), m]));
+      porPedido.forEach((l, id) => { if (estaAfuera(l)) conMov.add(id); });
     } catch (_) { /* sin el libro, se reserva igual: es lo conservador */ }
   }
   return filas.filter(p => !conMov.has(String(p.id)));
@@ -1139,6 +1142,153 @@ async function datosPedidoPerfil(SB_URL, SB_KEY, rutTxt, dirId, pin) {
 }
 
 // ══════════════════════════════════════════════════════════════
+//  EL STOCK DE UN PEDIDO (v81)
+//
+//  Un pedido descuenta su stock solo, cuando sale: al pasar a «En ruta» o, si
+//  no pasó por ahí, a «Entregado». Da lo mismo quién lo mueva (la oficina, el
+//  encargado de bodega o quien reparte): los tres terminan acá, así que hay
+//  una sola manera de descontar.
+//
+//  Sale de la bodega elegida para cada producto en «Por despachar»
+//  (`salida_bodegas`). Sin elegir, de la de quien lo entrega, y si no tiene,
+//  de la del camión.
+//
+//  Si vuelve a una etapa anterior o se anula, el stock vuelve a la misma
+//  bodega, con la reversa de cada movimiento.
+//
+//  Todo o nada: si un producto no calza con ninguno de bodega, o a una venta
+//  le falta la factura, no se descuenta nada y la oficina lo ve con su botón
+//  📦. El cambio de estado nunca se frena por eso.
+//
+//  Contar y anotar pasan juntos dentro de la base (sql/v81): si dos personas
+//  marcan el mismo pedido a la vez, se descuenta una sola vez.
+// ══════════════════════════════════════════════════════════════
+const YA_SALIO = new Set(['en-ruta', 'entregado', 'entregado-sin-facturar']);
+
+// Llama a una función de la base. Lo que ella reclama llega tal cual.
+async function rpcSB(SB_URL, SB_KEY, fn, args) {
+  const r = await fetch(`${SB_URL.replace(/\/$/, '')}/rest/v1/rpc/${fn}`, {
+    method: 'POST',
+    headers: { 'apikey': SB_KEY, 'Authorization': `Bearer ${SB_KEY}`, 'Accept': 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify(args)
+  });
+  let d = null;
+  try { d = await r.json(); } catch (_) { /* sin cuerpo */ }
+  if (r.ok) return d;
+  const e = new Error((d && d.message) || `HTTP ${r.status} en ${fn}`);
+  e.codigo = (d && d.code) || '';
+  throw e;
+}
+// El SQL de la v81 todavía no se corre.
+const sinFuncion = e => /^(PGRST202|42883)$/.test(String(e && e.codigo));
+// Lo que la base rechaza a propósito (raise exception).
+const reclamoBase = e => String(e && e.codigo) === 'P0001';
+
+// Con los movimientos de un pedido: ¿queda producto suyo fuera de la bodega?
+function estaAfuera(movs) {
+  const neto = new Map();
+  for (const m of movs) {
+    const signo = m.tipo === 'salida' ? 1 : m.tipo === 'entrada' ? -1 : 0;
+    const k = `${m.bodega_id}|${m.producto_id}|${m.medida || 'caja'}`;
+    neto.set(k, (neto.get(k) || 0) + signo * (Number(m.cantidad) || 0));
+  }
+  return [...neto.values()].some(v => v > 0.0001);
+}
+
+// Lo que no descuenta: una tarea no lleva producto, el retiro de un lote lo
+// trae, y un traslado se registra al recibirlo en Bodega › Traslados.
+const noMueveStock = p => ['tarea', 'traslado'].includes(String(p.tipo || '')) ||
+  (p.tipo === 'produccion' && /·\s*RETIRO$/i.test(String(p.emp || '')));
+
+// La llave de cada línea en `salida_bodegas`. Igual que claveLinea de admin.html.
+const claveLinea = t => normTxt(String(t || '').replace(/\s*\[muestra\]\s*$/i, '')
+  .replace(/\s*[x×]\s*\d+(?:[.,]\d+)?\s*(?:cajas?|un\.?|unidades?)?\s*$/i, ''));
+
+// Arma las salidas de un pedido: { filas } o { motivo } si no se puede.
+async function salidasDePedido(leer, p, quien) {
+  const [prods, bods, mots, cfg, repartos] = await Promise.all([
+    leer('bod_productos?select=id,nombre,formato,sku,activo&order=nombre.asc'),
+    leer('bod_bodegas?select=id,nombre,activa&order=nombre.asc'),
+    leer('bod_motivos?select=id,nombre,tipo,es_venta,es_perdida,activo&order=orden.asc,nombre.asc'),
+    leer('bod_config?select=clave,valor&clave=in.(bodega_clientes,productos_sku,corte_pedidos)'),
+    leerRepartos(leer)
+  ]);
+  const conf = Object.fromEntries(cfg.map(f => [f.clave, f.valor == null ? '' : String(f.valor)]));
+  // Lo anterior al corte ya lo descontó el conteo de apertura.
+  if (conf.corte_pedidos && p.created_at && String(p.created_at) < conf.corte_pedidos) return { filas: [] };
+
+  const factura = String(p.factura_num || '').trim(), guia = String(p.guia_num || '').trim();
+  const gratis = sinCobro(p);
+  if (!gratis && !factura) return { motivo: 'falta el número de factura' };
+
+  const vivas = bods.filter(b => b.activa !== false);
+  const viva = id => id != null && id !== '' ? vivas.find(b => String(b.id) === String(id)) : null;
+  const rep = p.ruta_id ? null : repartoDePedido(p, repartos);
+  const suBodega = (rep && viva(rep.bodega_id)) || viva(conf.bodega_clientes) || vivas.find(b => /oficina/i.test(String(b.nombre || '')));
+  const elegidas = p.salida_bodegas && typeof p.salida_bodegas === 'object' ? p.salida_bodegas : {};
+
+  const salidas = mots.filter(m => m.activo !== false && m.tipo === 'salida');
+  const sinVenta = salidas.filter(m => !m.es_venta);
+  const deMuestra = sinVenta.find(m => /muestra/i.test(String(m.nombre || ''))) || sinVenta.find(m => !m.es_perdida);
+  const suMotivo = (p.motivo_id && salidas.find(m => String(m.id) === String(p.motivo_id))) ||
+    (gratis ? sinVenta.find(m => p.razon && normTxt(m.nombre) === normTxt(p.razon)) : salidas.find(m => m.es_venta));
+
+  const dic = diccionarioSku(conf.productos_sku), vigentes = prods.filter(x => x.activo !== false);
+  const filas = [], sinCalzar = [];
+  for (const texto of separarDetalle(p.detalle)) {
+    const l = leerLinea(texto);
+    const prod = l && l.cantidad > 0 ? buscarProducto(vigentes, l.nombre, l.formato, dic) : null;
+    if (!prod) { sinCalzar.push(texto); continue; }
+    const bodega = viva(elegidas[claveLinea(texto)]) || suBodega;
+    if (!bodega) return { motivo: 'no hay bodega del camión definida' };
+    const motivo = l.muestra ? deMuestra : suMotivo;
+    if (!motivo) return { motivo: `no hay motivo de salida para ${l.muestra ? 'muestras' : 'este tipo de pedido'}` };
+    if (motivo.es_venta && !factura) return { motivo: 'falta el número de factura' };
+    filas.push({
+      fecha: hoyChile(), producto_id: Number(prod.id), bodega_id: Number(bodega.id),
+      cantidad: Math.round(l.cantidad * 1000) / 1000, medida: l.medida, motivo_id: Number(motivo.id),
+      doc: factura || (guia ? 'Guía ' + guia : null),
+      nota: (gratis ? 'Sin venta · ' + (p.razon || 'cortesía') + ' · ' : '') + 'Pedido #' + p.id +
+        (p.folio ? ' · ' + p.folio : '') + (p.estado === 'en-ruta' ? ' · al salir a ruta' : ' · al entregar'),
+      usuario: quien
+    });
+  }
+  if (sinCalzar.length) return { motivo: 'no calza con bodega: ' + sinCalzar.join(', ') };
+  if (!filas.length) return { motivo: 'el pedido no tiene productos' };
+  return { filas };
+}
+
+// Deja el stock de un pedido como corresponde a su estado. Se puede llamar
+// las veces que sea: si ya está bien, no hace nada.
+//   rehacer: cambió la bodega o quién lo entrega con el pedido ya afuera; lo
+//   devuelve y lo saca de la que corresponde ahora.
+// Devuelve { ok, hechas, vueltas, motivo, movs }.
+async function stockDePedido(SB_URL, SB_KEY, id, { quien = 'panel', rehacer = false } = {}) {
+  const leer = ruta => leerSB(SB_URL, SB_KEY, ruta), rpc = (fn, a) => rpcSB(SB_URL, SB_KEY, fn, a);
+  const nid = Number(id);
+  const movs = () => leer(`bod_movimientos?select=id,pedido_id,tipo,bodega_id,producto_id,cantidad,medida&pedido_id=eq.${nid}&order=id.asc`);
+  const [p] = await leer(`pedidos?select=*&id=eq.${nid}&limit=1`);
+  if (!p) return { ok: false, hechas: 0, vueltas: 0, motivo: 'ese pedido ya no existe', movs: [] };
+  const listo = async (o = {}) => ({ ok: true, hechas: 0, vueltas: 0, ...o, movs: await movs() });
+  if (noMueveStock(p)) return listo();
+
+  if (!YA_SALIO.has(p.estado)) {
+    const vueltas = await rpc('pedido_stock_volver', { p_id: nid, p_nota: `pedido #${nid} no salió`, p_quien: quien });
+    return listo({ vueltas });
+  }
+  // Lo que volvió sin entregarse lo decide la oficina en Devueltos.
+  if (p.devuelto_tipo) return listo();
+  const afuera = estaAfuera(await movs());
+  if (afuera && !rehacer) return listo();
+  const r = await salidasDePedido(leer, p, quien);
+  if (!r.filas) return listo({ ok: false, motivo: r.motivo });
+  if (!r.filas.length) return listo();
+  const vueltas = afuera ? await rpc('pedido_stock_volver', { p_id: nid, p_nota: `pedido #${nid} sale de otra bodega`, p_quien: quien }) : 0;
+  const hechas = await rpc('pedido_stock_salir', { p_id: nid, p_filas: r.filas });
+  return listo({ hechas, vueltas });
+}
+
+// ══════════════════════════════════════════════════════════════
 //  REPARTOS POR ZONA (v79)
 //
 //  Cada persona que reparte (Gabriela, Jessie, Toño…) tiene un link privado,
@@ -1161,6 +1311,7 @@ const REP_COLUMNAS = 'id,folio,emp,dir,contacto,telefono,detalle,estado,tipo,ent
 // Lo interno de la operación (producción, traslados, mermas) no es del reparto.
 const REP_TIPOS = new Set(['venta', 'muestra', 'cortesia', 'tarea']);
 const REP_DIAS_ENTREGADOS = 45;
+const REP_DIAS_ANULADOS = 3;
 
 // Las líneas del pedido, para mostrarlas: cantidad, nombre y si es muestra.
 function lineasReparto(detalle) {
@@ -1245,10 +1396,14 @@ async function rutaReparto(cuerpo, SB_URL, SB_KEY) {
   // ── ver ──
   if (cuerpo.accion === 'ver') {
     const desde = new Date(Date.now() - REP_DIAS_ENTREGADOS * 86400_000).toISOString();
-    const [filasZ, abiertos, entregados] = await Promise.all([
+    const desdeAnul = new Date(Date.now() - REP_DIAS_ANULADOS * 86400_000).toISOString();
+    const [filasZ, abiertos, entregados, anulados] = await Promise.all([
       leer('zonas?select=id,nombre,color').catch(() => []),
       leer(`pedidos?select=${REP_COLUMNAS}&${suyos}&estado=in.(pendiente,facturado,en-ruta)&order=created_at.asc&limit=500`),
-      leer(`pedidos?select=${REP_COLUMNAS}&${suyos}&estado=in.(entregado,entregado-sin-facturar)&created_at=gte.${desde}&order=created_at.desc&limit=300`)
+      leer(`pedidos?select=${REP_COLUMNAS}&${suyos}&estado=in.(entregado,entregado-sin-facturar)&created_at=gte.${desde}&order=created_at.desc&limit=300`),
+      // v81 · lo que la oficina anuló hace poco y esta persona tenía por
+      // entregar: puede que ya lo lleve encima.
+      leer(`pedidos?select=id,folio,emp,tipo,anulado_en,anulado_desde&${suyos}&estado=eq.anulado&anulado_en=gte.${desdeAnul}&order=anulado_en.desc&limit=20`).catch(() => [])
     ]);
     const lista = [...abiertos, ...entregados].filter(p => REP_TIPOS.has(String(p.tipo || 'venta')));
     const usadas = new Set(lista.map(p => String(p.zona || '')).filter(Boolean));
@@ -1260,7 +1415,9 @@ async function rutaReparto(cuerpo, SB_URL, SB_KEY) {
       encargado: rep.encargado,
       // Las zonas de sus pedidos, para el nombre: solo dicen a dónde va cada uno.
       zonas: filasZ.filter(z => usadas.has(String(z.id))).map(z => ({ id: String(z.id), nombre: z.nombre, color: z.color || '' })),
-      pedidos: lista.map(p => pedidoReparto(p, rep))
+      pedidos: lista.map(p => pedidoReparto(p, rep)),
+      anulados: anulados.filter(p => REP_TIPOS.has(String(p.tipo || 'venta')) && !/^entregado/.test(String(p.anulado_desde || '')))
+        .map(p => ({ id: p.id, folio: String(p.folio || ''), cliente: String(p.emp || ''), en: p.anulado_en }))
     } };
   }
 
@@ -1275,6 +1432,8 @@ async function rutaReparto(cuerpo, SB_URL, SB_KEY) {
       return { status: 409, datos: { cambio: true, error: 'La oficina está revisando este pedido. Escríbeles antes de moverlo.' } };
     if (vaEnCamion(p, rep))
       return { status: 409, datos: { cambio: true, error: 'Este pedido va en un camión de Nativo. Lo marca la oficina.' } };
+    if (p.estado === 'anulado')
+      return { status: 409, datos: { cambio: true, error: 'La oficina anuló este pedido: no lo entregues.' } };
     const de = etapaReparto(p);
     if (cuerpo.de && cuerpo.de !== de)
       return { status: 409, datos: { cambio: true, error: 'Este pedido cambió de estado hace un momento. Revisa la lista y vuelve a intentar.' } };
@@ -1308,6 +1467,9 @@ async function rutaReparto(cuerpo, SB_URL, SB_KEY) {
     // mismo instante, no se pisa.
     const [nuevo] = await escribir(`pedidos?id=eq.${id}&estado=eq.${p.estado}&${suyos}`, fila);
     if (!nuevo) return { status: 409, datos: { cambio: true, error: 'Este pedido cambió de estado hace un momento. Revisa la lista y vuelve a intentar.' } };
+    // v81 · el stock sale (o vuelve) solo. Si no se puede, el pedido igual
+    // quedó movido y la oficina lo ve sin descontar.
+    await stockDePedido(SB_URL, SB_KEY, id, { quien: marca.quien }).catch(() => null);
     return { status: 200, datos: { pedido: pedidoReparto(nuevo, rep) } };
   }
   return { status: 400, datos: { error: 'Acción desconocida.' } };
@@ -1371,7 +1533,7 @@ export default {
       return json({
         // Qué versión está desplegada. Varias veces el problema fue que lo
         // que corría no era lo que se creía: con esto se ve de un vistazo.
-        version: 'v80 · quién entrega se elige en cada pedido',
+        version: 'v81 · anular con razón, y el stock sale solo',
         ok: !!key && !!env.ADMIN_TOKEN,
         supabase_url: !!(env.SUPABASE_URL || env.SB_URL || env.SUPABASE_PROJECT_URL) ? 'configurada' : 'por omisión',
         supabase_key: key ? 'configurada' : 'FALTA',
@@ -1455,6 +1617,46 @@ export default {
       const link = url.searchParams.get('link') || '';
       try { return json(await stockBodega(SB_URL, SB_KEY, /^\d+$/.test(link) ? link : ''), 200, origin); }
       catch (e) { return json({ error: 'No se pudo leer el stock.' }, 502, origin); }
+    }
+
+    // ── el stock de un pedido, y anularlo (v81) ──
+    // El stock lo pide la oficina o el encargado de bodega después de cambiar
+    // un estado. Anular es solo de la oficina.
+    if (url.pathname === '/stock-pedido' || url.pathname === '/anular-pedido') {
+      if (metodo !== 'POST') return json({ error: 'Método no permitido.' }, 405, origin);
+      const anular = url.pathname === '/anular-pedido', oficina = esAdmin(req, env);
+      if (!oficina && !esBodega(req, env)) {
+        const ip = req.headers.get('CF-Connecting-IP') || 'sin-ip';
+        if (req.headers.get('X-Admin-Token')) {
+          if (clavesMalas(ip) >= TOPE_CLAVES_MALAS)
+            return json({ error: 'Demasiados intentos con la clave equivocada. ' +
+              'Espera quince minutos antes de volver a probar.' }, 429, origin);
+          anotarClaveMala(ip);
+        }
+        return json({ error: 'No autorizado.' }, 401, origin);
+      }
+      if (anular && !oficina) return json({ error: 'Solo la oficina puede anular un pedido.' }, 403, origin);
+      const { url: SB_URL, key: SB_KEY } = llaves(env);
+      if (!SB_KEY) return json({ error: 'Falta la variable SUPABASE_KEY en este Worker.' }, 500, origin);
+      const crudo = await req.text();
+      if (crudo.length > 5000) return json({ error: 'Datos demasiado largos.' }, 413, origin);
+      let c;
+      try { c = JSON.parse(crudo || '{}'); } catch { return json({ error: 'JSON inválido.' }, 400, origin); }
+      if (!c || typeof c !== 'object' || !/^\d+$/.test(String(c.id || ''))) return json({ error: 'Falta indicar cuál pedido.' }, 400, origin);
+      const txt = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
+      const quien = txt(c.quien, 80) || (oficina ? 'panel' : 'bodega');
+      try {
+        if (!anular) return json(await stockDePedido(SB_URL, SB_KEY, c.id, { quien, rehacer: oficina && c.rehacer === true }), 200, origin);
+        const razon = txt(c.razon, 120);
+        if (!razon) return json({ error: 'Falta la razón de la anulación.' }, 400, origin);
+        const devueltos = await rpcSB(SB_URL, SB_KEY, 'pedido_anular', { p_id: Number(c.id), p_razon: razon,
+          p_detalle: txt(c.detalle, 600), p_quien: quien, p_nota_credito: txt(c.nota_credito, 40) });
+        return json({ ok: true, devueltos }, 200, origin);
+      } catch (e) {
+        if (sinFuncion(e)) return json({ error: 'Falta correr sql/v81-anular-y-stock.sql en Supabase.' }, 503, origin);
+        if (reclamoBase(e)) return json({ error: e.message }, 409, origin);
+        return json({ error: 'La base de datos no aceptó el cambio: ' + String(e.message).slice(0, 200) }, 502, origin);
+      }
     }
 
     // ── la ventana de repartos (v79) ──
@@ -1648,6 +1850,18 @@ export default {
     if (prod) {
       const no = puedeProduccion(metodo, tabla, cuerpo, url.search);
       if (no) return json({ error: no }, 403, origin);
+    }
+
+    // v81 · un pedido no se descuenta dos veces. Lo descuenta el Worker al
+    // salir; una página abierta desde antes podría intentar hacerlo de nuevo.
+    if (metodo === 'POST' && tabla === 'bod_movimientos') {
+      const fs = (Array.isArray(cuerpo) ? cuerpo : [cuerpo]).filter(f => f && typeof f === 'object');
+      const pid = fs.length ? fs[0].pedido_id : null;
+      if (/^\d+$/.test(String(pid)) && fs.every(f => f.tipo === 'salida' && String(f.pedido_id) === String(pid) &&
+          !f.revierte_a && !/cambio en el pedido/i.test(String(f.nota || '')))) {
+        const mv = await leerSB(SB_URL, SB_KEY, `bod_movimientos?select=tipo,bodega_id,producto_id,cantidad,medida&pedido_id=eq.${Number(pid)}`).catch(() => []);
+        if (estaAfuera(mv)) return json({ error: 'Este pedido ya descontó bodega. Recarga la página.' }, 409, origin);
+      }
     }
 
     // ── límite de velocidad ──

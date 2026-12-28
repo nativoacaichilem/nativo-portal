@@ -15,4 +15,6 @@
 
 El menú lateral es el mismo bloque en las seis pantallas de oficina (entre «MENÚ COMÚN» y «fin del menú común»): si cambias uno, cópialo a todos. `node pruebas/prueba_menu.mjs` avisa si quedó distinto.
 
+El stock de un pedido lo mueve siempre el Worker (`stockDePedido`), lo cambie quien lo cambie: sale al pasar a En ruta o Entregado y vuelve si se devuelve o se anula. Las funciones de la base están en `sql/v81-anular-y-stock.sql`.
+
 Los cambios de cada versión están en `CAMBIOS-vNN.md`.

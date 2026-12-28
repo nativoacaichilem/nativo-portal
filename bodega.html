@@ -3256,6 +3256,7 @@ async function revertir(id) {
     fecha: HOY(), producto_id: orig.producto_id, cantidad: q,
     medida: orig.medida || 'caja',
     doc: orig.doc || null, usuario: operadorNombre(), revierte_a: Number(id),
+    pedido_id: orig.pedido_id || null,   // v81 · así el pedido sabe que su stock volvió
     nota: 'Reverso' + (nota ? ': ' + nota : '')
   };
   if (orig.tipo === 'traslado') {
@@ -3903,7 +3904,7 @@ async function renderTraslados() {
       trZonas.length ? Promise.resolve(trZonas)
         : sbJson('zonas?select=id,nombre,activa&order=orden.asc,nombre.asc').catch(() => [])
     ]);
-    trLista = lista; trZonas = zonas;
+    trLista = lista.filter(p => p.estado !== 'anulado'); trZonas = zonas;   // v81
     trConMov = new Set();
     if (lista.length) {
       const mv = await sbJson(`${T_MOV}?select=pedido_id&pedido_id=in.(${lista.map(p => Number(p.id)).join(',')})`).catch(() => []);

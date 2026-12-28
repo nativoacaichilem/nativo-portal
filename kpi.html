@@ -1003,6 +1003,9 @@ async function cargarTodo() {
     pedidos = await sbTodo('pedidos',
       'select=id,created_at,zona,entrega,estado,tipo,emp,cliente_id,sucursal_id&order=id.asc');
 
+    // v81 · un pedido anulado no es una compra ni un viaje.
+    pedidos = pedidos.filter(p => p.estado !== 'anulado');
+
     // El directorio puede no existir en una instalación vieja. Si falta, la
     // sección de clientes lo dice y el resto sigue andando.
     try {
