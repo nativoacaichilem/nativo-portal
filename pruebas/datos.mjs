@@ -14,7 +14,8 @@ const ped = o => ({ id: ++n, folio: 'NTV-' + (n * 7919).toString(36).toUpperCase
   zona: '', factura_num: '', factura_nombre: '', comentario: '', fecha_entrega: null, hora_entrega: '', recibe: '', canal: 'b2b',
   vendedora: null, link_id: null, link_nombre: null, reparto_marca: null, ruta_id: null, devuelto_tipo: null, devuelto_motivo: null,
   devuelto_en: null, prioritario: false, turno: '', total_factura: null, encargado: '', motivo_id: null, salida_bodegas: null,
-  portal_cliente_id: null, portal_direccion_id: null, primer_pedido: false, sucursal_id: null, guia_num: null, sin_guia: false, reparto_id: null, created_at: iso(0), ...o });
+  portal_cliente_id: null, portal_direccion_id: null, primer_pedido: false, sucursal_id: null, guia_num: null, sin_guia: false, reparto_id: null,
+  anulado_en: null, anulado_por: null, anulado_razon: null, anulado_detalle: null, anulado_desde: null, nota_credito: null, created_at: iso(0), ...o });
 
 export function datosBase() {
   n = 1300;
@@ -86,7 +87,12 @@ export function datosBase() {
       { bodega_id: 3, producto_id: 4, saldo: 30, minimo: 5, unidades_caja: 1 }, { bodega_id: 3, producto_id: 5, saldo: 6, minimo: 2, unidades_caja: 1 }, { bodega_id: 3, producto_id: 6, saldo: 8, minimo: 2, unidades_caja: 1 },
       { bodega_id: 4, producto_id: 4, saldo: 18, minimo: 5, unidades_caja: 1 }, { bodega_id: 4, producto_id: 6, saldo: 5, minimo: 2, unidades_caja: 1 }
     ],
-    bod_movimientos: [], bod_minimos: [], bod_propuestas: [], bod_propuestas_abiertas: [], bod_ventas: [], bod_cortesias: [], bod_pedidos_sin_descargo: [], bod_ventas_por_factura: [], bod_rutas: [], agenda_dias: [], pedido_lineas: [], prod_lotes: [], clientes: [], sucursales: [],
+    // Los dos que ya salieron, ya descontaron.
+    bod_movimientos: [['La Terraza del Mar', 3, 0], ['Kiosko El Faro', 4, -2]].map(([emp, cantidad, d], i) => {
+      const p = pedidos.find(x => x.emp === emp);
+      return { id: i + 1, fecha: dia(d), tipo: 'salida', producto_id: 4, bodega_id: 3, bodega_destino_id: null, cantidad, medida: 'caja', motivo_id: 1,
+        doc: p.factura_num, nota: `Pedido #${p.id} · ${p.folio} · al salir a ruta`, usuario: 'Jessie', revierte_a: null, pedido_id: p.id, creado: iso(d), editado: null, original: null };
+    }), bod_minimos: [], bod_propuestas: [], bod_propuestas_abiertas: [], bod_ventas: [], bod_cortesias: [], bod_pedidos_sin_descargo: [], bod_ventas_por_factura: [], bod_rutas: [], agenda_dias: [], pedido_lineas: [], prod_lotes: [], clientes: [], sucursales: [],
     portal_clientes: [{ id: 1, rut: '76543210-3', razon_social: 'Comercial Demo SpA', nombre_local: 'Café Demo', giro: 'Cafetería', encargado_nombre: 'Paula Demo',
       encargado_email: 'paula@demo.cl', encargado_telefono: '+56 9 5555 0999', dir_facturacion: 'Uno 1, Santiago', pin: '1234', creado: iso(-20) }],
     portal_direcciones: [

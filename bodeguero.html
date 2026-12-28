@@ -503,6 +503,19 @@ async function actualizar(path, filas) {
   return r;
 }
 
+// v81 · el stock sigue al estado del pedido: sale al marcarlo en ruta o
+// entregado, y vuelve si se devuelve. Lo calcula el Worker, con la bodega que
+// eligió la oficina. Devuelve '' si quedó bien, o por qué no se pudo.
+async function moverStock(id) {
+  try {
+    const r = revisarAuth(await pedir(`${PROXY}/stock-pedido`, { method: 'POST', headers: cab(true),
+      body: JSON.stringify({ id: Number(id), quien: quienSoy() }) }));
+    const d = await r.json();
+    return r.ok && d.ok ? '' : String(d.motivo || d.error || 'no se pudo');
+  } catch (e) { return String(e.message || 'sin conexión'); }
+}
+function quienSoy() { try { return localStorage.getItem('nativo_bod_quien') || 'bodega'; } catch (_) { return 'bodega'; } }
+
 async function crear(tabla, filas) {
   const r = revisarAuth(await pedir(`${PROXY}/supabase/${tabla}`,
     { method: 'POST', headers: cab(true), body: JSON.stringify(filas) }));
@@ -808,13 +821,17 @@ async function cargarTodo(avisar) {
     pedidos = ids.length
       ? await leer(`pedidos?select=*&ruta_id=in.(${ids.join(',')})&order=id.asc`) : [];
 
-    // Los que ya descontaron stock con la forma anterior (al cargar): esos no
-    // se vuelven a descontar al marcar «Salió».
+    // Los que ya descontaron stock y no lo han devuelto.
     conMov = new Set();
     const pids = pedidos.map(p => p.id);
     if (pids.length) {
-      const mv = await leer(`bod_movimientos?select=pedido_id,tipo&pedido_id=in.(${pids.join(',')})`);
-      mv.filter(m => m.tipo === 'salida').forEach(m => conMov.add(String(m.pedido_id)));
+      const mv = await leer(`bod_movimientos?select=pedido_id,tipo,bodega_id,producto_id,cantidad,medida&pedido_id=in.(${pids.join(',')})`);
+      const neto = new Map();
+      mv.forEach(m => {
+        const k = [m.pedido_id, m.bodega_id, m.producto_id, m.medida || 'caja'].join('|');
+        neto.set(k, (neto.get(k) || 0) + (m.tipo === 'salida' ? 1 : m.tipo === 'entrada' ? -1 : 0) * (Number(m.cantidad) || 0));
+      });
+      neto.forEach((v, k) => { if (v > 0.0001) conMov.add(k.split('|')[0]); });
     }
     lotes   = await leer('prod_lotes?select=*&estado=neq.recibido&order=fecha_retiro.asc');
 
@@ -1077,7 +1094,9 @@ async function marcar(id, estado) {
       'naranjo');
   try {
     await actualizar(`pedidos?id=eq.${id}`, { estado });
+    const falla = await moverStock(id);
     await cargarTodo();
+    if (falla) av('aviso-global', `${esc(p.emp)} quedó marcado, pero no se descontó del stock: ${esc(falla)}. Avisa a la oficina.`, 'naranjo');
   } catch (e) {
     av('aviso-global', 'No se pudo cambiar el estado: ' + esc(e.message), 'rojo');
   }
@@ -1405,7 +1424,7 @@ async function confirmarCarga() {
 // oficina al marcar cada pedido entregado. Lo que vuelve —no salió, no subió
 // o no se entregó— queda marcado como devuelto y la oficina decide qué hacer.
 let vistaRuta = null;      // { id, modo: 'cargar' | 'vuelta' }
-let conMov = new Set();    // pedidos que ya descontaron stock con la forma anterior
+let conMov = new Set();    // pedidos que ya descontaron stock
 let hojaElegido = '';
 const MOTIVOS_NO_SALIO   = ['Falta producto', 'Camión con problema', 'Falta chofer', 'Otro motivo'];
 const MOTIVOS_NO_ENTREGA = ['Local cerrado', 'El cliente no lo recibió', 'No alcanzó a llegar', 'Dirección equivocada', 'Otro motivo'];
@@ -1622,7 +1641,7 @@ function pedirSalio(id) {
   const cajas = suben.reduce((a, p) => a + cajasPed(p), 0);
   hoja(`<h3>¿Salió el ${nomCamion(r.camion)}?</h3>
     <div class="aviso a-verde">✔ Suben ${suben.length} parada${suben.length === 1 ? '' : 's'}.</div>
-    ${cajas ? `<div class="aviso a-mora">📦 Suben ${num(cajas)} cajas. El stock lo descuenta la oficina al marcar cada pedido entregado.</div>` : ''}
+    ${cajas ? `<div class="aviso a-mora">📦 Suben ${num(cajas)} cajas. Al confirmar se descuentan solas del stock.</div>` : ''}
     ${quedan.length ? `<div class="aviso a-naranjo">↩️ No subió: ${quedan.map(p => esc(p.emp)).join(', ')}. Vuelve a la oficina para que decida.</div>` : ''}
     <button class="b b-mora" id="hoja-ok" onclick="confirmarSalio(${r.id})">🚚 Sí, salió</button>
     <button class="b b-gris" onclick="cerrarHoja()">Volver</button>`);
@@ -1634,13 +1653,14 @@ async function confirmarSalio(id) {
   ok.innerHTML = '<span class="sp"></span>Guardando...'; ok.disabled = true;
   const ps = paradasDe(r).filter(p => !entregadoYa(p));
   const suben = ps.filter(cargado), quedan = ps.filter(p => !cargado(p));
-  // v73 · «Salió» ya no descuenta stock: solo informa qué subió y deja los
-  // pedidos en ruta. La oficina descuenta cada pedido al marcarlo Entregado,
-  // con la bodega que definió para cada producto. Así el stock se mueve en un
-  // solo momento y lo decide la oficina.
-  const malos = [];
-  for (const p of suben) if (p.estado !== 'en-ruta') {
-    try { await actualizar(`pedidos?id=eq.${p.id}`, { estado: 'en-ruta' }); } catch (_) { malos.push(p.emp); }
+  // v81 · cada pedido que pasa a ruta descuenta su stock ahí mismo, de la
+  // bodega que la oficina eligió para cada producto.
+  const malos = [], sinStock = [];
+  for (const p of suben) {
+    try {
+      if (p.estado !== 'en-ruta') await actualizar(`pedidos?id=eq.${p.id}`, { estado: 'en-ruta' });
+      if (await moverStock(p.id)) sinStock.push(p.emp);
+    } catch (_) { malos.push(p.emp); }
   }
   for (const p of quedan) {
     try { await actualizar(`pedidos?id=eq.${p.id}`, { devuelto_tipo: 'no-subio',
@@ -1654,8 +1674,14 @@ async function confirmarSalio(id) {
   await cargarTodo();
   if (malos.length) av('aviso-global', 'No quedó marcado: ' + malos.map(esc).join(', ') +
     (errRuta ? '<br><small>' + esc(errRuta) + '</small>' : '') + '<br>Avisa a la oficina.', 'naranjo');
+  else if (sinStock.length) avisoSinStock(sinStock);
   ir('ruta');
-  listo('Salió el ' + nomCamion(r.camion), 'La oficina descuenta el stock al marcar cada pedido entregado', null);
+  listo('Salió el ' + nomCamion(r.camion), sinStock.length ? 'Algunos pedidos no descontaron stock: la oficina ya los ve' : 'El stock ya se descontó', null);
+}
+
+// El pedido sale igual: el stock lo termina de anotar la oficina.
+function avisoSinStock(l) {
+  av('aviso-global', 'Salieron, pero sin descontar del stock: ' + l.map(esc).join(', ') + '.<br>La oficina los ve marcados para anotarlos.', 'naranjo');
 }
 
 // ── No salió ──
@@ -1762,7 +1788,7 @@ async function confirmarCerrarRuta(id) {
   const r = rutaPorId(id); if (!r) return;
   const ok = document.getElementById('hoja-ok');
   ok.innerHTML = '<span class="sp"></span>Guardando...'; ok.disabled = true;
-  const m = marcasVuelta(id), malos = [];
+  const m = marcasVuelta(id), malos = [], sinStock = [];
   let ent = 0, no = 0;
   for (const p of paradasDe(r).filter(p => !entregadoYa(p))) {
     const x = m[p.id]; if (!x) continue;
@@ -1772,6 +1798,8 @@ async function confirmarCerrarRuta(id) {
         // así la oficina la ve arriba de Por documentar.
         await actualizar(`pedidos?id=eq.${p.id}`, {
           estado: esVentaB(p) && !esProduccion(p) && !String(p.factura_num || '').trim() ? 'entregado-sin-facturar' : 'entregado' });
+        // Si ya descontó al salir, esto no hace nada.
+        if (await moverStock(p.id)) sinStock.push(p.emp);
         ent++;
       } else {
         await actualizar(`pedidos?id=eq.${p.id}`, { devuelto_tipo: 'no-entregado', devuelto_motivo: x.motivo || 'No se entregó',
@@ -1795,7 +1823,7 @@ async function confirmarCerrarRuta(id) {
   if (malos.length) av('aviso-global', 'No quedó marcado: ' + malos.map(esc).join(', ') +
     (errRuta ? '<br><small>' + esc(errRuta) + '</small>' : '') +
     '<br>Vuelve a tocar «Cerrar la ruta». Si sigue igual, avisa a la oficina.', 'naranjo');
-  else { ir('cerradas'); listo('Ruta cerrada', `${ent} entregado${ent === 1 ? '' : 's'}${no ? ', ' + no + ' vuelve' + (no === 1 ? '' : 'n') + ' a la oficina' : ''}`, null); }
+  else { if (sinStock.length) avisoSinStock(sinStock); ir('cerradas'); listo('Ruta cerrada', `${ent} entregado${ent === 1 ? '' : 's'}${no ? ', ' + no + ' vuelve' + (no === 1 ? '' : 'n') + ' a la oficina' : ''}`, null); }
 }
 
 // ── Cerradas (reemplaza a «Mi día») ──

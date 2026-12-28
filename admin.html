@@ -502,6 +502,20 @@ tr.row-bloq > td:first-child{box-shadow:inset 4px 0 0 var(--rd)}
 .btn-dev:hover{border-color:var(--mora-l);background:#faf6ff}
 .btn-dev.rojo{color:var(--rd);border-color:#f3b4b4}
 .btn-dev.rojo:hover{background:#fff7f7}
+/* v81 · anular con su razón */
+.razones{display:flex;flex-wrap:wrap;gap:7px;margin:6px 0 12px}
+.razones button{border:1px solid var(--borde-fuerte);background:var(--white);color:var(--mora-d);border-radius:999px;padding:8px 13px;font:800 12.5px 'Nunito',sans-serif;cursor:pointer}
+.razones button:hover{border-color:var(--mora-l);background:#faf6ff}
+.razones button[aria-pressed=true]{background:var(--mora);border-color:var(--mora);color:#fff}
+.an-res{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:13px;font-weight:700;color:var(--texto-medio);margin:0 0 12px}
+.an-res b{color:var(--mora-d)}
+.an-razon{font-size:13px;font-weight:900;color:var(--rd)}
+.an-det{font-size:12px;font-weight:700;color:var(--texto-medio);margin-top:2px;line-height:1.4;overflow-wrap:anywhere}
+.fact-ped.tachada{text-decoration:line-through;opacity:.7}
+tr.fila-anul .cli-ped>b{color:var(--texto-medio)}
+.tabla-pedidos.anul #chk-all{visibility:hidden}
+@media(min-width:901px){.tabla-pedidos.anul .c-estado{width:230px;min-width:190px}}
+#an-ver[hidden],#an-nc-caja[hidden]{display:none!important}
 .mk-nar{background:var(--nl);color:var(--nd)}
 /* v65 · la fila trae lo que pidió y se factura sin abrir la tarjeta */
 .prod-ped{font-size:12.5px;color:var(--text);font-weight:600;margin-top:4px;line-height:1.5;max-width:520px}
@@ -1174,7 +1188,7 @@ body.lat-activa .action-bar{left:216px}
     </div>
 
     <div class="card">
-      <!-- Solo en Entregados: el período y las dos descargas completas. -->
+      <!-- En Entregados y Anulados: el período y las dos descargas completas. -->
       <div class="barra-periodo" id="barra-periodo" hidden>
         <div class="seg-per" id="seg-periodo" role="group" aria-label="Período">
           <button data-per="30" class="on" onclick="cambiarPeriodo('30')">Últimos 30 días</button>
@@ -1206,7 +1220,7 @@ body.lat-activa .action-bar{left:216px}
               </th>
               <th>Cliente</th>
               <th id="th-dia">Día y zona</th>
-              <th class="c-estado">Estado</th>
+              <th class="c-estado" id="th-estado">Estado</th>
               <th>Documento</th>
               <th class="c-marcas">Marcas</th>
             </tr>
@@ -1937,7 +1951,7 @@ body.lat-activa .action-bar{left:216px}
     </div>
 
     <div class="mp-pie">
-      <button class="btn bdng bsm" onclick="eliminar()">Eliminar</button>
+      <button class="btn bdng bsm" onclick="abrirAnular(eid)" title="Pide la razón y devuelve el stock">✕ Anular</button>
       <span class="mp-atajo">Esc cierra · Ctrl+Enter guarda</span>
       <div class="der">
         <button class="btn bgray bsm" onclick="cerrar()">Cancelar</button>
@@ -2130,6 +2144,30 @@ body.lat-activa .action-bar{left:216px}
   </div>
 </div>
 
+<!-- ══ ANULAR UN PEDIDO (v81) ══ -->
+<div class="mbg" id="modal-anular" role="dialog" aria-modal="true" aria-labelledby="an-titulo">
+  <div class="modal" style="max-width:540px">
+    <h3 id="an-titulo">Anular pedido</h3>
+    <div id="an-ver"></div>
+    <div id="an-info"></div>
+    <label style="margin-top:14px" id="an-razon-lbl">¿Por qué se anula?</label>
+    <div class="razones" id="an-razones" role="group" aria-labelledby="an-razon-lbl"></div>
+    <label for="an-detalle" id="an-detalle-lbl">Detalle (opcional)</label>
+    <textarea id="an-detalle" maxlength="600" style="min-height:64px" placeholder="Lo que sirva para entenderlo después"></textarea>
+    <div id="an-nc-caja" style="margin-top:12px">
+      <label for="an-nc">N° de nota de crédito</label>
+      <input id="an-nc" type="text" maxlength="40" inputmode="numeric" placeholder="Si todavía no la emites, déjalo vacío">
+      <div class="nota-campo" style="display:block">Sin número queda marcado en Anulados como «Falta la nota de crédito».</div>
+    </div>
+    <div style="margin-top:12px">
+      <label for="an-quien">Quién lo anula</label>
+      <input id="an-quien" type="text" maxlength="80" placeholder="Tu nombre">
+    </div>
+    <div id="an-alert" style="margin-top:10px"></div>
+    <div class="mact" id="an-acciones"></div>
+  </div>
+</div>
+
 <!-- ══ FLOATING ACTION BAR ══ -->
 <div class="action-bar" id="action-bar">
   <span class="action-bar-info" id="ab-count">0 seleccionados</span>
@@ -2167,7 +2205,8 @@ let TOKEN = '';
 // ══════════════════════════════════════════
 //  ESTADO GLOBAL
 // ══════════════════════════════════════════
-let pedidos  = [];   // todos los pedidos cargados
+let pedidos  = [];   // los pedidos vigentes
+let anulados = [];   // v81 · los anulados, aparte: así no suman en rutas, avisos ni cuentas
 let eid      = null; // id del pedido en edición
 let checked  = [];   // ids seleccionados via checkboxes de tabla
 let selRuta  = [];   // ids seleccionados para armar ruta
@@ -2514,7 +2553,7 @@ function fechaEntregaVisible(p) {
 function toast(msg) { pintarToast(msg, false); }
 function toastRojo(msg) { pintarToast(msg, true); }
 
-function pintarToast(msg, mal) {
+function pintarToast(msg, mal, ms) {
   let t = document.getElementById('toast-admin');
   if (!t) {
     t = document.createElement('div');
@@ -2530,7 +2569,7 @@ function pintarToast(msg, mal) {
   t.style.display = 'block';
   clearTimeout(pintarToast._t);
   // El error se queda más rato: hay que alcanzar a leerlo y a veces a copiarlo.
-  pintarToast._t = setTimeout(() => { t.style.display = 'none'; }, mal ? 5000 : 2600);
+  pintarToast._t = setTimeout(() => { t.style.display = 'none'; }, ms || (mal ? 5000 : 2600));
 }
 
 function hoyISO() {
@@ -2702,6 +2741,8 @@ const ESTADOS = {
 
 // Ya salió de la bodega, esté facturado o no
 const yaEntregado = e => e === 'entregado' || e === 'entregado-sin-facturar';
+// v81 · desde «En ruta» el producto ya no está en la bodega.
+const yaSalio = e => e === 'en-ruta' || yaEntregado(e);
 
 // ══════════════════════════════════════════
 //  EL DOCUMENTO DE CADA PEDIDO (v79)
@@ -2743,6 +2784,7 @@ function ebadge(e, p) {
 }
 
 function estadoLabel(e) {
+  if (e === 'anulado') return 'Anulado';
   return tiene(ESTADOS, e) ? ESTADOS[e].lbl : e;
 }
 
@@ -2861,11 +2903,25 @@ async function sbSend(path, method, body) {
   if (body !== undefined) o.body = JSON.stringify(body);
   const r = revisarAuth(await fetch(`${PROXY}/supabase/${path}`, o));
   if (!r.ok) {
+    const copia = r.clone();
     let d = '';
-    try { d = (await r.text()).slice(0, 180); } catch(_) {}
+    try { d = await r.text(); } catch(_) {}
+    // v81 · lo que la base o el Worker rechazan a propósito ya viene explicado.
+    try { const j = JSON.parse(d); if (j.code === 'P0001' || r.status === 409 && j.error) d = j.message || j.error; else d = ''; } catch (_) { d = ''; }
+    if (d) throw new Error(d);
+    try { d = (await copia.text()).slice(0, 180); } catch(_) {}
     throw new Error(`HTTP ${r.status}${d ? ' · ' + d : ''}`);
   }
   return r;
+}
+
+// v81 · las rutas propias del Worker (no son tablas).
+async function pedirWorker(ruta, cuerpo) {
+  const r = revisarAuth(await fetch(PROXY + ruta, { method: 'POST', headers: cabeceras(true), body: JSON.stringify(cuerpo) }));
+  let d = null;
+  try { d = await r.json(); } catch (_) { /* sin cuerpo */ }
+  if (!r.ok || !d) throw new Error((d && d.error) || `HTTP ${r.status}`);
+  return d;
 }
 
 async function sbJson(path) {
@@ -2944,7 +3000,8 @@ async function cargar() {
     // pedidos decían «no existe» toda la sesión.
     if (!zonasOK) tareas.push(cargarZonas());
     const [ped] = await Promise.all(tareas);
-    pedidos = ped;
+    pedidos  = ped.filter(p => p.estado !== 'anulado');
+    anulados = ped.filter(p => p.estado === 'anulado');
     if (!dirLoaded)   await loadDirectorio();
     else if (!dirOK)  derivarDirectorio();   // modo historial: se recalcula local
     else              indexar();
@@ -2960,7 +3017,7 @@ async function cargar() {
     // En segundo plano: si bodega no está instalada, el panel funciona igual
     // y el indicador simplemente no aparece.
     cargarRutasRecientes().then(() => render());
-    cargarBodega().then(() => render());
+    (bodListo ? movimientosNuevos() : cargarBodega()).then(() => render());
     cargarClientesPortal().then(() => render());
     cargarSkus().then(() => render());
     cargarCatalogoPanel().then(() => render());
@@ -2990,7 +3047,8 @@ const PED_TABS = [
   ['despachar',  'Por despachar'],
   ['ruta',       'En ruta'],
   ['devueltos',  'Devueltos'],
-  ['entregados', 'Entregados']
+  ['entregados', 'Entregados'],
+  ['anulados',   'Anulados']
 ];
 let pedTab = 'facturar';
 let pedTipo = 'todos';
@@ -3013,6 +3071,9 @@ function tabDe(p) {
   return 'facturar';
 }
 
+// Los pedidos de una pestaña.
+const pedsDe = id => id === 'anulados' ? anulados : pedidos.filter(p => tabDe(p) === id);
+
 function isoMenosDias(n) {
   const d = new Date(); d.setDate(d.getDate() - n);
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -3020,9 +3081,14 @@ function isoMenosDias(n) {
 // La fecha con que se ordena y se filtra lo entregado: el día de entrega, o
 // el de creación si nunca se le puso uno.
 function fechaEntregado(p) { return diaEntrega(p) || String(p.created_at || '').slice(0, 10); }
+// El día (en Chile) en que se anuló.
+function diaAnulado(p) {
+  const d = new Date(p.anulado_en), z = n => String(n).padStart(2, '0');
+  return isNaN(d) ? '' : `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`;
+}
 function enPeriodo(p) {
   if (pedPeriodo === 'todo') return true;
-  const f = fechaEntregado(p);
+  const f = p.estado === 'anulado' ? diaAnulado(p) : fechaEntregado(p);
   if (!f) return false;
   if (pedPeriodo === '30')  return f >= isoMenosDias(30);
   if (pedPeriodo === 'mes') return f.slice(0, 7) === hoyISO().slice(0, 7);
@@ -3068,23 +3134,25 @@ function pasaBase(p, conDia) {
 function filtrados() {
   const sd = (filtroSinDescargo && (pedTab === 'ruta' || pedTab === 'entregados'))
     ? new Set(pedidosSinDescargo().map(p => String(p.id))) : null;
-  return pedidos.filter(p => tabDe(p) === pedTab &&
+  return pedsDe(pedTab).filter(p =>
     pasaBase(p, !sinDiaPed()) &&
-    (pedTab !== 'entregados' || enPeriodo(p)) &&
+    (!conPeriodo(pedTab) || enPeriodo(p)) &&
     (!sd || sd.has(String(p.id))));
 }
 // Sin mirar la pestaña. Lo usan el panel del día y el prompt de ruta, que
 // necesitan todos los pedidos del día, estén facturados o no.
 function filtradosTodos() { return pedidos.filter(p => pasaBase(p, true)); }
+// Las que crecen para siempre: se miran por período.
+const conPeriodo = id => id === 'entregados' || id === 'anulados';
 // Pestañas donde la franja de la semana no aplica.
-const sinDiaPed = () => pedTab === 'entregados' || pedTab === 'devueltos';
+const sinDiaPed = () => conPeriodo(pedTab) || pedTab === 'devueltos';
 
 function contarTab(id) {
-  return pedidos.filter(p => tabDe(p) === id && (id !== 'entregados' || enPeriodo(p))).length;
+  return pedsDe(id).filter(p => !conPeriodo(id) || enPeriodo(p)).length;
 }
 function irTabPed(id) {
   pedTab = id;
-  if (id === 'facturar' || id === 'despachar' || id === 'devueltos') {
+  if (id !== 'ruta' && id !== 'entregados') {
     filtroSinDescargo = false;
     const c = document.getElementById('fnods'); if (c) c.checked = false;
   }
@@ -3155,14 +3223,17 @@ function render() {
   const enEntregados = pedTab === 'entregados';
   document.getElementById('card-semana').hidden = !semanaVisible();
   document.getElementById('tabla-pedidos').classList.toggle('sin-estado', pedTab === 'facturar' || pedTab === 'despachar');
+  document.getElementById('tabla-pedidos').classList.toggle('anul', pedTab === 'anulados');
+  document.getElementById('th-estado').textContent = pedTab === 'anulados' ? 'Razón' : 'Estado';
   document.getElementById('aviso-dev').innerHTML = pedTab === 'devueltos' && contarTab('devueltos')
     ? `<div class="alert an" style="line-height:1.55;margin-bottom:12px">↩️ <b>Nada de esto vuelve solo al flujo.</b>
         Decide con cada uno: <b>Reprogramar</b> lo devuelve a la lista con el día que elijas;
         si salió y no se entregó, al reprogramar apruebas también que el producto vuelva a la bodega.
-        <b>Anular</b> lo saca de la plataforma.</div>` : '';
-  document.getElementById('barra-periodo').hidden = !enEntregados;
-  document.getElementById('periodo-txt').textContent = enEntregados ? textoPeriodo() : '';
-  document.getElementById('th-dia').textContent = enEntregados ? 'Entregado' : 'Día y entrega';
+        <b>Anular</b> pide la razón, devuelve el producto a la bodega y lo guarda en Anulados.</div>`
+    : pedTab === 'anulados' ? resumenAnulados() : '';
+  document.getElementById('barra-periodo').hidden = !conPeriodo(pedTab);
+  document.getElementById('periodo-txt').textContent = conPeriodo(pedTab) ? textoPeriodo() : '';
+  document.getElementById('th-dia').textContent = enEntregados ? 'Entregado' : pedTab === 'anulados' ? 'Anulado' : 'Día y entrega';
   document.getElementById('fnods-caja').hidden = !(bodListo && (pedTab === 'ruta' || enEntregados));
 
   const f = filtrados();
@@ -3184,16 +3255,19 @@ function render() {
   tb.innerHTML = gruposPed(f).map(g =>
     `<tr class="grupo${g.cls ? ' ' + g.cls : ''}"><td colspan="6">${g.ico} ${hesc(g.t)}<span class="gcnt">${g.items.length}</span>${
       g.der ? `<span class="gder">${g.der}</span>` : ''}</td></tr>` +
-    g.items.map(filaPed).join('')
+    g.items.map(pedTab === 'anulados' ? filaAnulado : filaPed).join('')
   ).join('');
 }
 
 function pintarTabsPed() {
   const nEsf = pedidos.filter(p => p.estado === 'entregado-sin-facturar' && !noEsVenta(p)).length;
+  const nNC = anulados.filter(faltaNC).length;
   document.getElementById('ped-tabs').innerHTML = PED_TABS.map(([id, lbl]) => {
     const act = pedTab === id;
     const ojo = id === 'facturar' && nEsf
-      ? `<span class="ojo" title="Ya se entregaron y falta la factura">${nEsf} ya entregado${nEsf === 1 ? '' : 's'}</span>` : '';
+      ? `<span class="ojo" title="Ya se entregaron y falta la factura">${nEsf} ya entregado${nEsf === 1 ? '' : 's'}</span>`
+      : id === 'anulados' && nNC
+      ? `<span class="ojo" title="Anulados con factura que todavía no tienen nota de crédito">${nNC} sin nota de crédito</span>` : '';
     const n = contarTab(id);
     const alerta = id === 'devueltos' && n > 0;
     return `<button class="ptab${act ? ' act' : ''}${alerta ? ' alerta' : ''}" role="tab" aria-selected="${act}"
@@ -3208,8 +3282,8 @@ function pintarOtrasPed() {
   const q = (document.getElementById('buscar').value || '').trim();
   if (!q) { caja.hidden = true; caja.innerHTML = ''; return; }
   const partes = PED_TABS.filter(([id]) => id !== pedTab).map(([id, lbl]) => {
-    const n = pedidos.filter(p => tabDe(p) === id && coincideBusqueda(p)).length;
-    return n ? `<button onclick="${id === 'entregados' ? "cambiarPeriodo('todo');" : ''}irTabPed('${id}')">${lbl} (${n})</button>` : '';
+    const n = pedsDe(id).filter(coincideBusqueda).length;
+    return n ? `<button onclick="${conPeriodo(id) ? "cambiarPeriodo('todo');" : ''}irTabPed('${id}')">${lbl} (${n})</button>` : '';
   }).join('');
   caja.hidden = !partes;
   caja.innerHTML = partes ? 'También en: ' + partes : '';
@@ -3256,7 +3330,8 @@ function vacioPed() {
     despachar:  '<b>Nada por despachar</b>Todo lo que tiene documento ya salió o se entregó.',
     ruta:       '<b>Ningún pedido en la calle</b>Cuando un pedido pase a «En ruta», aparece aquí.',
     devueltos:  '<b>✅ Nada devuelto</b>Todo lo que salió se entregó.',
-    entregados: '<b>Sin entregas en este período</b>Prueba con «Ver todos» o con otro rango de fechas.'
+    entregados: '<b>Sin entregas en este período</b>Prueba con «Ver todos» o con otro rango de fechas.',
+    anulados:   '<b>Ningún pedido anulado en este período</b>Los que anules quedan aquí con su razón.'
   }[pedTab];
 }
 
@@ -3519,6 +3594,13 @@ function gruposPed(lista) {
     });
     return g;
   }
+  if (pedTab === 'anulados') {
+    const orden = (a, b) => String(b.anulado_en || '').localeCompare(String(a.anulado_en || ''));
+    const nc = lista.filter(faltaNC).sort(orden), resto = lista.filter(p => !faltaNC(p)).sort(orden);
+    if (nc.length)    g.push({ t: 'Falta la nota de crédito', ico: '🧾', cls: 'rojo', items: nc, der: 'Tenían factura cuando se anularon' });
+    if (resto.length) g.push({ t: nc.length ? 'Los demás' : textoPeriodo(), ico: '✕', items: resto });
+    return g;
+  }
   const e = lista.slice().sort((a, b) => fechaEntregado(b).localeCompare(fechaEntregado(a)));
   g.push({ t: textoPeriodo(), ico: '✅', items: e });
   return g;
@@ -3646,7 +3728,7 @@ function filaPed(p) {
   if (String(p.mensaje || '').trim() && !completo) m.push(`<span class="mk" title="${hesc(p.mensaje)}">💬 Mensaje</span>`);
   if (p.recibe) m.push(`<span class="mk mk-ok">✔ ${esRetiro(p) ? 'Retiró' : 'Recibió'}: ${hesc(p.recibe)}</span>`);
   let desc = '';
-  if (bodListo && ['entregado', 'entregado-sin-facturar'].includes(p.estado) && !nadaQueDescontar(p)) {
+  if (bodListo && yaSalio(p.estado) && !nadaQueDescontar(p)) {
     desc = bodPedidosConMov.has(String(p.id))
       ? '<span class="mk mk-ok">✔ Bodega descargada</span>'
       : `<button class="btn-desc" onclick="abrirDescargo(${p.id},null)" title="Anotar qué salió de bodega para este pedido">📦 Descargar bodega</button>`;
@@ -3658,7 +3740,7 @@ function filaPed(p) {
     m.length = 0;
     if (reing) m.push(`<span class="mk mk-nar" title="Salió de bodega y volvió">📦 ${falta.reduce((a, x) => a + x.cantidad, 0)} por reingresar</span>`);
     desc = `<button class="btn-dev" onclick="reprogramarDevuelto(${p.id})">↩️ Reprogramar</button>` +
-           `<button class="btn-dev rojo" onclick="anularDevuelto(${p.id})">✕ Anular</button>`;
+           `<button class="btn-dev rojo" onclick="abrirAnular(${p.id})">✕ Anular</button>`;
   }
   const camionHtml = (ruta && pedTab !== 'despachar')
     ? `<div class="camion-ped">🚚 ${nombreCamion(ruta.camion)}${ruta.chofer ? ' · ' + hesc(ruta.chofer) : ''}</div>` : '';
@@ -3694,7 +3776,7 @@ function filaPed(p) {
 }
 
 // ══════════════════════════════════════════
-//  DEVUELTOS: reprogramar, reingresar, anular
+//  DEVUELTOS: reprogramar y reingresar
 // ══════════════════════════════════════════
 // Lo que salió de bodega por este pedido y todavía no vuelve, agrupado por
 // bodega, producto y medida: salidas menos entradas.
@@ -3787,27 +3869,232 @@ async function confirmarReprogramar() {
   }
 }
 
-async function anularDevuelto(id) {
+// ══════════════════════════════════════════
+//  ANULAR UN PEDIDO (v81)
+//
+//  Un pedido no se borra: se anula, con su razón. Queda en la pestaña
+//  Anulados con quién lo anuló, cuándo, por qué y su nota de crédito, y deja
+//  de contar en rutas, avisos e indicadores.
+//
+//  El stock lo resuelve la base en la misma operación (sql/v81): si el pedido
+//  ya había descontado, revierte cada movimiento; si no, no toca nada. O
+//  quedan las dos cosas hechas, o ninguna.
+// ══════════════════════════════════════════
+const RAZONES_ANULAR = ['Cliente canceló', 'Pedido duplicado', 'Error en el pedido', 'Error en la factura', 'Sin stock',
+  'No se pudo entregar', 'Producto con problema', 'No pagó', 'Otra'];
+// Una venta anulada con factura necesita nota de crédito. «No lleva» se marca a
+// mano, para la que nunca se emitió de verdad.
+const faltaNC = p => p.estado === 'anulado' && !!txtDoc(p.factura_num) && !txtDoc(p.nota_credito);
+const conNC = p => !!txtDoc(p.nota_credito) && !/^no lleva$/i.test(txtDoc(p.nota_credito));
+
+let an = { id: null, razon: '', ver: false };   // ver = ya está anulado
+
+function resumenAnulados() {
+  const l = filtrados();
+  if (!l.length) return '';
+  const m = new Map();
+  l.forEach(p => { const k = p.anulado_razon || 'Sin razón'; m.set(k, (m.get(k) || 0) + 1); });
+  return `<div class="an-res"><span>Por qué se anularon:</span>${[...m].sort((a, b) => b[1] - a[1])
+    .map(([k, n]) => `<span><b>${n}</b> ${hesc(k)}</span>`).join('')}</div>`;
+}
+
+function filaAnulado(p) {
+  const lineas = lineasPedido(p.detalle), d = diaAnulado(p), doc = docTexto(p);
+  const tipo = noEsVenta(p) ? TIPOS_PEDIDO[tipoDe(p)] : null;
+  const nc = faltaNC(p)
+    ? `<div class="fact-inline" style="margin-top:4px"><input type="text" inputmode="numeric" maxlength="40" placeholder="N° nota crédito"
+        aria-label="Nota de crédito de ${hesc(p.emp)}" oninput="this.classList.remove('falta')"
+        onkeydown="if(event.key==='Enter'){event.preventDefault();ponerNC(${p.id},this)}"><button type="button" title="Guardar nota de crédito"
+        onclick="ponerNC(${p.id},this.previousElementSibling)">✓</button></div>
+       <button type="button" class="btn-mini" style="margin-top:4px" onclick="ponerNC(${p.id},null)">No lleva</button>`
+    : txtDoc(p.nota_credito) ? `<div class="an-det">${conNC(p) ? 'Nota de crédito N° ' + hesc(p.nota_credito) : 'No lleva nota de crédito'}</div>` : '';
+  const movio = (bodMovsPorPedido.get(String(p.id)) || []).length;
+  return `<tr class="fila-ped fila-anul" data-id="${p.id}" onclick="filaClickPed(event, ${p.id})">
+    <td class="td-check"></td>
+    <td class="td-emp cli-ped"><b>${hesc(p.emp) || '(sin nombre)'}</b>${tipo ? `<span class="tipo-ped">${tipo.ico} ${hesc(tipo.lbl)}</span>` : ''}
+      <div class="sub-ped">${hesc(p.dir || '')}${p.dir ? ' · ' : ''}<span class="folio-chico">${hesc(p.folio || '#' + p.id)}</span></div>
+      <div class="prod-ped una">${lineas.map(l => l.cant != null ? `<span><b>${Number(l.cant).toLocaleString('es-CL')}</b> × ${hesc(l.nombre)}</span>` : `<span>${hesc(l.nombre)}</span>`).join(' · ')}</div></td>
+    <td data-rot="Anulado"><div class="dia-ped">${d ? diaCortoPed(d) : '—'}</div>${p.anulado_por && p.anulado_por !== 'panel' ? `<div class="an-det">por ${hesc(p.anulado_por)}</div>` : ''}</td>
+    <td class="c-estado" data-rot="Razón"><div class="an-razon">${hesc(p.anulado_razon)}</div>${
+      p.anulado_detalle ? `<div class="an-det">${hesc(p.anulado_detalle)}</div>` : ''}</td>
+    <td data-rot="Documento"><div>${doc ? `<span class="fact-ped tachada">${hesc(doc)}</span>` : '<span class="fact-ped apagado">Sin documento</span>'}${nc}</div></td>
+    <td class="c-marcas" data-rot="Marcas">${movio ? '<span class="mk mk-ok">✔ Stock devuelto</span>' : ''}
+      <button class="btn-dev" onclick="reactivarPedido(${p.id})">↩️ Reactivar</button></td>
+  </tr>`;
+}
+
+function pintarRazones() {
+  const ls = RAZONES_ANULAR.includes(an.razon) || !an.razon ? RAZONES_ANULAR : [an.razon, ...RAZONES_ANULAR];
+  document.getElementById('an-razones').innerHTML = ls.map(x =>
+    `<button type="button" aria-pressed="${x === an.razon}" data-r="${hesc(x)}" onclick="elegirRazon(this.dataset.r)">${hesc(x)}</button>`).join('');
+  document.getElementById('an-detalle-lbl').textContent = an.razon === 'Otra' ? 'Cuéntanos cuál' : 'Detalle (opcional)';
+}
+function elegirRazon(x) {
+  an.razon = x;
+  document.getElementById('an-alert').innerHTML = '';
+  pintarRazones();
+  if (x === 'Otra') document.getElementById('an-detalle').focus();
+}
+
+// Qué va a pasar con el stock y a quién hay que avisar.
+function pintarInfoAnular(p) {
+  const falta = netoDevolver(p);
+  const tras = esTraslado(p) && (bodMovsPorPedido.get(String(p.id)) || []).some(x => x.tipo === 'traslado');
+  const r = p.ruta_id ? rutasPorId.get(String(p.ruta_id)) : null;
+  const quien = r ? `el ${nombreCamion(r.camion)}${r.chofer ? ' (' + r.chofer + ')' : ''}` : quienTiene(p) ? nombreReparto(quienTiene(p)) : '';
+  document.getElementById('an-info').innerHTML =
+    (p.estado === 'en-ruta' && !p.devuelto_tipo ? `<div class="alert an" style="margin-bottom:8px;line-height:1.55">🚚 <b>Va en ruta${quien ? ' con ' + hesc(quien) : ''}.</b> ${quien ? 'Avísale' : 'Avisa a quien lo lleva'} que no lo entregue.</div>` : '') +
+    (falta.length || tras
+      ? `<div class="alert ai" style="line-height:1.55">📦 <b>El stock vuelve solo a la bodega:</b><br>${tras ? 'Se deshace el traslado registrado.' : textoReingreso(falta)}
+         <div style="font-size:12px;font-weight:700;margin-top:6px">Si el producto no volvió de verdad, anótalo después como merma en Bodega.</div></div>`
+      : `<div class="alert ai" style="line-height:1.55">📦 No ha descontado stock, así que no se mueve nada en bodega.</div>`);
+}
+
+async function abrirAnular(id) {
   const p = pedidos.find(x => String(x.id) === String(id));
-  if (!p) return;
-  const falta = reingresoAprobado(p) ? [] : netoDevolver(p);
-  const txt = `¿Anular el pedido de ${p.emp}?\n\nSale de la plataforma.` +
-    (falta.length ? '\nAntes, el producto vuelve a la bodega de donde salió.' : '') +
-    (String(p.factura_num || '').trim() ? `\n\nTiene la factura N° ${p.factura_num}: recuerda emitir la nota de crédito.` : '');
-  if (!confirm(txt)) return;
+  if (!p) return toastRojo('No encuentro ese pedido. Recarga la página.');
+  an = { id, razon: '', ver: false };
+  document.getElementById('an-titulo').textContent = 'Anular · ' + (p.emp || 'pedido');
+  document.getElementById('an-ver').hidden = true;
+  document.getElementById('an-info').hidden = false;
+  document.getElementById('an-razon-lbl').textContent = '¿Por qué se anula?';
+  document.getElementById('an-detalle').value = p.devuelto_tipo ? String(p.devuelto_motivo || '') : '';
+  document.getElementById('an-nc-caja').hidden = !txtDoc(p.factura_num);
+  document.getElementById('an-nc').value = '';
+  const q = quienDescarga();
+  document.getElementById('an-quien').value = q === 'panel' ? '' : q;
+  document.getElementById('an-alert').innerHTML = '';
+  document.getElementById('an-acciones').innerHTML = `<button class="btn bgray" onclick="cerrarAnular()">Volver</button>
+    <button class="btn bdng" id="an-ok" onclick="confirmarAnular()">Anular pedido</button>`;
+  pintarRazones();
+  pintarInfoAnular(p);
+  document.getElementById('modal-anular').classList.add('open');
+  // El stock de este pedido, recién leído: otra persona pudo moverlo.
   try {
-    const n = await reingresar(p);
-    if (n) await sbPatch(p.id, { devuelto_motivo: String(p.devuelto_motivo || '') + ' · reingreso aprobado' });
-    await sbDelete(p.id);
-    await cargarBodega(true);
-    await cargar();
-    toast(`${p.emp} anulado` + (String(p.factura_num || '').trim() ? '. Falta la nota de crédito.' : '.'));
-  } catch (e) {
-    await cargarBodega(true);
-    await cargar();
-    toastRojo('No se pudo anular: ' + e.message +
-      '. Si el producto ya volvió a la bodega quedó anotado; puedes reprogramarlo o abrirlo para revisarlo.');
+    ponerMovs(p.id, await sbJson(`${T_BOD_MV}?select=${COLS_MOV}&pedido_id=eq.${Number(p.id)}&order=id.asc`));
+    if (String(an.id) === String(id) && !an.ver) pintarInfoAnular(p);
+  } catch (_) { /* queda lo que ya estaba cargado; la base decide igual */ }
+}
+
+// Un anulado: verlo, corregir la razón o la nota de crédito, reactivarlo.
+function verAnulado(id) {
+  const p = anulados.find(x => String(x.id) === String(id));
+  if (!p) return;
+  an = { id, razon: p.anulado_razon || '', ver: true };
+  document.getElementById('an-titulo').textContent = p.emp || 'Pedido anulado';
+  const d = diaAnulado(p), doc = docTexto(p);
+  document.getElementById('an-ver').hidden = false;
+  document.getElementById('an-info').hidden = true;
+  document.getElementById('an-ver').innerHTML = `<div class="alert ae" style="line-height:1.55"><b>Anulado${d ? ' el ' + d.split('-').reverse().join('-') : ''}${
+      p.anulado_por && p.anulado_por !== 'panel' ? ' por ' + hesc(p.anulado_por) : ''}</b>${p.anulado_desde ? ' · estaba «' + hesc(estadoLabel(p.anulado_desde)) + '»' : ''}</div>
+    <div style="font-size:13px;font-weight:700;line-height:1.6;margin-top:10px">
+      ${lineasPedido(p.detalle).map(l => `${l.cant != null ? `<b>${Number(l.cant).toLocaleString('es-CL')}</b> × ` : ''}${hesc(l.nombre)}`).join('<br>') || 'Sin productos'}
+      <div style="color:var(--texto-medio);margin-top:6px">${[doc, p.folio || '#' + p.id, p.dir, p.rut && 'RUT ' + p.rut, p.contacto, p.telefono].filter(Boolean).map(hesc).join(' · ')}</div>
+      ${String(p.comentario || '').trim() ? `<div style="color:var(--texto-medio);margin-top:6px;white-space:pre-line">🔒 ${hesc(p.comentario)}</div>` : ''}</div>`;
+  document.getElementById('an-razon-lbl').textContent = 'Razón';
+  document.getElementById('an-detalle').value = p.anulado_detalle || '';
+  document.getElementById('an-nc-caja').hidden = !txtDoc(p.factura_num);
+  document.getElementById('an-nc').value = p.nota_credito || '';
+  document.getElementById('an-quien').value = p.anulado_por === 'panel' ? '' : p.anulado_por || '';
+  document.getElementById('an-alert').innerHTML = '';
+  document.getElementById('an-acciones').innerHTML = `<button class="btn bol bsm" style="margin-right:auto" onclick="borrarAnulado(${Number(p.id)})">Eliminar para siempre</button>
+    <button class="btn bgray" onclick="cerrarAnular()">Cerrar</button>
+    <button class="btn bol" onclick="reactivarPedido(${Number(p.id)})">↩️ Reactivar</button>
+    <button class="btn bmora" id="an-ok" onclick="guardarAnulado()">Guardar</button>`;
+  pintarRazones();
+  document.getElementById('modal-anular').classList.add('open');
+}
+function cerrarAnular() { document.getElementById('modal-anular').classList.remove('open'); an = { id: null, razon: '', ver: false }; }
+
+// Los datos de la ventana, o null si falta algo (y lo dice).
+function leerAnular() {
+  const v = i => document.getElementById(i).value.trim();
+  const falta = !an.razon ? 'Elige por qué se anula.' : an.razon === 'Otra' && !v('an-detalle') ? 'Escribe cuál es la razón.' : '';
+  if (falta) {
+    document.getElementById('an-alert').innerHTML = `<div class="alert ae">${falta}</div>`;
+    if (an.razon) document.getElementById('an-detalle').focus();
+    return null;
   }
+  return { razon: an.razon, detalle: v('an-detalle'), quien: v('an-quien'), nc: document.getElementById('an-nc-caja').hidden ? '' : v('an-nc') };
+}
+
+async function confirmarAnular() {
+  const p = pedidos.find(x => String(x.id) === String(an.id)), d = p && leerAnular();
+  if (!d) return;
+  if (d.quien) try { localStorage.setItem('nativo_bodega_quien', d.quien); } catch (_) {}
+  const b = document.getElementById('an-ok');
+  b.disabled = true; b.innerHTML = '<span class="sp"></span>Anulando…';
+  try {
+    const r = await pedirWorker('/anular-pedido', { id: Number(p.id), razon: d.razon, detalle: d.detalle, quien: d.quien || 'panel', nota_credito: d.nc });
+    cerrarAnular();
+    if (document.getElementById('modal').classList.contains('open')) cerrar();
+    toast(`${p.emp} anulado. ` + (r.devueltos ? 'El stock volvió a la bodega.' : 'No había stock que devolver.') +
+      (txtDoc(p.factura_num) && !d.nc ? ' Falta la nota de crédito.' : ''));
+    await Promise.all([cargarBodega(true), cargar()]);
+    render();
+  } catch (e) {
+    document.getElementById('an-alert').innerHTML = `<div class="alert ae"><b>No se anuló.</b> ${hesc(e.message)}</div>`;
+    b.disabled = false; b.textContent = 'Anular pedido';
+  }
+}
+
+async function guardarAnulado() {
+  const p = anulados.find(x => String(x.id) === String(an.id)), d = p && leerAnular();
+  if (!d) return;
+  const cambio = { anulado_razon: d.razon, anulado_detalle: d.detalle || null, anulado_por: d.quien || 'panel', nota_credito: d.nc || null };
+  try {
+    await sbPatch(p.id, cambio);
+    Object.assign(p, cambio);
+    cerrarAnular(); render(); toast('Guardado');
+  } catch (e) { document.getElementById('an-alert').innerHTML = `<div class="alert ae"><b>No se guardó.</b> ${hesc(e.message)}</div>`; }
+}
+
+// La nota de crédito desde la fila. Sin casilla: «No lleva».
+async function ponerNC(id, inp) {
+  const p = anulados.find(x => String(x.id) === String(id));
+  if (!p) return;
+  const n = inp ? inp.value.trim() : 'No lleva';
+  if (!n) { inp.classList.add('falta'); inp.focus(); return; }
+  try {
+    await sbPatch(id, { nota_credito: n });
+    p.nota_credito = n;
+    render();
+    toast(`${p.emp}: ${inp ? 'nota de crédito N° ' + n : 'no lleva nota de crédito'}`);
+  } catch (e) { toastRojo('No se pudo guardar: ' + e.message); }
+}
+
+// Se anuló por error, o el cliente se arrepintió: vuelve a la lista. El stock
+// sale de nuevo solo cuando vuelva a pasar a En ruta. Si su factura ya tiene
+// nota de crédito, vuelve a Por documentar para emitirle una nueva.
+async function reactivarPedido(id) {
+  const p = anulados.find(x => String(x.id) === String(id));
+  if (!p) return;
+  const fact = txtDoc(p.factura_num), nula = fact && conNC(p);
+  const listo = noEsVenta(p) ? tieneGuia(p) : fact && !nula;
+  if (!confirm(`¿Reactivar el pedido de ${p.emp}?\n\nVuelve a «${listo ? 'Por despachar' : 'Por documentar'}», sin día ni camión.` +
+      (nula ? `\n\nLa factura N° ${fact} ya tiene nota de crédito, así que va a necesitar una nueva.` : ''))) return;
+  const f = x => x ? x.split('-').reverse().join('-') : '';
+  const rastro = `Anulado el ${f(diaAnulado(p))}: ${p.anulado_razon}${p.anulado_detalle ? ' (' + p.anulado_detalle + ')' : ''}. Reactivado el ${f(fechaHoyISO())}.` +
+    (nula ? ` Factura N° ${fact}, nota de crédito N° ${txtDoc(p.nota_credito)}.` : '');
+  const cambio = { estado: !noEsVenta(p) && fact && !nula ? 'facturado' : 'pendiente', fecha_entrega: null,
+    anulado_en: null, anulado_por: null, anulado_razon: null, anulado_detalle: null, anulado_desde: null, nota_credito: null,
+    comentario: [String(p.comentario || '').trim(), rastro].filter(Boolean).join('\n') };
+  if (nula) cambio.factura_num = '';
+  if (nula && p.fecha_pago) cambio.fecha_pago = null;
+  try {
+    await sbPatch(id, cambio);
+    cerrarAnular();
+    await cargar();
+    toast(`${p.emp} reactivado. Está en ${listo ? 'Por despachar' : 'Por documentar'}.`);
+  } catch (e) { toastRojo('No se pudo reactivar: ' + e.message); }
+}
+
+// Solo lo ya anulado se puede borrar: así nada desaparece sin su razón.
+async function borrarAnulado(id) {
+  const p = anulados.find(x => String(x.id) === String(id));
+  if (!p || !confirm(`¿Eliminar para siempre el pedido de ${p.emp}?\n\nSe pierde también la razón de la anulación. No se puede deshacer.`)) return;
+  try { await sbDelete(id); cerrarAnular(); await cargar(); toast('Pedido eliminado'); }
+  catch (e) { toastRojo('No se pudo eliminar: ' + e.message); }
 }
 
 // Toda la fila abre el detalle; la casilla, los botones y la nota no.
@@ -3988,24 +4275,29 @@ async function aplicarMasivo() {
 
   // Se informa cuántos alcanzaron a cambiar: antes, si uno fallaba, el aviso
   // era genérico y no se sabía en qué estado quedó la tanda.
+  const checkedAntes = checked.map(String);
+  const cambiaQuien = p => !!nuevoQuien && (quienTiene(p) || null) !== quienId;
   const r = await Promise.allSettled(checked.map(id => sbPatch(id, filaDe(id))));
   const malos = r.filter(x => x.status === 'rejected').length;
-  // v73 · al pasar a Entregado, cada pedido descuenta su bodega solo, con la
-  // bodega que quedó definida para cada producto. Los que no se pueden
-  // (un producto que no calza, falta la factura) quedan con su botón 📦.
+  // v81 · el stock sigue al estado: sale al pasar a En ruta o Entregado y
+  // vuelve si se devuelve a una etapa anterior. Los que no se pueden (un
+  // producto que no calza, falta la factura) quedan con su botón 📦.
   await cargar();
   let avisoBod = '';
-  if (nuevoEstado === 'entregado' && bodListo) {
-    const ok = r.map((x, i) => x.status === 'fulfilled' ? checked[i] : null).filter(Boolean);
-    let hechos = 0; const pendientes = [];
-    for (const id of ok) {
-      const pe = pedidos.find(x => String(x.id) === String(id));
-      if (!pe) continue;
-      try { const d = await descargarAuto(pe); if (d.ok) hechos += d.hechas ? 1 : 0; else pendientes.push(pe.emp); }
-      catch (_) { pendientes.push(pe.emp); }
+  const mueven = elegidos.filter(p => (r[checkedAntes.indexOf(String(p.id))] || {}).status === 'fulfilled' &&
+    !nadaQueDescontar(p) && (nuevoEstado ? yaSalio(nuevoEstado) || yaSalio(p.estado) : cambiaQuien(p) && yaSalio(p.estado)));
+  if (mueven.length) {
+    let salen = 0, vuelven = 0; const pendientes = [];
+    for (const p of mueven) {
+      try {
+        const d = await stockPedido(p, cambiaQuien(p) ? { rehacer: true } : {});
+        if (!d.ok) pendientes.push(`${p.emp} (${d.motivo})`);
+        else if (d.hechas) salen++; else if (d.vueltas) vuelven++;
+      } catch (e) { pendientes.push(`${p.emp} (${e.message})`); }
     }
-    avisoBod = `\n\nBodega descontada en ${hechos} pedido(s).` +
-      (pendientes.length ? `\nSin descontar (hazlo con 📦 en su fila): ${pendientes.join(', ')}.` : '');
+    avisoBod = (salen ? `\n\nBodega descontada en ${salen} pedido${salen === 1 ? '' : 's'}.` : '') +
+      (vuelven ? `\n\nEl stock volvió a la bodega en ${vuelven} pedido${vuelven === 1 ? '' : 's'}.` : '') +
+      (pendientes.length ? `\n\nSin descontar (hazlo con 📦 en su fila):\n${pendientes.map(x => '· ' + x).join('\n')}` : '');
     render();
   }
   document.getElementById('ab-estado').value = '';
@@ -4021,8 +4313,8 @@ async function aplicarMasivo() {
 // ══════════════════════════════════════════════════════════════
 //  DESCARGO DE BODEGA A MANO
 //
-//  Desde la v73 lo normal es que el pedido descuente solo al quedar
-//  entregado (ver descargarAuto). Esta ventana queda para lo que no se pudo
+//  Lo normal es que el pedido descuente solo al salir (ver stockPedido). Esta
+//  ventana queda para lo que no se pudo
 //  descontar solo: un producto que no calza con bodega, una muestra sin
 //  motivo, un pedido viejo. Cada salida queda pegada al pedido y a su factura.
 //
@@ -4035,7 +4327,7 @@ async function aplicarMasivo() {
 //  contado en el indicador de pendientes para que no se pierda.
 // ══════════════════════════════════════════════════════════════
 let bodBodegas = [], bodProductos = [], bodMotivos = [], bodSaldos = [];
-let bodPedidosConMov = new Map();   // pedido_id -> nº de movimientos
+let bodPedidosConMov = new Map();   // pedido_id -> nº de salidas, solo si queda producto suyo afuera
 let bodMovsPorPedido = new Map();   // pedido_id -> movimientos (bodega, producto, cantidad)
 let bodListo = false, bodFalla = '';
 
@@ -4068,7 +4360,7 @@ async function cargarBodega(forzar) {
         f => f.bodega_id + '|' + f.producto_id),
       // Con bodega, producto y cantidad: la descarga de Entregados dice de qué
       // bodega salió cada cosa. Son columnas que este mismo archivo ya escribe.
-      sbPagina(T_BOD_MV, 'select=id,pedido_id,tipo,bodega_id,producto_id,cantidad,medida&pedido_id=not.is.null&order=id.asc'),
+      sbPagina(T_BOD_MV, `select=${COLS_MOV}&pedido_id=not.is.null&order=id.asc`),
       // Si la tabla de ajustes todavía no existe, no es un problema: significa
       // que no hay corte puesto y se reclama por todo.
       // v78 · y el diccionario de SKU: sin él, el descuento al entregar no
@@ -4085,12 +4377,14 @@ async function cargarBodega(forzar) {
     bodBodegas = b; bodProductos = p; bodMotivos = mo; bodSaldos = s;
     bodPedidosConMov = new Map();
     bodMovsPorPedido = new Map();
+    const porPed = new Map();
     mv.forEach(x => {
       const k = String(x.pedido_id);
-      bodPedidosConMov.set(k, (bodPedidosConMov.get(k) || 0) + 1);
-      if (!bodMovsPorPedido.has(k)) bodMovsPorPedido.set(k, []);
-      bodMovsPorPedido.get(k).push(x);
+      if (!porPed.has(k)) porPed.set(k, []);
+      porPed.get(k).push(x);
     });
+    porPed.forEach((l, k) => ponerMovs(k, l));
+    bodUltimoMov = mv.reduce((a, x) => Math.max(a, Number(x.id) || 0), 0);
     bodListo = true; bodFalla = '';
     return true;
   } catch (e) {
@@ -4098,6 +4392,35 @@ async function cargarBodega(forzar) {
     bodFalla = e.message;
     return false;
   }
+}
+
+// Los movimientos de un pedido. Cuenta como descontado mientras quede
+// producto suyo fuera de la bodega: lo que salió y volvió (se anuló, se
+// devolvió, no alcanzó a salir) se puede descontar de nuevo.
+const COLS_MOV = 'id,pedido_id,tipo,bodega_id,producto_id,cantidad,medida';
+function ponerMovs(id, movs) {
+  const k = String(id);
+  bodMovsPorPedido.set(k, movs);
+  if (netoDevolver({ id }).length) bodPedidosConMov.set(k, movs.filter(x => x.tipo === 'salida').length);
+  else bodPedidosConMov.delete(k);
+}
+
+// Lo que otras pantallas descontaron o devolvieron desde la última lectura
+// (el encargado de bodega, quien reparte). Trae solo lo nuevo, para que
+// actualizar la lista no vuelva a leer el libro completo.
+let bodUltimoMov = 0;
+async function movimientosNuevos() {
+  try {
+    const nuevos = await sbPagina(T_BOD_MV, `select=${COLS_MOV}&pedido_id=not.is.null&id=gt.${bodUltimoMov}&order=id.asc`);
+    const porPed = new Map();
+    nuevos.forEach(x => { const k = String(x.pedido_id); porPed.set(k, [...(porPed.get(k) || []), x]); });
+    porPed.forEach((l, k) => {
+      // Los que se anotaron desde esta página no traían número: ahora vienen con él.
+      const antes = (bodMovsPorPedido.get(k) || []).filter(x => x.id != null && !l.some(n => n.id === x.id));
+      ponerMovs(k, [...antes, ...l]);
+    });
+    bodUltimoMov = nuevos.reduce((a, x) => Math.max(a, Number(x.id) || 0), bodUltimoMov);
+  } catch (_) { /* sin conexión: queda lo que ya estaba */ }
 }
 
 function bodVivas()    { return bodBodegas.filter(b => b.activa !== false); }
@@ -4201,48 +4524,35 @@ async function cambiarSalida(id, k, bid) {
 }
 
 // ══════════════════════════════════════════
-//  DESCUENTO AUTOMÁTICO AL ENTREGAR (v73)
+//  EL STOCK SALE SOLO (v81)
 //
-//  Cuando la oficina marca un pedido como Entregado, la bodega se descuenta
-//  sola, sin ventana, con la bodega que quedó definida para cada producto
-//  (o la del camión). Es el único momento en que un pedido mueve stock: el
-//  bodeguero, al marcar «Salió», solo informa.
+//  Al pasar a «En ruta» o a «Entregado», el pedido descuenta su stock de la
+//  bodega elegida para cada producto (o la de quien lo entrega, o la del
+//  camión). Si vuelve a una etapa anterior, el stock vuelve. El cálculo está
+//  en el Worker (stockDePedido), porque el encargado de bodega y quienes
+//  reparten también mueven pedidos: así todos descuentan igual y una sola vez.
 //
-//  Todo o nada, como el descargo a mano: si un producto no calza con
-//  ninguno de bodega, o falta el motivo o la factura, no se descuenta nada
-//  y el pedido queda con su botón 📦 para hacerlo a mano. Media descarga
-//  es peor que ninguna, porque nadie sabe qué falta.
+//  Todo o nada: si un producto no calza con ninguno de bodega, o falta la
+//  factura, no se descuenta nada y el pedido queda con su botón 📦.
+//
+//  `rehacer`: cambió la bodega o quién lo entrega con el pedido ya afuera.
 // ══════════════════════════════════════════
-async function descargarAuto(p) {
-  if (!bodListo) return { ok: false, motivo: 'la bodega todavía no carga' };
-  if (bodPedidosConMov.has(String(p.id)) || nadaQueDescontar(p) || antesDelCorte(p)) return { ok: true, hechas: 0 };
-  const { lineas, fuera } = bodPreparar(p);
-  if (fuera.length) return { ok: false, motivo: 'no calza con bodega: ' + fuera.join(', ') };
-  if (!lineas.length) return { ok: false, motivo: 'el pedido no tiene productos' };
-  const factura = String(p.factura_num || '').trim();
-  // Una venta sin factura no se descuenta sola: el motivo propuesto sería
-  // «sin venta» y la salida quedaría mal clasificada.
-  if (!noEsVenta(p) && !factura) return { ok: false, motivo: 'falta el número de factura' };
-  // Las líneas marcadas como muestra salen con su motivo, sin venta; el
-  // motivo general hace falta solo si hay alguna que no sea muestra.
-  const hayNormales = lineas.some(l => !l.muestra);
-  const mot = hayNormales ? bodMotivoPropuesto(p) : null;
-  if (hayNormales && !mot) return { ok: false, motivo: 'no hay motivo de salida para este tipo de pedido' };
-  if (mot && mot.es_venta && !factura) return { ok: false, motivo: 'falta el número de factura' };
-  const mu = bodMotivoMuestra();
-  if (lineas.some(l => l.muestra) && !mu) return { ok: false, motivo: 'no hay motivo de salida para muestras' };
-  const filas = lineas.map(l => ({
-    fecha: fechaHoyISO(), tipo: 'salida', producto_id: Number(l.producto_id), bodega_id: Number(l.bodega_id),
-    bodega_destino_id: null, cantidad: Math.round((Number(l.cantidad) || 0) * 1000) / 1000,
-    medida: l.medida === 'unidad' ? 'unidad' : 'caja', motivo_id: Number(l.muestra ? mu.id : mot.id), doc: docMov(p),
-    nota: (noEsVenta(p) ? 'Sin venta · ' + (p.razon || 'cortesía') + ' · ' : '') +
-          'Pedido #' + p.id + (p.folio ? ' · ' + p.folio : '') + ' · al entregar',
-    usuario: quienDescarga(), pedido_id: Number(p.id)
-  }));
-  if (filas.some(f => !f.bodega_id)) return { ok: false, motivo: 'no hay bodega del camión definida' };
-  await sbSend(T_BOD_MV, 'POST', filas);
-  bodPedidosConMov.set(String(p.id), filas.length);
-  return { ok: true, hechas: filas.length };
+async function stockPedido(p, op = {}) {
+  const r = await pedirWorker('/stock-pedido', { id: Number(p.id), quien: quienDescarga(), ...op });
+  if (Array.isArray(r.movs)) ponerMovs(p.id, r.movs);
+  return r;
+}
+async function stockPedidoYAvisar(p, op) {
+  try {
+    const r = await stockPedido(p, op);
+    if (!r.ok) avisoLargo(`⚠️ ${p.emp}: no se descontó bodega (${r.motivo}). Hazlo con 📦 Descargar bodega en su fila.`);
+    else if (r.hechas) toast(`${p.emp}: ${r.vueltas ? 'el stock ahora sale de la otra bodega' : `bodega descontada (${r.hechas} producto${r.hechas === 1 ? '' : 's'})`}`);
+    else if (r.vueltas) toast(`${p.emp}: el stock volvió a la bodega`);
+    return r;
+  } catch (e) {
+    avisoLargo(`⚠️ ${p.emp}: no se pudo mover el stock: ${e.message}`);
+    return { ok: false };
+  }
 }
 
 // ══════════════════════════════════════════
@@ -4256,25 +4566,25 @@ async function descargarAuto(p) {
 //      motivo (venta o muestra).
 //    · Lo que se quita vuelve a la bodega de donde salió, con el motivo
 //      «Devolución de ruta».
-//  Si el pedido todavía no descontó y ya está entregado, se descuenta entero.
+//  Si el pedido todavía no descontó y ya salió, se descuenta entero.
 //  Todo o nada, como el descuento al entregar.
 // ══════════════════════════════════════════
 async function ajustarBodega(p) {
   if (!bodListo) return { ok: false, motivo: 'la bodega todavía no carga' };
   if (nadaQueDescontar(p) || antesDelCorte(p)) return { ok: true, hechas: 0 };
-  const mv = await sbJson(`${T_BOD_MV}?select=*&pedido_id=eq.${Number(p.id)}`);
-  if (!mv.length) return yaEntregado(p.estado) ? descargarAuto(p) : { ok: true, hechas: 0 };
+  const mv = await sbJson(`${T_BOD_MV}?select=${COLS_MOV}&pedido_id=eq.${Number(p.id)}&order=id.asc`);
+  ponerMovs(p.id, mv);
+  const afuera = netoDevolver(p);
+  if (!afuera.length) return yaSalio(p.estado) ? stockPedido(p) : { ok: true, hechas: 0 };
   const { lineas, fuera } = bodPreparar(p);
   if (fuera.length) return { ok: false, motivo: 'no calza con bodega: ' + fuera.join(', ') };
 
   const clave = (pid, med) => `${pid}|${med || 'caja'}`;
   const salio = new Map(), deDonde = new Map();
-  mv.forEach(x => {
-    const signo = x.tipo === 'salida' ? 1 : x.tipo === 'entrada' ? -1 : 0;
-    if (!signo) return;
+  afuera.forEach(x => {
     const k = clave(x.producto_id, x.medida);
-    salio.set(k, (salio.get(k) || 0) + signo * (Number(x.cantidad) || 0));
-    if (x.tipo === 'salida' && !deDonde.has(k)) deDonde.set(k, x.bodega_id);
+    salio.set(k, (salio.get(k) || 0) + x.cantidad);
+    if (!deDonde.has(k)) deDonde.set(k, x.bodega_id);
   });
   const quiere = new Map(), linea = new Map();
   lineas.forEach(l => {
@@ -4310,7 +4620,7 @@ async function ajustarBodega(p) {
   if (!filas.length) return { ok: true, hechas: 0 };
   if (filas.some(f => !f.bodega_id)) return { ok: false, motivo: 'no se sabe de qué bodega salió un producto' };
   await sbSend(T_BOD_MV, 'POST', filas);
-  bodPedidosConMov.set(String(p.id), (bodPedidosConMov.get(String(p.id)) || 0) + filas.length);
+  ponerMovs(p.id, [...mv, ...filas]);
   return { ok: true, hechas: filas.length, ajuste: true };
 }
 
@@ -4322,18 +4632,6 @@ async function ajustarBodegaYAvisar(p) {
     return r;
   } catch (e) {
     avisoLargo(`⚠️ ${p.emp}: no se pudo anotar el cambio en bodega: ${e.message}. Hazlo en Bodega › Movimientos.`);
-    return { ok: false };
-  }
-}
-
-async function descargarAutoYAvisar(p) {
-  try {
-    const r = await descargarAuto(p);
-    if (!r.ok) avisoLargo(`⚠️ ${p.emp}: no se descontó bodega (${r.motivo}). Hazlo con 📦 Descargar bodega en su fila.`);
-    else if (r.hechas) toast(`${p.emp}: bodega descontada (${r.hechas} producto${r.hechas === 1 ? '' : 's'})`);
-    return r;
-  } catch (e) {
-    avisoLargo(`⚠️ ${p.emp}: no se pudo descontar bodega: ${e.message}. Hazlo con 📦 Descargar bodega en su fila.`);
     return { ok: false };
   }
 }
@@ -4731,7 +5029,7 @@ async function guardarDescargo() {
 
   try {
     await sbSend(T_BOD_MV, 'POST', filas);
-    bodPedidosConMov.set(String(p.id), filas.length);
+    ponerMovs(p.id, [...(bodMovsPorPedido.get(String(p.id)) || []), ...filas]);
     await terminarDescargo(false, filas.length);
   } catch (e) {
     const msg = String(e.message);
@@ -4774,11 +5072,9 @@ function fechaHoyISO() {
   return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`;
 }
 
-function avisoLargo(msg) {
-  const el = document.getElementById('cl-alert') || document.getElementById('anv');
-  if (el) { el.innerHTML = `<div class="alert as">${hesc(msg)}</div>`;
-            setTimeout(() => { el.innerHTML = ''; }, 6000); }
-}
+// v81 · va en el aviso flotante. Antes se escribía en la pestaña Clientes, así
+// que desde Pedidos nadie veía que un descuento no se había podido hacer.
+function avisoLargo(msg) { pintarToast(msg, /^⚠️/.test(msg), 12000); }
 
 // ── PEDIDOS DESPACHADOS SIN DESCARGO ─────────────────────────
 // El hueco a vigilar. Sin esto, el stock queda alto y la diferencia recién
@@ -4786,7 +5082,7 @@ function avisoLargo(msg) {
 function pedidosSinDescargo() {
   if (!bodListo) return [];
   return pedidos.filter(p =>
-    ['entregado', 'entregado-sin-facturar'].includes(p.estado) &&
+    yaSalio(p.estado) && !p.devuelto_tipo &&
     !bodPedidosConMov.has(String(p.id)) &&
     !nadaQueDescontar(p) &&
     !antesDelCorte(p));
@@ -5346,6 +5642,7 @@ function pintarEncargados() {
 }
 
 function abrir(id) {
+  if (anulados.some(x => String(x.id) === String(id))) return verAnulado(id);
   const p = pedidos.find(x => String(x.id) === String(id));
   if (!p) {
     toastRojo(pedidos.length
@@ -5668,7 +5965,7 @@ async function documentarFila(id, inp) {
     toast(`${p.emp}: ${guia ? 'guía' : 'factura'} N° ${n}. ` + (p.estado === 'entregado' ? 'Pasó a Entregados.' : 'Pasó a Por despachar.'));
     // Ya se había entregado sin factura: con la factura queda entregado y se
     // descuenta la bodega sola.
-    if (p.estado === 'entregado') { await descargarAutoYAvisar(p); render(); }
+    if (yaSalio(p.estado)) { await stockPedidoYAvisar(p); render(); }
   } catch (e) {
     inp.disabled = false; if (btn) btn.disabled = false;
     toastRojo(`No se pudo poner la ${guia ? 'guía' : 'factura'}: ` + e.message);
@@ -5718,27 +6015,13 @@ function marcarAbierto(id) {
 async function guardar() {
   const btn = document.getElementById('bguardar');
 
-  // Si el pedido está saliendo a la calle recién ahora, es el momento de
-  // anotar qué salió de bodega: el producto está a la vista y la factura
-  // está en la mano. Anotarlo después es anotarlo de memoria.
   const antes  = (pedidos.find(x => String(x.id) === String(eid)) || {}).estado;
   const ahora  = document.getElementById('mestado').value;
-
-  // Pero solo si NO descontó todavía. Antes esto miraba únicamente el cambio
-  // de estado, así que pasar de "en ruta" a otro estado de la misma lista
-  // —facturado, entregado— volvía a abrir la ventana de descargo de un pedido
-  // que ya había descontado. Se abría, decía "este pedido ya descargó bodega",
-  // y había que cerrarla a mano cada vez.
   const yaDescargo = bodPedidosConMov.has(String(eid));
-
-  // v73 · el stock se descuenta solo, después de guardar, cuando el pedido
-  // queda entregado. Pasar a ruta ya no abre ninguna ventana.
-  const entregando = ahora !== antes && !yaDescargo && ahora === 'entregado';
-  // v75 · si cambió lo pedido y el pedido ya descontó bodega (o ya está
-  // entregado), la diferencia se anota al tiro.
+  // v75 · si cambió lo pedido y el pedido ya descontó bodega, la diferencia
+  // se anota al tiro.
   const detAntes = (pedidos.find(x => String(x.id) === String(eid)) || {}).detalle || '';
   const cambioProductos = document.getElementById('mdet').value.trim() !== String(detAntes).trim();
-  const ajustando = !entregando && cambioProductos && (yaDescargo || yaEntregado(ahora));
 
   btn.innerHTML = '<span class="sp"></span>'; btn.disabled = true;
 
@@ -5828,13 +6111,17 @@ async function guardar() {
     await sbPatch(eid, row);
     await cargar();
     cerrar();
-    if (entregando) {
-      const pe = pedidos.find(x => String(x.id) === String(eid));
-      if (pe) { await descargarAutoYAvisar(pe); render(); }
-    } else if (ajustando) {
-      // Con lo que se acaba de guardar, no con lo que trajo la recarga.
-      const pe = pedidos.find(x => String(x.id) === String(eid));
-      if (pe) { await ajustarBodegaYAvisar({ ...pe, ...row }); render(); }
+    // v81 · el stock sigue al estado. Con lo que se acaba de guardar, no con lo
+    // que trajo la recarga.
+    const pe = pedidos.find(x => String(x.id) === String(orig.id));
+    const queda = { ...pe, ...row };
+    const docNuevo = docMov(queda) !== docMov(orig);
+    const otraBodega = 'reparto_id' in row && row.reparto_id !== (orig.reparto_id == null ? null : orig.reparto_id);
+    if (pe && !nadaQueDescontar(queda)) {
+      if (yaSalio(ahora) && yaDescargo && otraBodega) await stockPedidoYAvisar(queda, { rehacer: true });
+      else if (yaSalio(ahora) && yaDescargo && cambioProductos) await ajustarBodegaYAvisar(queda);
+      else if (ahora !== antes ? yaSalio(ahora) || yaSalio(antes) : yaSalio(ahora) && (docNuevo || cambioProductos)) await stockPedidoYAvisar(queda);
+      render();
     }
   } catch(e) {
     // Acá había el mismo reintento sin `canal` que en el alta. Se retiró por
@@ -5844,17 +6131,6 @@ async function guardar() {
     alert('Error guardando: ' + e.message);
   }
   btn.innerHTML = 'Guardar'; btn.disabled = false;
-}
-
-async function eliminar() {
-  if (!confirm('¿Eliminar este pedido? Esta acción no se puede deshacer.')) return;
-  try {
-    await sbDelete(eid);
-    await cargar();
-    cerrar();
-  } catch(e) {
-    alert('Error eliminando. Intenta de nuevo.');
-  }
 }
 
 // ══════════════════════════════════════════
@@ -5884,8 +6160,13 @@ function nombreProductoPed(id) {
   const p = bodProductos.find(x => String(x.id) === String(id));
   return p ? p.nombre : (id != null ? 'Producto #' + id : '');
 }
+// Lo que salió por un pedido y no volvió. De un traslado, lo trasladado.
+function salidasPed(p) {
+  const n = netoDevolver(p);
+  return n.length ? n : (bodMovsPorPedido.get(String(p.id)) || []).filter(x => x.tipo === 'traslado');
+}
 function bodegasDePedido(p) {
-  const mv = bodMovsPorPedido.get(String(p.id)) || [];
+  const mv = salidasPed(p);
   return [...new Set(mv.map(x => nombreBodegaPed(x.bodega_id)))].join(' + ');
 }
 function quienEntregoPed(p) {
@@ -5896,7 +6177,7 @@ function quienEntregoPed(p) {
   return r ? nombreCamion(r.camion) + (r.chofer ? ' · ' + r.chofer : '') : '';
 }
 function sufijoArchivoPed() {
-  return pedTab + (pedTab === 'entregados' ? '-' + pedPeriodo : '') + '-' + hoyISO();
+  return pedTab + (conPeriodo(pedTab) ? '-' + pedPeriodo : '') + '-' + hoyISO();
 }
 
 // Resumen: una fila por pedido.
@@ -5911,7 +6192,8 @@ function exportCSV() {
   if (!data.length) { alert('No hay pedidos para descargar con los filtros actuales.'); return; }
   const cab = ['ID','Folio','Fecha pedido','Fecha de entrega','Empresa','RUT','Contacto','Teléfono',
     'Tipo','Canal','Razón','Entrega','Dirección','Zona','Detalle','Mensaje del cliente','Estado',
-    'Factura N°','Guía N°','Total factura','Bodega de salida','Quién entregó','Recibe/Retira','Bodega descargada','Comentario interno'];
+    'Factura N°','Guía N°','Total factura','Bodega de salida','Quién entregó','Recibe/Retira','Bodega descargada','Comentario interno',
+    ...(pedTab === 'anulados' ? ['Anulado el','Razón de la anulación','Detalle','Quién lo anuló','Estaba en','Nota de crédito N°'] : [])];
   const filas = data.map(p => [
     p.id, p.folio || '', p.fecha || '', fechaEntregaVisible(p), p.emp, p.rut,
     p.contacto || '', p.telefono || '',
@@ -5923,7 +6205,9 @@ function exportCSV() {
     p.factura_num || '', p.guia_num || (p.sin_guia && noEsVenta(p) ? 'No lleva' : ''), p.total_factura != null ? p.total_factura : '',
     bodegasDePedido(p), quienEntregoPed(p), p.recibe || '',
     bodListo ? (bodPedidosConMov.has(String(p.id)) ? 'Sí' : 'No') : '',
-    p.comentario || ''
+    p.comentario || '',
+    ...(pedTab === 'anulados' ? [diaAnulado(p).split('-').reverse().join('-'), p.anulado_razon || '', p.anulado_detalle || '',
+      p.anulado_por === 'panel' ? '' : p.anulado_por || '', estadoLabel(p.anulado_desde || ''), p.nota_credito || (faltaNC(p) ? 'FALTA' : '')] : [])
   ]);
   bajarCSV(cab, filas, `nativo-pedidos-resumen-${sufijoArchivoPed()}.csv`);
 }
@@ -5938,7 +6222,7 @@ function exportDetalle() {
     'Bodega de salida','Quién entregó','Factura N°','Guía N°','Estado','Origen del dato'];
   const filas = [];
   data.forEach(p => {
-    const mv = bodMovsPorPedido.get(String(p.id)) || [];
+    const mv = salidasPed(p);
     const base = [p.folio || '#' + p.id, fechaEntregaVisible(p), p.emp, p.rut];
     const fin = [quienEntregoPed(p), p.factura_num || '', p.guia_num || '', estadoLabel(p.estado)];
     if (mv.length) {
@@ -6168,7 +6452,7 @@ async function sacarDeCamion() {
   const cargados = conRuta.filter(p => p.estado === 'en-ruta');
   if (cargados.length && !confirm(
       `${cargados.length} de los marcados ya se cargó: el stock ya salió de bodega.\n\n` +
-      'Si lo sacas del camión, revisa también el descargo de bodega.\n\n¿Sacarlos igual?')) return;
+      'Si al final no sale, cámbiale también el estado: al volver a Facturado, el stock vuelve a la bodega.\n\n¿Sacarlos igual?')) return;
 
   let bien = 0, mal = 0;
   for (const p of conRuta) {
@@ -9103,6 +9387,7 @@ async function ponerQuien(id, sel) {
     await sbPatch(id, cambio);
     Object.assign(p, cambio);
     toast(`${p.emp}: ${q ? 'lo entrega ' + nombreReparto(q) + '. Ya lo ve en su link' : 'lo entregamos nosotros'}`);
+    if (yaSalio(p.estado) && bodPedidosConMov.has(String(p.id))) await stockPedidoYAvisar(p, { rehacer: true });
     render();
   } catch (e) {
     sel.disabled = false; sel.value = antes || '';
@@ -9124,15 +9409,15 @@ async function ponerZona(id, sel) {
   } catch (e) { sel.disabled = false; sel.value = ''; toastRojo('No se pudo poner la zona: ' + e.message); }
 }
 
-// Lo que un reparto marcó Entregado no descuenta bodega solo: el descuento lo
-// hace el panel, que es donde se elige la bodega y se revisa que todo calce.
-const porDescontarRep = () => bodListo ? pedidosSinDescargo().filter(p => p.estado === 'entregado' && marcaReparto(p)) : [];
+// v81 · lo que mueve un reparto descuenta bodega solo. Acá queda lo que no se
+// pudo: un producto que no calza, o un corte de conexión.
+const porDescontarRep = () => bodListo ? pedidosSinDescargo().filter(p => marcaReparto(p)) : [];
 function pintarAvisoRepartos() {
   const caja = document.getElementById('aviso-rep');
   if (!caja) return;
   const l = porDescontarRep();
   caja.innerHTML = l.length ? `<div class="alert an" style="line-height:1.6;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
-      <span style="flex:1">🛵 <b>${l.length === 1 ? 'Un pedido entregado' : l.length + ' pedidos entregados'} por los repartos</b> todavía no descuenta${l.length === 1 ? '' : 'n'} bodega:
+      <span style="flex:1">🛵 <b>${l.length === 1 ? 'Un pedido' : l.length + ' pedidos'} que movieron los repartos</b> no ${l.length === 1 ? 'pudo' : 'pudieron'} descontar bodega:
         ${hesc(l.slice(0, 5).map(p => p.emp).join(', '))}${l.length > 5 ? ' y ' + (l.length - 5) + ' más' : ''}.</span>
       <button class="btn bam2 bsm" id="b-desc-rep" onclick="descontarRepartos()">📦 Descontar bodega</button></div>` : '';
 }
@@ -9143,7 +9428,7 @@ async function descontarRepartos() {
   await cargarBodega(true);
   let hechos = 0; const malos = [];
   for (const p of porDescontarRep()) {
-    try { const r = await descargarAuto(p); if (r.ok) hechos++; else malos.push(`${p.emp} (${r.motivo})`); }
+    try { const r = await stockPedido(p); if (r.ok) hechos++; else malos.push(`${p.emp} (${r.motivo})`); }
     catch (e) { malos.push(`${p.emp} (${e.message})`); }
   }
   await cargarBodega(true);
@@ -10794,6 +11079,6 @@ window.addEventListener('hashchange', () => {
   if (TOKEN && (id !== 'pedidos')) cargar();
 })();
 </script>
-<div id="version-marca" style="position:fixed;bottom:4px;right:8px;font-size:10px;font-weight:700;color:#9b8ab0;opacity:.7;z-index:5;pointer-events:none;font-family:sans-serif">v80</div>
+<div id="version-marca" style="position:fixed;bottom:4px;right:8px;font-size:10px;font-weight:700;color:#9b8ab0;opacity:.7;z-index:5;pointer-events:none;font-family:sans-serif">v81</div>
 </body>
 </html>

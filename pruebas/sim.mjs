@@ -48,6 +48,56 @@ function reglaRota(tabla, f, tablas) {
     return 'una venta necesita número de factura';
   return '';
 }
+// v81 · un pedido se anula con su razón, y lo anulado no se retoma sin querer.
+function reglaAnulado(antes, f) {
+  if (f.estado === 'anulado' && !(String(f.anulado_razon || '').trim() && f.anulado_en))
+    return { code: '23514', message: 'new row for relation "pedidos" violates check constraint "pedidos_anulado_con_razon"' };
+  if (antes && antes.estado === 'anulado' && f.estado !== 'anulado' && f.anulado_en)
+    return { code: 'P0001', message: 'Este pedido está anulado. Recarga la página; para retomarlo, reactívalo en la pestaña Anulados.' };
+  return null;
+}
+// v81 · lo mismo que hacen las funciones de sql/v81-anular-y-stock.sql. Las de
+// verdad se prueban aparte, en PostgreSQL.
+const FUNCIONES = {
+  vigentes(t, id) {
+    const m = t.bod_movimientos, out = [];
+    const bajar = (x, n) => { const r = m.find(y => y.revierte_a === x.id); if (r) bajar(r, n + 1); else if (n % 2 === 0) out.push(x); };
+    m.filter(x => Number(x.pedido_id) === Number(id) && !x.revierte_a).forEach(x => bajar(x, 0));
+    return out;
+  },
+  afuera(t, id) {
+    const v = FUNCIONES.vigentes(t, id), n = {};
+    v.forEach(x => { const k = [x.bodega_id, x.producto_id, x.medida].join(); n[k] = (n[k] || 0) + (x.tipo === 'salida' ? 1 : x.tipo === 'entrada' ? -1 : 0) * x.cantidad; });
+    return v.some(x => x.tipo === 'traslado') || Object.values(n).some(x => x > 0.0001);
+  },
+  pedido_stock_salir(sim, { p_id, p_filas }) {
+    const p = sim.tablas.pedidos.find(x => x.id === p_id);
+    if (!p) throw new Error('Ese pedido ya no existe.');
+    if (!['en-ruta', 'entregado', 'entregado-sin-facturar'].includes(p.estado) || FUNCIONES.afuera(sim.tablas, p_id)) return 0;
+    const r = sim.pedir('POST', 'bod_movimientos', p_filas.map(f => ({ ...f, tipo: 'salida', bodega_destino_id: null, revierte_a: null, pedido_id: p_id })));
+    if (r.status > 299) throw new Error(r.datos.message);
+    return p_filas.length;
+  },
+  pedido_stock_volver(sim, { p_id, p_nota, p_quien }) {
+    if (!FUNCIONES.afuera(sim.tablas, p_id)) return 0;
+    const v = FUNCIONES.vigentes(sim.tablas, p_id);
+    sim.pedir('POST', 'bod_movimientos', v.map(x => ({ fecha: new Date().toISOString().slice(0, 10), producto_id: x.producto_id, cantidad: x.cantidad, medida: x.medida,
+      motivo_id: x.motivo_id, doc: x.doc, tipo: x.tipo === 'salida' ? 'entrada' : x.tipo === 'entrada' ? 'salida' : x.tipo,
+      bodega_id: x.tipo === 'traslado' ? x.bodega_destino_id : x.bodega_id, bodega_destino_id: x.tipo === 'traslado' ? x.bodega_id : null,
+      nota: 'Reverso: ' + p_nota, usuario: p_quien, pedido_id: p_id, revierte_a: x.id })));
+    return v.length;
+  },
+  pedido_anular(sim, { p_id, p_razon, p_detalle, p_quien, p_nota_credito }) {
+    const p = sim.tablas.pedidos.find(x => x.id === p_id);
+    if (!p) throw new Error('Ese pedido ya no existe.');
+    if (p.estado === 'anulado') throw new Error('Este pedido ya estaba anulado. Recarga la página.');
+    const n = FUNCIONES.pedido_stock_volver(sim, { p_id, p_nota: `pedido #${p_id} anulado · ${p_razon}`, p_quien });
+    Object.assign(p, { anulado_desde: p.estado, estado: 'anulado', anulado_en: new Date().toISOString(), anulado_por: p_quien, anulado_razon: p_razon,
+      anulado_detalle: p_detalle || null, nota_credito: p_nota_credito || null, ruta_id: null, carga: null, cargado_en: null,
+      devuelto_tipo: null, devuelto_motivo: null, devuelto_en: null });
+    return n;
+  }
+};
 const RESERVADAS = new Set(['select', 'order', 'limit', 'offset', 'or', 'on_conflict']);
 
 export class Sim {
@@ -63,6 +113,11 @@ export class Sim {
   pedir(metodo, ruta, cuerpo) {
     const [tabla, q = ''] = ruta.split(/\?(.*)/s);
     this.bitacora.push({ metodo, ruta, cuerpo });
+    if (tabla.startsWith('rpc/')) {
+      const fn = tabla.slice(4);
+      if (!FUNCIONES[fn] || (this.sinFunciones)) return { status: 404, datos: { code: 'PGRST202', message: `Could not find the function public.${fn}` } };
+      try { return { status: 200, datos: FUNCIONES[fn](this, cuerpo) }; } catch (e) { return { status: 400, datos: { code: 'P0001', message: e.message } }; }
+    }
     if (!this.tablas[tabla]) return { status: 404, datos: { code: 'PGRST205', message: `Could not find the table 'public.${tabla}'` } };
     const ps = new URLSearchParams(q);
     const filas = this.tablas[tabla].filter(f => {
@@ -109,6 +164,8 @@ export class Sim {
       if (m) return { status: 400, datos: { code: 'PGRST204', message: `Could not find the '${m}' column` } };
       const rota = filas.map(f => reglaRota(tabla, { ...f, ...cuerpo }, this.tablas)).find(Boolean);
       if (rota) return { status: 400, datos: { code: '23514', message: rota } };
+      const anul = tabla === 'pedidos' && filas.map(f => reglaAnulado(f, { ...f, ...cuerpo })).find(Boolean);
+      if (anul) return { status: 400, datos: anul };
       filas.forEach(f => Object.assign(f, JSON.parse(JSON.stringify(cuerpo))));
       return { status: 200, datos: JSON.parse(JSON.stringify(filas)) };
     }

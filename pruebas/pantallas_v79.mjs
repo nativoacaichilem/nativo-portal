@@ -1,4 +1,4 @@
-// v79 · Las pantallas en un navegador de verdad, contra el Worker y una base
+// v79 a v81 · Las pantallas en un navegador de verdad, contra el Worker y una base
 // de mentira. Requiere Playwright y Chrome:  node pruebas/pantallas_v79.mjs
 // Con FOTOS=carpeta guarda capturas.
 import { readFileSync, existsSync, mkdirSync } from 'node:fs';
@@ -45,6 +45,8 @@ async function pagina(ancho, alto, movil) {
   });
   return p;
 }
+const llamarWorker = (ruta, c) => worker.fetch(new Request('https://nativo-proxy.mkitzing.workers.dev' + ruta, { method: 'POST', body: JSON.stringify(c),
+  headers: { Origin: 'https://nativoacaichilem.github.io', 'CF-Connecting-IP': '10.9.9.9' } }), env);
 const foto = async (p, n, op = {}) => { if (FOTOS) await p.screenshot({ path: `${FOTOS}/${n}.png`, ...op }); };
 const ped = e => db.tablas.pedidos.find(p => p.emp === e);
 const sinDesborde = p => p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
@@ -199,12 +201,14 @@ await p.selectOption('#sel-reparto select', '');
 await p.click('.ptab:has-text("En ruta")');
 ok('dice quién lo puso en ruta', /🛵 Jessie · hoy/.test(await p.textContent('#tbody')), await p.textContent('#tbody'));
 await p.click('.ptab:has-text("Entregados")');
-ok('avisa lo entregado sin descontar bodega', /Un pedido entregado por los repartos todavía no descuenta bodega/.test((await p.textContent('#aviso-rep')).replace(/\s+/g, ' ')), await p.textContent('#aviso-rep'));
+ok('lo que ya descontó no avisa', !(await p.textContent('#aviso-rep')).trim());
+db.tablas.bod_movimientos = []; await p.evaluate(() => cargarBodega(true).then(render));   // como si no hubieran podido
+ok('avisa lo entregado sin descontar bodega', /2 pedidos que movieron los repartos no pudieron descontar bodega/.test((await p.textContent('#aviso-rep')).replace(/\s+/g, ' ')), await p.textContent('#aviso-rep'));
 await foto(p, '12-panel-entregados');
 await p.click('#b-desc-rep');
-await p.waitForFunction(() => /Bodega descontada en 1 pedido/.test(document.body.innerText));
+await p.waitForFunction(() => /Bodega descontada en 2 pedidos/.test(document.body.innerText));
 const mv = db.tablas.bod_movimientos;
-ok('descuenta de la bodega de ese reparto', mv.length === 1 && mv[0].bodega_id === 3 && mv[0].producto_id === 4 && mv[0].cantidad === 4 && mv[0].doc === '3680', mv);
+ok('descuenta de la bodega de ese reparto', mv.length === 2 && mv.every(m => m.bodega_id === 3 && m.producto_id === 4) && mv.some(m => m.cantidad === 4 && m.doc === '3680'), mv);
 ok('y el aviso se va', !(await p.textContent('#aviso-rep')).trim());
 // guardar la tarjeta de un retiro de un reparto no le borra la zona
 await p.click('.ptab:has-text("Por despachar")');
@@ -307,12 +311,12 @@ await p.context().close();
 
 // ══ Por documentar ══
 console.log('Por documentar: todo sale con su papel');
-nueva();
+nueva(); db.tablas.bod_movimientos = [];
 p = await pagina(1360, 900);
 await entrar('#pedidos');
 const filaDe = e => p.locator('.fila-ped', { hasText: e });
 const tabs = async () => (await p.$$eval('#ped-tabs button', x => x.map(b => b.textContent.replace(/\s+/g, ' ').trim()))).join('|');
-ok('ventas, muestras, traslados y tareas esperan juntos', await tabs() === 'Por documentar7|Por despachar7|En ruta1|Devueltos0|Entregados1', await tabs());
+ok('ventas, muestras, traslados y tareas esperan juntos', await tabs() === 'Por documentar7|Por despachar7|En ruta1|Devueltos0|Entregados1|Anulados0', await tabs());
 ok('por orden de llegada', (await p.$$eval('.fila-ped .cli-ped > b', x => x.map(b => b.textContent))).slice(0, 3).join('|') === 'Degustación Feria Vitacura|Gimnasio Tagua|Café Ola Norte');
 ok('a la venta le pide factura y al resto guía', await filaDe('Gimnasio Tagua').getByPlaceholder('N° factura').count() === 1 && await filaDe('Degustación').getByPlaceholder('N° guía').count() === 1 &&
   await filaDe('Traslado · Almafrigo').getByPlaceholder('N° guía').count() === 1);
@@ -325,7 +329,7 @@ await p.waitForFunction(() => /factura N° 3710\. Pasó a Por despachar/.test(do
 ok('la factura sigue como siempre', ped('Gimnasio Tagua').factura_num === '3710' && ped('Gimnasio Tagua').estado === 'facturado');
 await filaDe('Buscar etiquetas').getByRole('button', { name: 'No lleva guía' }).click();
 await p.waitForFunction(() => /no lleva guía/.test(document.body.innerText));
-ok('la tarea pasa sin guía', ped('Buscar etiquetas en la imprenta').sin_guia === true && await tabs() === 'Por documentar4|Por despachar10|En ruta1|Devueltos0|Entregados1', await tabs());
+ok('la tarea pasa sin guía', ped('Buscar etiquetas en la imprenta').sin_guia === true && await tabs() === 'Por documentar4|Por despachar10|En ruta1|Devueltos0|Entregados1|Anulados0', await tabs());
 await p.fill('#buscar', '90'); await p.waitForTimeout(150);
 ok('se busca por N° de guía', /También en: ?Por despachar/.test(await p.textContent('#ped-otras')), await p.textContent('#ped-otras'));
 await p.fill('#buscar', '');
@@ -359,7 +363,7 @@ ok('sin errores', !p.errores.length, p.errores);
 await p.context().close();
 
 console.log('Bodega: traslados y movimientos con guía');
-nueva();
+nueva(); db.tablas.bod_movimientos = [];
 p = await pagina(1360, 900);
 await p.addInitScript(() => { try { sessionStorage.setItem('nativo_token', 'clave'); localStorage.setItem('nativo_bodega_quien', 'Martín'); } catch (_) {} });
 await p.goto(SITIO + 'bodega.html#traslados');
@@ -465,6 +469,167 @@ for (const f of ['bodega', 'compras', 'kpi', 'maquinas', 'planner']) {
   }
   await p.context().close();
 }
+
+// ══ v81 · anular, y el stock que sale solo ══
+console.log('Anular y stock');
+nueva();
+p = await pagina(1360, 900);
+await entrar('#pedidos');
+const tab = t => p.click(`.ptab:has-text("${t}")`);
+const fila = e => p.locator('.fila-ped', { hasText: e });
+const movsDe = e => db.tablas.bod_movimientos.filter(m => m.pedido_id === ped(e).id);
+const netoDe = e => { const n = {}; movsDe(e).forEach(m => { const k = m.bodega_id + '/' + m.producto_id; n[k] = (n[k] || 0) + (m.tipo === 'salida' ? 1 : -1) * m.cantidad; }); return JSON.stringify(Object.fromEntries(Object.entries(n).filter(([, v]) => v))); };
+const espera = re => p.waitForFunction(x => new RegExp(x).test(document.body.innerText), re.source);
+const abrirFicha = async e => { await fila(e).locator('.cli-ped b').first().click(); await p.waitForSelector('#modal.open'); };
+
+// la ficha: En ruta descuenta; volver atrás devuelve
+await tab('Por despachar'); await abrirFicha('Mercado Verde');
+await p.click('#mp-estados button:has-text("En ruta")'); await p.click('#bguardar');
+await espera(/Mercado Verde: bodega descontada/);
+ok('al guardar «En ruta» descuenta solo', netoDe('Mercado Verde') === '{"1/6":6}', netoDe('Mercado Verde'));
+await tab('En ruta');
+ok('la fila lo dice', /Bodega descargada/.test(await fila('Mercado Verde').textContent()));
+await abrirFicha('Mercado Verde'); await p.click('#mp-estados button:has-text("Facturado")'); await p.click('#bguardar');
+await espera(/Mercado Verde: el stock volvió a la bodega/);
+ok('si vuelve a Facturado, el stock vuelve', netoDe('Mercado Verde') === '{}' && movsDe('Mercado Verde').length === 2);
+await tab('Por despachar');
+ok('y se puede elegir la bodega de nuevo', await fila('Mercado Verde').locator('.pf-bod').count() === 1);
+await fila('Mercado Verde').locator('.pf-bod').selectOption('2'); await espera(/Sale de Almafrigo/);
+
+// varios a la vez
+await fila('Mercado Verde').locator('.td-check input').check(); await fila('Cafetería Los Castaños').locator('.td-check input').check(); await fila('Cafetería Volcán').locator('.td-check input').check();
+ped('Cafetería Volcán').detalle = 'Producto Raro (1 kg) x2';
+await p.selectOption('#ab-estado', 'en-ruta'); p.dialogos.length = 0; await p.click('#ab-btn');
+await p.waitForFunction(() => document.getElementById('ab-btn').textContent === 'Aplicar'); await p.waitForTimeout(300);
+ok('varios a la vez: descuenta los que puede y dice cuál no', p.dialogos.some(d => /Bodega descontada en 2 pedidos/.test(d) && /Cafetería Volcán \(no calza con bodega: Producto Raro/.test(d)), p.dialogos);
+ok('cada uno de su bodega', netoDe('Mercado Verde') === '{"2/6":6}' && netoDe('Cafetería Los Castaños') === '{"4/4":8}', [netoDe('Mercado Verde'), netoDe('Cafetería Los Castaños')]);
+await tab('En ruta');
+ok('el que no pudo queda con su botón', await fila('Cafetería Volcán').locator('.btn-desc').count() === 1);
+await foto(p, '30-en-ruta', { fullPage: true });
+await abrirFicha('Cafetería Los Castaños'); await p.selectOption('#mquien', ''); await p.click('#bguardar');
+await espera(/el stock ahora sale de la otra bodega/);
+ok('cambiar quién entrega con el pedido afuera cambia la bodega', netoDe('Cafetería Los Castaños') === '{"1/4":8}', netoDe('Cafetería Los Castaños'));
+
+// anular uno que ya descontó
+await abrirFicha('Cafetería Los Castaños');
+ok('la ficha ya no elimina: anula', await p.locator('#modal .mp-pie button:has-text("Eliminar")').count() === 0);
+await foto(p, '31-ficha');
+await p.click('#modal .mp-pie button:has-text("Anular")'); await p.waitForSelector('#modal-anular.open'); await p.waitForTimeout(250);
+ok('dice qué vuelve a bodega y que va en ruta', /8 cajas de Balde Açaí Nativo 3,6 L a Bodega Oficina/.test(await p.textContent('#an-info')) && /Va en ruta/.test(await p.textContent('#an-info')), await p.textContent('#an-info'));
+await p.click('#an-ok');
+ok('sin razón no deja', /Elige por qué se anula/.test(await p.textContent('#an-alert')) && ped('Cafetería Los Castaños').estado === 'en-ruta');
+await p.click('#an-razones button:has-text("Otra")'); await p.click('#an-ok');
+ok('«Otra» pide escribir cuál', /Escribe cuál es la razón/.test(await p.textContent('#an-alert')));
+await p.click('#an-razones button:has-text("Cliente canceló")'); await p.fill('#an-detalle', 'Cerró el local <b>'); await p.fill('#an-quien', 'Mariela');
+await foto(p, '32-anular');
+await p.click('#an-ok'); await espera(/Cafetería Los Castaños anulado\. El stock volvió a la bodega\. Falta la nota de crédito/);
+let x = ped('Cafetería Los Castaños');
+ok('queda anulado, con todo guardado y el stock devuelto', x.estado === 'anulado' && x.anulado_razon === 'Cliente canceló' && x.anulado_detalle === 'Cerró el local <b>' && x.anulado_por === 'Mariela' && netoDe('Cafetería Los Castaños') === '{}', [x, netoDe('Cafetería Los Castaños')]);
+await p.waitForTimeout(600);
+ok('sale de la lista y se cierra la ficha', await fila('Cafetería Los Castaños').count() === 0 && !(await p.$('#modal.open')) && !(await p.$('#modal-anular.open')));
+
+// uno que no había descontado, sin factura
+await tab('Por documentar'); await abrirFicha('Bowl Lab'); await p.click('#modal .mp-pie button:has-text("Anular")');
+ok('si no había descontado, lo dice y no pide nota de crédito', /No ha descontado stock/.test(await p.textContent('#an-info')) && await p.isHidden('#an-nc-caja') && await p.inputValue('#an-quien') === 'Mariela');
+await p.click('#an-razones button:has-text("Pedido duplicado")'); await p.click('#an-ok'); await espera(/Bowl Lab anulado\. No había stock que devolver/);
+await p.waitForTimeout(600);
+
+// la pestaña
+await tab('Anulados');
+const cuerpo = (await p.textContent('#tbody')).replace(/\s+/g, ' ');
+ok('Anulados: primero lo que falta de nota de crédito', /Falta la nota de crédito1.*Cafetería Los Castaños.*Los demás1.*Bowl Lab/.test(cuerpo), cuerpo);
+ok('con razón, detalle y quién', /Cliente cancelóCerró el local <b>/.test(cuerpo) && /por Mariela/.test(cuerpo) && /Stock devuelto/.test(cuerpo));
+ok('resume por qué se anula', /1 Cliente canceló/.test((await p.textContent('#aviso-dev')).replace(/\s+/g, ' ')) && /1 Pedido duplicado/.test((await p.textContent('#aviso-dev')).replace(/\s+/g, ' ')));
+ok('la pestaña avisa', /1 sin nota de crédito/.test(await p.textContent('#ped-tabs')));
+await foto(p, '33-anulados');
+await fila('Cafetería Los Castaños').locator('.fact-inline input').fill('55'); await fila('Cafetería Los Castaños').locator('.fact-inline button').click(); await espera(/nota de crédito N° 55/);
+ok('la nota de crédito se anota en la fila', ped('Cafetería Los Castaños').nota_credito === '55' && !/sin nota/.test(await p.textContent('#ped-tabs')));
+await p.fill('#buscar', 'Bowl'); await tab('Por documentar'); await p.waitForTimeout(200);
+ok('al buscar dice que está en Anulados', /Anulados \(1\)/.test(await p.textContent('#ped-otras')));
+await p.click('#ped-otras button:has-text("Anulados")'); ok('y lleva ahí', await fila('Bowl Lab').count() === 1); await p.fill('#buscar', ''); await p.waitForTimeout(200);
+await tab('Anulados'); await fila('Cafetería Los Castaños').locator('.cli-ped b').first().click(); await p.waitForSelector('#modal-anular.open');
+ok('se abre y se puede corregir', /estaba «En ruta»/.test(await p.textContent('#an-ver')) && await p.inputValue('#an-nc') === '55');
+await foto(p, '34-ver-anulado');
+await p.click('#an-razones button:has-text("Sin stock")'); await p.click('#an-ok'); await espera(/Guardado/);
+ok('corregir la razón', ped('Cafetería Los Castaños').anulado_razon === 'Sin stock' && ped('Cafetería Los Castaños').estado === 'anulado');
+const [bajada] = await Promise.all([p.waitForEvent('download'), p.click('.descargas-per button:has-text("Resumen")')]);
+const csv = readFileSync(await bajada.path(), 'utf8');
+ok('la descarga trae la razón y la nota de crédito', /Razón de la anulación/.test(csv) && /"Sin stock"/.test(csv) && /"55"/.test(csv), csv.slice(0, 300));
+
+// reactivar
+p.dialogos.length = 0; await fila('Cafetería Los Castaños').locator('button:has-text("Reactivar")').click(); await espera(/Cafetería Los Castaños reactivado\. Está en Por documentar/);
+x = ped('Cafetería Los Castaños');
+ok('reactivar con nota de crédito vuelve a Por documentar, sin factura y con rastro', x.estado === 'pendiente' && x.factura_num === '' && x.anulado_en === null && /Sin stock/.test(x.comentario) && /nota de crédito N° 55/.test(x.comentario) && /necesitar una nueva/.test(p.dialogos[0]), [x, p.dialogos]);
+await p.waitForTimeout(500);
+ok('no cuenta en rutas ni avisos', await p.evaluate(() => pedidos.every(p => p.estado !== 'anulado') && anulados.length === 1));
+
+// una página vieja no revive un anulado
+await tab('Por documentar');
+db.pedir('POST', 'rpc/pedido_anular', { p_id: ped('Local sin zona').id, p_razon: 'Otra', p_detalle: 'x', p_quien: 'Otro', p_nota_credito: '' });
+await fila('Local sin zona').locator('.fact-inline input').fill('99'); await fila('Local sin zona').locator('.fact-inline button').click(); await espera(/Este pedido está anulado\. Recarga la página/);
+ok('ponerle factura desde una página vieja no lo revive', ped('Local sin zona').estado === 'anulado');
+
+// entregado sin factura -> con factura descuenta
+ped('Gimnasio Tagua').estado = 'entregado-sin-facturar'; await p.evaluate(() => cargar()); await p.waitForTimeout(700);
+await fila('Gimnasio Tagua').locator('.fact-inline input').fill('3900'); await fila('Gimnasio Tagua').locator('.fact-inline button').click(); await espera(/Gimnasio Tagua: bodega descontada/);
+ok('al llegar la factura de algo entregado, descuenta', netoDe('Gimnasio Tagua') === '{"4/6":2,"4/7":3}', netoDe('Gimnasio Tagua'));
+
+// lo que mueve otra persona se ve al actualizar, sin recargar la página
+await llamarWorker('/reparto', { codigo: COD.jessie, accion: 'mover', id: ped('Surf Bowls Infiernillo').id, a: 'ruta' });
+await p.evaluate(() => cargar()); await tab('En ruta'); await p.waitForTimeout(700);
+ok('lo que descontó un reparto se ve al actualizar', /Bodega descargada/.test(await fila('Surf Bowls Infiernillo').textContent()) && await fila('Surf Bowls Infiernillo').locator('.btn-desc').count() === 0, await fila('Surf Bowls Infiernillo').textContent());
+await llamarWorker('/reparto', { codigo: COD.jessie, accion: 'mover', id: ped('Surf Bowls Infiernillo').id, a: 'despachar' });
+await p.evaluate(() => cargar()); await tab('Por despachar'); await p.waitForTimeout(700);
+ok('y lo que devolvió también', await fila('Surf Bowls Infiernillo').locator('.pf-bod').count() === 2 && netoDe('Surf Bowls Infiernillo') === '{}');
+
+// devueltos
+Object.assign(ped('Mercado Verde'), { devuelto_tipo: 'no-entregado', devuelto_motivo: 'Local cerrado' }); await p.evaluate(() => cargar()); await p.waitForTimeout(700);
+await tab('Devueltos'); await fila('Mercado Verde').locator('button:has-text("Reprogramar")').click(); await p.click('#dev-ok'); await espera(/Reingreso a bodega aprobado/);
+ok('un devuelto reprogramado devuelve el stock', netoDe('Mercado Verde') === '{}' && ped('Mercado Verde').estado === 'facturado', netoDe('Mercado Verde'));
+await p.waitForTimeout(500); await tab('Por despachar'); await abrirFicha('Mercado Verde'); await p.click('#mp-estados button:text-is("Entregado")'); await p.click('#bguardar'); await espera(/Mercado Verde: bodega descontada/);
+ok('y al salir de nuevo, descuenta de nuevo', netoDe('Mercado Verde') === '{"2/6":6}', netoDe('Mercado Verde'));
+// cambiar lo pedido con el stock afuera
+await tab('Entregados'); await p.waitForTimeout(300); await abrirFicha('Mercado Verde');
+await p.evaluate(() => { document.getElementById('mdet').value = 'Balde Açaí Blue Monkey 5 L (5 L) x4'; }); await p.click('#bguardar'); await espera(/bodega ajustada/);
+ok('quitar productos devuelve solo la diferencia', netoDe('Mercado Verde') === '{"2/6":4}', netoDe('Mercado Verde'));
+await abrirFicha('Mercado Verde'); await p.click('#modal .mp-pie button:has-text("Anular")'); await p.click('#an-razones button:has-text("Producto con problema")'); await p.fill('#an-nc', '60'); await p.click('#an-ok'); await espera(/Mercado Verde anulado/);
+ok('anular un entregado que tuvo cambios deja todo en cero', netoDe('Mercado Verde') === '{}' && ped('Mercado Verde').nota_credito === '60', netoDe('Mercado Verde'));
+await p.waitForTimeout(500); await tab('Anulados'); await fila('Bowl Lab').locator('.cli-ped b').first().click(); await p.click('#an-acciones button:has-text("Eliminar para siempre")'); await espera(/Pedido eliminado/);
+ok('solo un anulado se puede borrar', !ped('Bowl Lab'));
+ok('sin errores en el panel', !p.errores.length, p.errores);
+await p.context().close();
+
+// a 390 px
+p = await pagina(390, 844, true); await entrar('#pedidos'); await tab('Anulados'); await p.waitForTimeout(300);
+ok('Anulados cabe en el celular', await sinDesborde(p)); await foto(p, '35-anulados-celu');
+await fila('Mercado Verde').locator('.cli-ped b').first().click(); await p.waitForSelector('#modal-anular.open'); ok('y su ventana también', await sinDesborde(p)); await foto(p, '36-ver-anulado-celu');
+await p.context().close();
+
+// repartidor
+db.pedir('POST', 'rpc/pedido_anular', { p_id: ped('Surf Bowls Infiernillo').id, p_razon: 'Sin stock', p_detalle: '', p_quien: 'Otro', p_nota_credito: '' });
+p = await pagina(390, 844, true); await p.goto(SITIO + 'repartos.html#' + COD.jessie); await p.waitForSelector('.tj');
+ok('el repartidor ve que se anuló', /Pedido anulado: no lo entregues.*Surf Bowls Infiernillo/.test((await p.textContent('#anulados')).replace(/\s+/g, ' ')) && !/Sin stock/.test(await p.textContent('body')), await p.textContent('#anulados'));
+ok('y cabe', await sinDesborde(p) && !p.errores.length, p.errores); await foto(p, '37-reparto-anulado');
+await p.context().close();
+
+// encargado de bodega
+nueva();
+db.tablas.bod_rutas.push({ id: 1, fecha: dia(0), camion: 1, estado: 'en_bodega', bodega_id: 1, chofer: 'Álvaro' });
+Object.assign(ped('Mercado Verde'), { ruta_id: 1, carga: [{ producto_id: 6, cantidad: 6, medida: 'caja' }] });
+Object.assign(ped('Cafetería Volcán'), { ruta_id: 1, detalle: 'Producto Raro (1 kg) x2', carga: [{ producto_id: 6, cantidad: 2, medida: 'caja' }] });
+p = await pagina(390, 844, true);
+await p.addInitScript(() => { try { sessionStorage.setItem('nativo_bod_token', 'b'); localStorage.setItem('nativo_bod_quien', 'Pedro'); } catch (_) {} });
+await p.goto(SITIO + 'bodeguero.html'); await p.waitForTimeout(1200);
+await p.evaluate(() => pedirSalio(1)); 
+ok('bodega: avisa que el stock sale al confirmar', /se descuentan solas del stock/.test(await p.textContent('#hoja-cuerpo')), await p.textContent('#hoja-cuerpo')); await foto(p, '38-bodega-salio');
+await p.click('#hoja-ok'); await p.waitForTimeout(900);
+ok('bodega: «Salió» descuenta solo', netoDe('Mercado Verde') === '{"1/6":6}' && movsDe('Mercado Verde')[0].usuario === 'Pedro' && ped('Mercado Verde').estado === 'en-ruta', movsDe('Mercado Verde'));
+ok('bodega: y dice cuál no pudo', /sin descontar del stock: Cafetería Volcán/.test(await p.textContent('#aviso-global')), await p.textContent('#aviso-global'));
+await p.evaluate(() => { localStorage.setItem('nativo_bod_vuelta_1', JSON.stringify(Object.fromEntries(paradasDe(rutaPorId(1)).map(p => [p.id, { res: p.emp === 'Mercado Verde' ? 'entregado' : 'no', motivo: 'Cerrado' }])))); pedirCerrarRuta(1); });
+await p.click('#hoja-ok'); await p.waitForTimeout(900);
+ok('bodega: al cerrar la ruta no descuenta de nuevo', ped('Mercado Verde').estado === 'entregado' && movsDe('Mercado Verde').length === 1 && ped('Cafetería Volcán').devuelto_tipo === 'no-entregado', [ped('Mercado Verde').estado, movsDe('Mercado Verde').length]);
+ok('bodega: sin errores', !p.errores.length, p.errores);
+await p.context().close();
 
 await nav.close();
 console.log(`\n${bien} bien · ${mal.length} mal`);

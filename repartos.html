@@ -114,6 +114,9 @@ main{padding:16px 14px calc(96px + env(safe-area-inset-bottom))}
 .conf input{width:100%;min-height:46px;border:1.5px solid var(--borde-f);border-radius:10px;padding:0 12px;font-size:16px;font-weight:700;background:#fff;color:var(--tinta)}
 .conf .acc{grid-template-columns:1fr 1.6fr;margin-top:9px}
 
+.aviso-anul{background:#fff1f1;border:1px solid #f3b4b4;color:#9b1c1c;border-radius:14px;padding:12px 14px;margin-bottom:12px;font-weight:700;line-height:1.45}
+.aviso-anul b{display:block;font-weight:900}
+.aviso-anul span{display:block}
 .vacio{text-align:center;padding:44px 20px;background:var(--blanco);border:1px dashed var(--borde-f);border-radius:16px;grid-column:1/-1}
 .vacio b{display:block;font-size:17px;font-weight:900;color:var(--mora-d)}
 .vacio span{display:block;font-size:14px;font-weight:700;color:var(--medio);margin:4px auto 0;max-width:40ch}
@@ -152,6 +155,7 @@ main{padding:16px 14px calc(96px + env(safe-area-inset-bottom))}
   <div class="rec"><div class="rec-in" id="rec" role="tablist" aria-label="Etapas de los pedidos"></div></div>
   <main>
     <div id="aviso"></div>
+    <div id="anulados"></div>
     <div id="carga"></div>
     <div class="lista" id="lista" role="tabpanel"></div>
   </main>
@@ -247,6 +251,11 @@ function pintar() {
     const n = cuantos(e);
     return `<button class="est${n ? '' : ' cero'}" role="tab" type="button" aria-selected="${etapa === e}" data-etapa="${e}"><span class="n">${n}</span><span class="t">${t}</span></button>`;
   }).join('');
+
+  // v81 · lo que la oficina anuló en los últimos días y todavía no se entregaba.
+  const an = datos.anulados || [];
+  $('anulados').innerHTML = an.length ? `<div class="aviso-anul" role="status"><b>${an.length === 1 ? 'Pedido anulado: no lo entregues' : 'Pedidos anulados: no los entregues'}</b>${
+    an.map(p => `<span>${esc(p.cliente)}${p.folio ? ' · ' + esc(p.folio) : ''}</span>`).join('')}</div>` : '';
 
   const ps = de(etapa).sort(orden);
   pintarCarga(ps);

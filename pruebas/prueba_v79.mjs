@@ -1,4 +1,5 @@
-// v79 y v80 · Worker: links de compra con catálogo propio y repartos.
+// v79 a v81 · Worker: links de compra con catálogo propio, repartos, y el
+// stock que se mueve con el pedido.
 // Se corre con:  node pruebas/prueba_v79.mjs   (no toca la base real)
 import { readFileSync } from 'node:fs';
 import { Sim } from './sim.mjs';
@@ -184,7 +185,7 @@ s = await disp('?link=1');
 ok('un link sin bodega propia usa la del camión', s.bodega === 'Bodega Oficina' && s.propia === false);
 
 console.log('Lo de siempre');
-ok('/salud dice v80', /^v80/.test((await llamar('GET', '/salud')).d.version));
+ok('/salud dice v81', /^v81/.test((await llamar('GET', '/salud')).d.version));
 ok('el bodeguero sigue igual', (await llamar('PATCH', '/supabase/pedidos?id=eq.1302', { token: 'bodega-de-prueba', cuerpo: { estado: 'en-ruta' } })).status === 204 &&
   (await llamar('PATCH', '/supabase/pedidos?id=eq.1302', { token: 'bodega-de-prueba', cuerpo: { reparto_marca: {} } })).status === 403);
 const tras = doc => ({ token: 'bodega-de-prueba', cuerpo: [{ tipo: 'traslado', producto_id: 4, bodega_id: 1, bodega_destino_id: 3, cantidad: 2, medida: 'caja', ...(doc ? { doc } : {}) }] });
@@ -195,6 +196,114 @@ ok('el bodeguero no pone guías', (await llamar('PATCH', '/supabase/pedidos?id=e
 ok('la oficina edita como antes', (await llamar('PATCH', '/supabase/pedidos?id=eq.1302', { token: 'admin-de-prueba', cuerpo: { zona: 'litoral' } })).status === 204);
 let limite = 0; for (let i = 0; i < 95; i++) if ((await llamar('POST', '/reparto', { cuerpo: { codigo: 'q'.repeat(32), accion: 'ver' }, ip: '9.9.9.9' })).status === 429) limite++;
 ok('hay tope de consultas por conexión', limite > 0);
+
+// ══ v81 ══
+const A = { token: 'admin-de-prueba' }, B = { token: 'bodega-de-prueba' };
+const stock = (id, c = {}, t = A) => llamar('POST', '/stock-pedido', { ...t, cuerpo: { id, quien: 'Martín', ...c } });
+const anular = (id, c = {}, t = A) => llamar('POST', '/anular-pedido', { ...t, cuerpo: { id, razon: 'Cliente canceló', quien: 'Mariela', ...c } });
+const movs = id => db.tablas.bod_movimientos.filter(m => m.pedido_id === id);
+const estado = (id, e) => llamar('PATCH', `/supabase/pedidos?id=eq.${id}`, { ...A, cuerpo: { estado: e } });
+const neto = id => { const n = {}; movs(id).forEach(m => { const k = m.bodega_id + '/' + m.producto_id; n[k] = (n[k] || 0) + (m.tipo === 'salida' ? 1 : -1) * m.cantidad; }); return Object.fromEntries(Object.entries(n).filter(([, v]) => v)); };
+const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+console.log('El stock sale solo');
+nueva();
+let q = de('Mercado Verde');                                    // facturado, lo entregamos nosotros
+r = await stock(q.id);
+ok('por despachar no descuenta', r.d.ok && r.d.hechas === 0 && !movs(q.id).length, r.d);
+await estado(q.id, 'en-ruta'); r = await stock(q.id);
+ok('al salir a ruta descuenta de la bodega del camión', r.d.hechas === 1 && igual(neto(q.id), { '1/6': 6 }), [r.d, neto(q.id)]);
+let m0 = movs(q.id)[0];
+ok('la salida lleva factura, motivo y quién', m0.doc === '3702' && m0.motivo_id === 1 && m0.usuario === 'Martín' && /al salir a ruta/.test(m0.nota) && m0.medida === 'caja', m0);
+ok('devuelve los movimientos del pedido', r.d.movs.length === 1 && r.d.movs[0].bodega_id === 1);
+await estado(q.id, 'entregado'); r = await stock(q.id);
+ok('al entregar no descuenta de nuevo', r.d.ok && r.d.hechas === 0 && movs(q.id).length === 1);
+await estado(q.id, 'facturado'); r = await stock(q.id);
+ok('si vuelve a Por despachar, el stock vuelve', r.d.vueltas === 1 && igual(neto(q.id), {}), r.d);
+ok('la reversa apunta a su original', movs(q.id)[1].revierte_a === m0.id && movs(q.id)[1].tipo === 'entrada' && movs(q.id)[1].bodega_id === 1);
+await estado(q.id, 'entregado'); r = await stock(q.id);
+ok('y si sale otra vez, descuenta otra vez', r.d.hechas === 1 && igual(neto(q.id), { '1/6': 6 }), neto(q.id));
+q = de('Surf Bowls Infiernillo');                               // de Jessie, con bodega propia
+await estado(q.id, 'entregado'); r = await stock(q.id);
+ok('directo a Entregado también descuenta', r.d.hechas === 2, r.d);
+ok('sale de la bodega de quien lo entrega', igual(neto(q.id), { '3/6': 4, '3/5': 2 }), neto(q.id));
+q = de('Hostal Punta de Lobos');
+q.detalle = 'Balde Açaí Nativo 3,6 L (3,6 L) x10, Granola Zero 1 kg (1 kg) x2'; q.salida_bodegas = { 'granola zero 1 kg (1 kg)': 2 };
+await estado(q.id, 'en-ruta'); r = await stock(q.id);
+ok('la bodega elegida para un producto manda', igual(neto(q.id), { '3/4': 10, '2/7': 2 }), neto(q.id));
+q.reparto_id = null; q.salida_bodegas = null; r = await stock(q.id, { rehacer: true });
+ok('si cambia quién lo entrega, sale de la otra bodega', r.d.vueltas === 2 && r.d.hechas === 2 && igual(neto(q.id), { '1/4': 10, '1/7': 2 }), [r.d.vueltas, r.d.hechas, neto(q.id)]);
+q = de('Muestra Hotel Las Dunas'); q.estado = 'en-ruta'; r = await stock(q.id);
+ok('una muestra sale con su motivo y su guía', r.d.hechas === 1 && movs(q.id)[0].motivo_id === 2 && movs(q.id)[0].doc === 'Guía 812', movs(q.id));
+q = de('Degustación Feria Vitacura'); q.estado = 'entregado'; q.guia_num = '900'; r = await stock(q.id);
+ok('lo que no es venta usa la razón del pedido', r.d.hechas === 2 && movs(q.id).every(m => m.motivo_id === 2), r.d);
+
+console.log('Cuando no se puede descontar');
+q = de('Gimnasio Tagua'); q.estado = 'entregado-sin-facturar'; r = await stock(q.id);
+ok('una venta sin factura espera su factura', r.status === 200 && r.d.ok === false && /factura/.test(r.d.motivo) && !movs(q.id).length, r.d);
+q.factura_num = '3800'; q.estado = 'entregado'; r = await stock(q.id);
+ok('con la factura, descuenta', r.d.hechas === 2);
+q = de('Cafetería Volcán'); q.estado = 'en-ruta'; q.detalle += ', Cosa Inventada (1 kg) x3'; r = await stock(q.id);
+ok('un producto que no calza: todo o nada, y dice cuál', !r.d.ok && /Cosa Inventada/.test(r.d.motivo) && !movs(q.id).length, r.d);
+q = de('Traslado · Almafrigo → Bodega Pichilemu'); q.estado = 'entregado'; r = await stock(q.id);
+ok('un traslado no descuenta por aquí', r.d.ok && r.d.hechas === 0 && !movs(q.id).length);
+q = de('Buscar etiquetas en la imprenta'); q.estado = 'entregado'; r = await stock(q.id);
+ok('una tarea no descuenta', r.d.ok && !movs(q.id).length);
+nueva(); db.tablas.bod_config.push({ clave: 'corte_pedidos', valor: new Date().toISOString() });
+q = de('Mercado Verde'); q.estado = 'entregado'; r = await stock(q.id);
+ok('lo anterior al corte no descuenta', r.d.ok && r.d.hechas === 0 && !movs(q.id).length, r.d);
+nueva(); q = de('Mercado Verde'); q.estado = 'en-ruta'; q.devuelto_tipo = 'no-entregado'; r = await stock(q.id);
+ok('lo devuelto lo decide la oficina', r.d.ok && r.d.hechas === 0);
+r = await stock(99999); ok('un pedido que no existe', r.status === 200 && !r.d.ok);
+
+console.log('Quién puede y dobles descuentos');
+nueva(); q = de('Mercado Verde'); q.estado = 'en-ruta';
+ok('sin clave no', (await stock(q.id, {}, {})).status === 401 && (await anular(q.id, {}, {})).status === 401);
+ok('producción no', (await stock(q.id, {}, { token: 'produccion-de-prueba' })).status === 401);
+ok('el encargado de bodega sí mueve stock', (await stock(q.id, {}, B)).d.hechas === 1);
+ok('pero no anula', (await anular(q.id, {}, B)).status === 403 && q.estado === 'en-ruta');
+const vieja = { fecha: dia(0), tipo: 'salida', producto_id: 6, bodega_id: 1, cantidad: 6, medida: 'caja', motivo_id: 1, doc: '3702', pedido_id: q.id, nota: 'Pedido #1 · al entregar' };
+r = await llamar('POST', '/supabase/bod_movimientos', { ...A, cuerpo: [vieja] });
+ok('una página abierta desde antes no descuenta dos veces', r.status === 409 && /Recarga/.test(r.d.error) && movs(q.id).length === 1, r);
+r = await llamar('POST', '/supabase/bod_movimientos', { ...A, cuerpo: [{ ...vieja, cantidad: 1, nota: 'Pedido #1 · cambio en el pedido' }] });
+ok('sumar un producto al pedido sí se puede', r.status === 201);
+r = await llamar('POST', '/supabase/bod_movimientos', { ...A, cuerpo: [{ ...vieja, pedido_id: null }] });
+ok('un movimiento sin pedido pasa como siempre', r.status === 201);
+db.sinFunciones = true;
+r = await anular(q.id); ok('sin el SQL de la v81 dice qué falta', r.status === 503 && /v81/.test(r.d.error), r);
+db.sinFunciones = false;
+
+console.log('Anular');
+r = await anular(q.id, { razon: '  ' }); ok('sin razón no se anula', r.status === 400 && /razón/.test(r.d.error) && q.estado === 'en-ruta', r);
+r = await anular(q.id, { detalle: 'Cerró el local', nota_credito: '88' });
+ok('anula y devuelve el stock', r.status === 200 && r.d.devueltos === 2 && igual(neto(q.id), {}), [r, neto(q.id)]);
+ok('guarda razón, detalle, quién, cuándo y nota de crédito', q.estado === 'anulado' && q.anulado_razon === 'Cliente canceló' && q.anulado_detalle === 'Cerró el local' && q.anulado_por === 'Mariela' && q.nota_credito === '88' && q.anulado_desde === 'en-ruta' && !!q.anulado_en, q);
+r = await anular(q.id); ok('dos veces no', r.status === 409 && /ya estaba anulado/.test(r.d.error) && movs(q.id).length === 4, r);
+q = de('Bowl Lab'); r = await anular(q.id, { razon: 'Pedido duplicado' });
+ok('uno que no había descontado no mueve bodega', r.d.devueltos === 0 && !movs(q.id).length && q.estado === 'anulado');
+r = await llamar('PATCH', `/supabase/pedidos?id=eq.${q.id}`, { ...A, cuerpo: { factura_num: '1', estado: 'facturado' } });
+ok('una página vieja no lo revive', r.status === 400 && q.estado === 'anulado', r);
+r = await llamar('PATCH', `/supabase/pedidos?id=eq.${q.id}`, { ...B, cuerpo: { estado: 'en-ruta' } });
+ok('el encargado de bodega tampoco', r.status === 400 && q.estado === 'anulado');
+ok('en el portal no se puede mandar un pedido anulado', (await llamar('POST', '/supabase/pedidos', { cuerpo: { emp: 'X', detalle: 'Y x1', estado: 'anulado', anulado_razon: 'z' } })).status === 201 && de('X').estado !== 'anulado' && !de('X').anulado_razon);
+
+console.log('Repartidores');
+nueva(); q = de('Surf Bowls Infiernillo');
+r = await rep(COD.jessie, 'mover', { id: q.id, a: 'ruta' });
+ok('en ruta desde su link descuenta su bodega', r.status === 200 && igual(neto(q.id), { '3/6': 4, '3/5': 2 }) && movs(q.id)[0].usuario === 'Jessie', [r, neto(q.id)]);
+await rep(COD.jessie, 'mover', { id: q.id, a: 'entregado' }); ok('entregar no repite', movs(q.id).length === 2);
+await rep(COD.jessie, 'mover', { id: q.id, a: 'despachar' }); ok('si lo devuelve, el stock vuelve', igual(neto(q.id), {}));
+await rep(COD.jessie, 'mover', { id: q.id, a: 'ruta' }); ok('y sale de nuevo', igual(neto(q.id), { '3/6': 4, '3/5': 2 }));
+await anular(q.id, { razon: 'Sin stock' });
+r = await rep(COD.jessie, 'ver');
+ok('en su link deja de estar y le avisa', !r.d.pedidos.some(p => p.id === q.id) && r.d.anulados.length === 1 && r.d.anulados[0].cliente === 'Surf Bowls Infiernillo' && !JSON.stringify(r.d.anulados).includes('Sin stock'), r.d.anulados);
+ok('a otra persona no le aparece', !(await rep(COD.gabriela, 'ver')).d.anulados.length);
+r = await rep(COD.jessie, 'mover', { id: q.id, a: 'entregado' }); ok('no lo puede entregar', r.status === 409 && /anuló/.test(r.d.error), r);
+q = de('Kiosko El Faro'); await anular(q.id); ok('un entregado que se anula no le avisa', (await rep(COD.jessie, 'ver')).d.anulados.length === 1);
+q = de('Hostal Punta de Lobos'); q.detalle = 'Nada Conocido (x) x1'; r = await rep(COD.jessie, 'mover', { id: q.id, a: 'ruta' });
+ok('si no calza, igual lo puede mover', r.status === 200 && q.estado === 'en-ruta' && !movs(q.id).length);
+db.sinFunciones = true; q = de('La Terraza del Mar'); r = await rep(COD.jessie, 'mover', { id: q.id, a: 'entregado' });
+ok('sin el SQL nuevo, los repartos siguen funcionando', r.status === 200 && q.estado === 'entregado'); db.sinFunciones = false;
 
 console.log(`\n${bien} bien · ${mal.length} mal`);
 process.exit(mal.length ? 1 : 0);
