@@ -2,14 +2,17 @@
 
 | Archivo | Quién lo usa | Para qué |
 | --- | --- | --- |
-| index.html | Clientes | Portal de pedidos: cliente nuevo o «ya tengo mis datos» (RUT), perfil con direcciones de despacho. Con `?pichilemu=<código>`, el link de una vendedora |
-| admin.html | Oficina | Pedidos, rutas, clientes, producción y qué se puede pedir en el portal (Portal) |
+| index.html | Clientes | Portal de pedidos: cliente nuevo o «ya tengo mis datos» (RUT), perfil con direcciones de despacho. Con `?l=<código>`, un link de compra con su propio catálogo (los antiguos `?pichilemu=<código>` siguen sirviendo) |
+| repartos.html | Quien reparte una zona | Sus pedidos, desde el celular: en ruta, entregado y de vuelta. Se abre con su link privado, `repartos.html#<código>` |
+| admin.html | Oficina | Pedidos, rutas, clientes, producción, qué se puede pedir en cada link (Portal) y quién reparte cada zona (Repartos) |
 | bodega.html | Oficina | Stock, movimientos, conteos y configuración (incluido el portal de clientes) |
 | compras.html, maquinas.html, kpi.html, planner.html | Oficina | Compras, máquinas, indicadores, planificador |
-| bodeguero.html | Encargado de bodega | Rutas y stock desde el celular |
+| bodeguero.html | Encargado de bodega | Rutas y stock desde el celular. Carga solo lo que tiene factura o guía |
 | produccion.html | Sala de producción | Lotes y materia prima |
 | worker.js | Cloudflare | La única puerta a Supabase: permisos de cada clave y stock del portal |
 | sql/ | Supabase | Cambios a la base, en orden de versión |
-| pruebas/ | — | `npm test` (Worker) y `npm run test:pantallas` (navegador, requiere Playwright) |
+| pruebas/ | — | `npm run test:v79` (Worker) y `npm run test:pantallas-v79` (navegador, requiere Playwright). Usan una base inventada: no tocan la real |
+
+El menú lateral es el mismo bloque en las seis pantallas de oficina (entre «MENÚ COMÚN» y «fin del menú común»): si cambias uno, cópialo a todos. `node pruebas/prueba_menu.mjs` avisa si quedó distinto.
 
 Los cambios de cada versión están en `CAMBIOS-vNN.md`.

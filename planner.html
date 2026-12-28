@@ -42,18 +42,7 @@ body{font-family:'Nunito',sans-serif;background:#f0eaf8;color:var(--text);min-he
 .as{background:var(--vl);color:var(--vd)}
 .ai{background:var(--mora-xl);color:var(--mora-d)}
 
-/* ══ NAV (idéntico al panel) ══ */
-nav{background:var(--mora);display:flex;align-items:center;justify-content:space-between;
-  padding:0 20px;position:sticky;top:0;z-index:40;box-shadow:0 2px 12px rgba(74,31,122,.25)}
-.nlogo{font-family:'DM Serif Display',serif;font-size:20px;color:var(--am);letter-spacing:1px}
-.ntabs{display:flex;overflow-x:auto;-webkit-overflow-scrolling:touch}
-.tb{background:none;border:none;color:rgba(255,255,255,.5);padding:14px 15px;cursor:pointer;
-  font-size:13px;font-weight:800;border-bottom:2px solid transparent;font-family:'Nunito',sans-serif;white-space:nowrap}
-.tb.act{color:var(--am);border-bottom-color:var(--am);background:rgba(255,255,255,.06)}
-.tb:hover:not(.act){color:var(--white)}
-.nright{display:flex;align-items:center;gap:10px}
-.bout{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);color:var(--white);
-  padding:6px 14px;border-radius:20px;cursor:pointer;font-size:12px;font-weight:800;font-family:'Nunito',sans-serif}
+
 
 /* ══ ESTRUCTURA ══ */
 .wrap{padding:20px;max-width:1220px;margin:0 auto}
@@ -326,59 +315,82 @@ textarea{resize:vertical;min-height:60px}
   .wrap{padding:12px 10px}
   .fg{grid-template-columns:1fr}
   .pl-lbl{min-width:130px;font-size:13px}
-  .nlogo{display:none}
 }
 
-/* ══ BARRA DE MÓDULOS ══
-   Arriba SOLO se cambia de módulo. Las secciones de cada pantalla van en su
-   propia barra, abajo. Antes las dos cosas se veían igual y estaban en la
-   misma fila, así que no había forma de saber qué botón cambiaba de página y
-   cuál solo de vista.
+/* ══ MENÚ COMÚN (v79) ═══════════════════════════════════════════════════
+   UN solo menú en las seis pantallas de oficina: la barra lateral. En
+   pantallas de menos de 1000 px se guarda y se abre con ☰. Antes, en esas
+   pantallas se veían tres menús apilados (módulos, secciones y pestañas).
 
-   Los colores van sobre el morado del nav, que es el fondo en las cinco
-   pantallas. Un gris pensado para fondo claro acá no se lee. */
-.modbar{display:flex;gap:2px;overflow-x:auto;flex:1;min-width:0}
-.mod{background:none;border:none;padding:14px 14px;font-size:12px;font-weight:800;
-  color:rgba(255,255,255,.62);cursor:pointer;font-family:'Nunito',sans-serif;
-  white-space:nowrap;border-bottom:3px solid transparent}
-.mod:hover{color:#fff;background:rgba(255,255,255,.08)}
-/* El módulo actual no es un botón: es dónde estás. Por eso no responde al
-   cursor y se marca con el amarillo de la casa. */
-.mod.act{color:#fff;border-bottom-color:var(--am);cursor:default;
-  background:rgba(0,0,0,.16)}
-.mod.act:hover{background:rgba(0,0,0,.16)}
-@media(max-width:640px){ .mod{padding:12px 10px;font-size:11px} }
+   `.tabs-pag` es el único formato de pestañas dentro de una página.
 
-/* ══ BARRA LATERAL COMÚN (v63) ══════════════════════════════════════════
-   Igual en las seis pantallas de oficina. En pantallas de 1100 px o más
-   reemplaza a la barra de módulos de arriba; en el celular no aparece y se
-   navega como siempre. */
-.lat-comun{display:none}
-@media (min-width:1100px){
-  .lat-comun{display:flex;flex-direction:column;gap:1px;position:fixed;left:0;top:0;bottom:0;width:224px;
-    overflow-y:auto;background:#4a1f7a;color:#e9dcff;padding:14px 10px 12px;z-index:45;
-    font-family:'Nunito',sans-serif;box-shadow:2px 0 16px rgba(74,31,122,.18)}
-  .lat-comun .lat-logo{font-family:'DM Serif Display',serif;font-size:28px;line-height:1;color:#fff;padding:4px 10px 12px;text-decoration:none}
-  .lat-comun .lat-grupo{font-size:10.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#9b6fd4;padding:14px 10px 4px}
-  .lat-comun .lat-item{display:flex;align-items:center;gap:10px;min-height:34px;padding:0 10px;border-radius:10px;
-    font-weight:700;font-size:13.5px;color:#e9dcff;text-decoration:none;line-height:1.2}
-  .lat-comun .lat-item .ico{width:20px;text-align:center;flex:none}
-  .lat-comun .lat-item:hover{background:rgba(255,255,255,.09);color:#fff}
-  .lat-comun .lat-item.act{background:#fff;color:#4a1f7a;font-weight:900}
-  .lat-comun .lat-item:focus-visible{outline:3px solid #f5c842;outline-offset:2px}
-  .lat-comun .lat-pie{margin-top:auto;padding:14px 4px 0;border-top:1px solid rgba(255,255,255,.14);display:flex}
-  .lat-comun .lat-salir{flex:1;height:36px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:transparent;
-    color:#e9dcff;font-weight:800;font-size:13px;cursor:pointer;font-family:'Nunito',sans-serif}
-  .lat-comun .lat-salir:hover{background:rgba(255,255,255,.1);color:#fff}
-  #app.con-lateral{padding-left:224px}
-  #app.con-lateral > nav .modbar,#app.con-lateral > nav .nlogo{display:none}
-  #app.con-lateral > nav{justify-content:flex-end;min-height:48px}
-  /* Salir ya está abajo en la barra; si la cabecera queda vacía, se esconde */
-  #app.con-lateral > nav .bout{display:none}
-  #app.con-lateral > nav:not(:has(.chip,.btn)){display:none}
-  #app.con-lateral.sin-secbar .secbar{display:none}
-  body.lat-activa .action-bar{left:224px}
+   Este bloque es idéntico en admin, bodega, compras, kpi, maquinas y planner:
+   si cambias uno, cambia todos (pruebas/prueba_menu.mjs lo revisa). */
+.lat-comun{display:flex;flex-direction:column;gap:1px;position:fixed;left:0;top:0;bottom:0;width:216px;
+  overflow-y:auto;scrollbar-width:thin;scrollbar-color:#7d51b5 transparent;background:#4a1f7a;color:#e9dcff;padding:14px 10px 12px;z-index:60;
+  font-family:'Nunito',sans-serif;box-shadow:2px 0 16px rgba(74,31,122,.18)}
+.lat-comun .lat-logo{font-family:'DM Serif Display',serif;font-size:28px;line-height:1;color:#f5c842;padding:2px 10px 6px;text-decoration:none}
+.lat-comun .lat-grupo{font:800 11.5px 'Nunito',sans-serif;color:#b999e3;padding:12px 10px 4px;text-align:left}
+.lat-comun button.lat-grupo{display:flex;align-items:center;justify-content:space-between;border:0;background:none;cursor:pointer;
+  width:100%;min-height:36px;padding:8px 10px 4px;border-radius:10px}
+.lat-comun button.lat-grupo:hover{color:#fff}
+.lat-comun button.lat-grupo::after{content:'▾';font-size:13px;transition:transform .15s}
+.lat-comun button.lat-grupo[aria-expanded=false]::after{transform:rotate(-90deg)}
+.lat-comun .lat-item{display:flex;align-items:center;gap:10px;min-height:34px;padding:0 10px;border-radius:10px;
+  font-weight:700;font-size:13.5px;color:#e9dcff;text-decoration:none;line-height:1.2}
+.lat-comun .lat-item .ico{width:20px;text-align:center;flex:none}
+.lat-comun .lat-item .lat-n{margin-left:auto;background:#f5c842;color:#4a1f7a;border-radius:999px;padding:1px 7px;font-size:11.5px;font-weight:900}
+.lat-comun .lat-item:hover{background:rgba(255,255,255,.09);color:#fff}
+.lat-comun .lat-item.act{background:#fff;color:#4a1f7a;font-weight:900}
+.lat-comun :focus-visible{outline:3px solid #f5c842;outline-offset:-2px}
+.lat-comun .lat-pie{margin-top:auto;position:sticky;bottom:-12px;background:#4a1f7a;padding:10px 0 12px;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.lat-comun .lat-pie button,.lat-comun .lat-pie input{min-height:36px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:transparent;
+  color:#e9dcff;font:800 12.5px 'Nunito',sans-serif;cursor:pointer;padding:0 8px;min-width:0;width:100%}
+.lat-comun .lat-pie .lat-quien{grid-column:1/-1;border-color:transparent;text-align:left;padding:0 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lat-comun .lat-pie input{grid-column:1/-1;background:#fff;color:#1e1226;cursor:text}
+.lat-comun .lat-pie button:hover{background:rgba(255,255,255,.1);color:#fff}
+.top-comun{display:none}
+.lat-velo{display:none}
+#app.con-lateral{padding-left:216px}
+#app.con-lateral>.page,#app.con-lateral>.wrap{max-width:1240px}
+body.lat-activa .action-bar{left:216px}
+#app.con-lateral>.tabs-pag{margin:12px auto 14px;width:calc(100% - 40px);max-width:1200px}
+#app.con-lateral>.tabs-pag~.page{padding:0 20px 20px;margin:0 auto}
+#app.con-lateral>.tabs-pag~.wrap{padding-top:0}
+#toast:not(.show){opacity:0}
+.tabs-pag{display:flex;gap:2px;border-bottom:1px solid #e4daf0;margin:0 0 14px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.tabs-pag::-webkit-scrollbar{display:none}
+.tabs-pag>button{flex:none;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:0;border-bottom:3px solid transparent;
+  background:none;color:#5a4a6b;font:800 14px 'Nunito',sans-serif;white-space:nowrap;cursor:pointer}
+.tabs-pag>button:hover{color:#4a1f7a;border-bottom-color:#cfc0e3}
+.tabs-pag>button.act{color:#6b35b8;border-bottom-color:#6b35b8;font-weight:900}
+.tabs-pag>button:focus-visible{outline:3px solid #9b6fd4;outline-offset:-3px}
+.tabs-pag .cnt{min-width:24px;height:22px;padding:0 7px;border-radius:999px;display:grid;place-items:center;font-size:12px;font-weight:900;background:#e7def3;color:#5a4a6b}
+.tabs-pag .cnt:empty{display:none}
+.tabs-pag>button.act .cnt{background:#6b35b8;color:#fff}
+.ayuda{margin:0 0 12px;font-size:13px;color:#4a1f7a}
+.ayuda summary{cursor:pointer;font-weight:800;color:#6b35b8;padding:4px 0;width:max-content;max-width:100%}
+.ayuda>div{background:#f0e6ff;border-radius:8px;padding:10px 14px;font-weight:700;line-height:1.55;margin-top:4px}
+@media (max-width:999px){
+  .lat-comun{width:264px;transform:translateX(-102%);visibility:hidden;transition:transform .18s ease,visibility 0s .18s}
+  .lat-comun .lat-item{min-height:44px;font-size:15px}
+  .lat-comun .lat-pie button,.lat-comun .lat-pie input{min-height:44px}
+  body.lat-abierta .lat-comun{transform:none;visibility:visible;transition:transform .18s ease}
+  body.lat-abierta{overflow:hidden}
+  body.lat-abierta .lat-velo{display:block;position:fixed;inset:0;z-index:59;background:rgba(30,18,38,.45);border:0;width:100%;height:100%}
+  #app.con-lateral{padding-left:0}
+  #app.con-lateral>.tabs-pag{margin-top:4px}
+  body.lat-activa .action-bar{left:0}
+  .top-comun{display:flex;align-items:center;gap:6px;position:sticky;top:0;z-index:40;background:#4a1f7a;color:#fff;height:52px;padding:0 8px;
+    font-family:'Nunito',sans-serif}
+  .top-comun b{flex:1;min-width:0;font-size:16.5px;font-weight:900;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .top-comun button{width:44px;height:44px;border:0;border-radius:10px;background:none;color:#fff;font-size:20px;cursor:pointer}
+  .top-comun button:hover{background:rgba(255,255,255,.12)}
+  .top-comun button:focus-visible{outline:3px solid #f5c842;outline-offset:-3px}
 }
+@media (prefers-reduced-motion:reduce){.lat-comun,.lat-comun *{transition:none!important}}
+@media print{.lat-comun,.top-comun,.lat-velo{display:none!important}#app.con-lateral{padding-left:0!important}}
+/* ══ fin del menú común ══ */
 </style>
 </head>
 <body>
@@ -399,97 +411,150 @@ textarea{resize:vertical;min-height:60px}
 <!-- ══ APP ══ -->
 <div id="app" style="display:none">
 
-  <!-- ══ BARRA LATERAL COMÚN (v63) ══
-       La misma en las seis pantallas de oficina: si cambias una, cambia
-       todas. Cada ítem apunta a archivo.html#sección; los archivos no se
-       juntaron, así que el riesgo de romper algo es bajo. -->
-  <aside class="lat-comun" id="lat-comun" aria-label="Navegación de oficina"></aside>
+  <!-- ══ MENÚ COMÚN (v79) ══
+       El mismo en las seis pantallas de oficina: si cambias uno, cambia
+       todos. Cada ítem apunta a archivo.html#sección. -->
+  <header class="top-comun" id="top-comun"></header>
+  <aside class="lat-comun" id="lat-comun" aria-label="Menú"></aside>
+  <button class="lat-velo" id="lat-velo" type="button" aria-label="Cerrar el menú" tabindex="-1"></button>
   <script>
-  (function barraLateralComun() {
+  (function menuComun() {
+    // En el orden del trabajo: lo del día arriba, lo que se mira de vez en
+    // cuando al final y plegado.
     const GRUPOS = [
-      ['Operación', [
-        ['📋', 'Pedidos',     'admin.html',  'pedidos'],
-        ['🚚', 'Rutas',       'admin.html',  'rutas'],
-        ['🛍️', 'Portal de clientes', 'admin.html', 'portal'],
-        ['🏭', 'Producción',  'admin.html',  'produccion']]],
-      ['Inventario', [
-        ['📦', 'Stock',                'bodega.html', 'panorama'],
-        ['📖', 'Movimientos',          'bodega.html', 'movimientos'],
-        ['🔁', 'Traslados',            'bodega.html', 'traslados'],
-        ['🔢', 'Conteos',              'bodega.html', 'conteo'],
-        ['🧾', 'Cuadratura de ventas', 'bodega.html', 'ventas'],
-        ['🛒', 'Compras',              'compras.html', '']]],
-      ['Clientes y equipos', [
-        ['👥', 'Clientes', 'admin.html',    'clientes'],
-        ['🔧', 'Máquinas', 'maquinas.html', '']]],
-      ['Análisis', [
-        ['📊', 'Indicadores', 'kpi.html',     ''],
-        ['📅', 'Planner',     'planner.html', '']]],
-      ['Configuración', [
-        ['🗺️', 'Zonas y comunas',     'admin.html',  'zonas'],
-        ['⚙️', 'Bodegas y productos', 'bodega.html', 'maestros'],
-        ['🩺', 'Diagnóstico',         'bodega.html', 'diag']]]
+      ['Día a día', [
+        ['📋', 'Pedidos',            'admin.html',    'pedidos'],
+        ['🚚', 'Rutas',              'admin.html',    'rutas'],
+        ['🛵', 'Repartos por zona',  'admin.html',    'repartos'],
+        ['🏭', 'Producción',         'admin.html',    'produccion']]],
+      ['Bodega', [
+        ['📦', 'Stock',              'bodega.html',   'panorama'],
+        ['🔁', 'Traslados',          'bodega.html',   'traslados'],
+        ['📖', 'Movimientos',        'bodega.html',   'movimientos'],
+        ['🔢', 'Conteos',            'bodega.html',   'conteo'],
+        ['🛒', 'Compras',            'compras.html',  '']]],
+      ['Clientes', [
+        ['🛍️', 'Portal de clientes', 'admin.html',    'portal'],
+        ['👥', 'Directorio',         'admin.html',    'clientes'],
+        ['🔧', 'Máquinas',           'maquinas.html', '']]],
+      ['Análisis y ajustes', [
+        ['📊', 'Indicadores',          'kpi.html',     ''],
+        ['🧾', 'Cuadratura de ventas', 'bodega.html',  'ventas'],
+        ['📅', 'Planner',              'planner.html', ''],
+        ['🗺️', 'Zonas y comunas',      'admin.html',   'zonas'],
+        ['⚙️', 'Bodegas y productos',  'bodega.html',  'maestros'],
+        ['🩺', 'Diagnóstico',          'bodega.html',  'diag']], true]
     ];
-    // Secciones que no tienen ítem propio y se marcan en su ítem padre.
-    const PADRE = { nuevo: 'pedidos' };
+    // Secciones sin ítem propio: se marcan en su ítem padre.
+    const PADRE = { nuevo: 'pedidos' }, TITULO = { nuevo: 'Nuevo pedido' };
     const POR_OMISION = { 'admin.html': 'pedidos', 'bodega.html': 'panorama' };
     const archivo = (decodeURIComponent(location.pathname.split('/').pop()) || 'admin.html').toLowerCase();
     const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const guarda = {
+      leer(k) { try { return localStorage.getItem(k) || ''; } catch (_) { return ''; } },
+      poner(k, v) { try { localStorage.setItem(k, v); } catch (_) {} }
+    };
+    const lat = document.getElementById('lat-comun'), top = document.getElementById('top-comun'), app = document.getElementById('app');
 
-    const lat = document.getElementById('lat-comun');
     lat.innerHTML = '<a class="lat-logo" href="admin.html#pedidos">nativo</a>' +
-      GRUPOS.map(([g, items]) => '<div class="lat-grupo">' + esc(g) + '</div>' +
-        items.map(([ico, nom, arch, sec]) =>
-          '<a class="lat-item" href="' + arch + (sec ? '#' + sec : '') + '" data-arch="' + arch +
-          '" data-sec="' + sec + '"><span class="ico" aria-hidden="true">' + ico + '</span>' + esc(nom) + '</a>'
-        ).join('')).join('') +
-      '<div class="lat-pie"><button class="lat-salir" type="button">Salir</button></div>';
+      GRUPOS.map(([g, items, plegable]) => {
+        const lista = items.map(([ico, nom, arch, sec]) =>
+          '<a class="lat-item" href="' + arch + (sec ? '#' + sec : '') + '" title="' + esc(nom) + '" data-arch="' + arch + '" data-sec="' + sec +
+          '" data-nom="' + esc(nom) + '"><span class="ico" aria-hidden="true">' + ico + '</span><span class="lat-t">' + esc(nom) + '</span></a>').join('');
+        return plegable
+          ? '<button class="lat-grupo" type="button" id="lat-mas" aria-expanded="false" aria-controls="lat-mas-l">' + esc(g) + '</button><div id="lat-mas-l" hidden>' + lista + '</div>'
+          : '<div class="lat-grupo">' + esc(g) + '</div>' + lista;
+      }).join('') +
+      '<div class="lat-pie"><button class="lat-quien" type="button" title="Con este nombre se firma lo que anotas"></button>' +
+      '<button class="lat-act" type="button">Actualizar</button><button class="lat-salir" type="button">Salir</button></div>';
+    top.innerHTML = '<button type="button" id="top-menu" aria-label="Abrir el menú" aria-controls="lat-comun" aria-expanded="false">☰</button>' +
+      '<b id="top-tit"></b><button type="button" id="top-act" aria-label="Actualizar">↻</button>';
+
+    // ── abrir y cerrar (pantallas angostas) ──
+    const boton = document.getElementById('top-menu');
+    function abrir(ver) {
+      document.body.classList.toggle('lat-abierta', ver);
+      boton.setAttribute('aria-expanded', String(ver));
+      if (ver) (lat.querySelector('.lat-item.act') || lat.querySelector('.lat-item')).focus();
+    }
+    boton.addEventListener('click', () => abrir(true));
+    document.getElementById('lat-velo').addEventListener('click', () => abrir(false));
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && document.body.classList.contains('lat-abierta')) { e.stopPropagation(); abrir(false); boton.focus(); }
+    }, true);
+
+    // ── el grupo plegado recuerda cómo se dejó ──
+    const mas = document.getElementById('lat-mas'), masL = document.getElementById('lat-mas-l');
+    function plegar(abierto) { mas.setAttribute('aria-expanded', String(abierto)); masL.hidden = !abierto; }
+    plegar(guarda.leer('nativo_menu_mas') === '1');
+    mas.addEventListener('click', () => { const a = masL.hidden; plegar(a); guarda.poner('nativo_menu_mas', a ? '1' : '0'); });
 
     // Marca el ítem de la pantalla y sección en que uno está.
     window.marcarLateral = function (sec) {
       const s = PADRE[sec] || sec || '';
+      let nombre = '';
       lat.querySelectorAll('.lat-item').forEach(a => {
-        const act = a.dataset.arch === archivo && (a.dataset.sec === s || (!a.dataset.sec && !s) ||
-          (!a.dataset.sec && !POR_OMISION[archivo]));
+        const act = a.dataset.arch === archivo && (a.dataset.sec === s || (!a.dataset.sec && !POR_OMISION[archivo]));
         a.classList.toggle('act', act);
-        if (act) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+        if (act) { a.setAttribute('aria-current', 'page'); nombre = a.dataset.nom; if (masL.contains(a)) plegar(true); }
+        else a.removeAttribute('aria-current');
       });
+      document.getElementById('top-tit').textContent = TITULO[sec] || nombre;
+      const act = lat.querySelector('.lat-item.act'), pie = lat.querySelector('.lat-pie');
+      if (act && act.offsetTop + act.offsetHeight > lat.scrollTop + lat.clientHeight - pie.offsetHeight) lat.scrollTop = act.offsetTop - 120;
     };
+    // Un número al lado de un ítem: lo pendiente. Cero lo quita.
+    window.contarLateral = function (sec, n) {
+      const a = lat.querySelector('.lat-item[data-sec="' + sec + '"]');
+      if (!a) return;
+      const v = a.querySelector('.lat-n');
+      if (v) v.remove();
+      if (n) a.insertAdjacentHTML('beforeend', '<span class="lat-n">' + Number(n) + '</span>');
+    };
+
+    // ── quién está usando el panel: uno solo para todas las pantallas ──
+    const QUIEN = 'nativo_bodega_quien';
+    if (!guarda.leer(QUIEN)) guarda.poner(QUIEN, guarda.leer('nativo_compras_quien') || guarda.leer('nativo_maq_quien'));
+    window.pintarQuienLateral = function () {
+      lat.querySelector('.lat-quien').textContent = '👤 ' + (guarda.leer(QUIEN) || 'Poner mi nombre');
+    };
+    lat.querySelector('.lat-quien').addEventListener('click', e => {
+      const b = e.currentTarget, i = document.createElement('input');
+      i.value = guarda.leer(QUIEN); i.maxLength = 40; i.placeholder = 'Tu nombre'; i.setAttribute('aria-label', 'Tu nombre');
+      b.hidden = true; b.style.display = 'none'; b.after(i); i.focus(); i.select();
+      let listo = false;
+      const fin = ok => {
+        if (listo) return; listo = true;
+        if (ok) { guarda.poner(QUIEN, i.value.trim().slice(0, 40)); if (typeof window.quienCambio === 'function') window.quienCambio(guarda.leer(QUIEN)); }
+        i.remove(); b.hidden = false; b.style.display = ''; window.pintarQuienLateral();
+      };
+      i.addEventListener('keydown', ev => { if (ev.key === 'Enter') fin(true); if (ev.key === 'Escape') { ev.stopPropagation(); fin(false); } });
+      i.addEventListener('blur', () => fin(true));
+    });
+
+    const refrescar = () => { if (typeof window.actualizarPantalla === 'function') window.actualizarPantalla(); };
+    document.getElementById('top-act').addEventListener('click', refrescar);
+    lat.querySelector('.lat-act').addEventListener('click', () => { abrir(false); refrescar(); });
+    lat.querySelector('.lat-salir').addEventListener('click', () => { abrir(false); if (typeof salir === 'function') salir(); });
 
     // Dentro de la misma pantalla no se recarga: se cambia de sección.
     lat.addEventListener('click', e => {
-      const sal = e.target.closest('.lat-salir');
-      if (sal) { if (typeof salir === 'function') salir(); return; }
-      const a = e.target.closest('.lat-item');
-      if (!a || a.dataset.arch !== archivo || !a.dataset.sec) return;
-      if (typeof window.irSeccionLateral === 'function') {
+      const a = e.target.closest('.lat-item, .lat-logo');
+      if (!a) return;
+      const sec = a.dataset.sec || (a.classList.contains('lat-logo') ? 'pedidos' : '');
+      if ((a.dataset.arch || 'admin.html') === archivo && sec && typeof window.irSeccionLateral === 'function') {
         e.preventDefault();
-        window.irSeccionLateral(a.dataset.sec);
+        window.irSeccionLateral(sec);
       }
+      abrir(false);
     });
 
-    const app = document.getElementById('app');
     app.classList.add('con-lateral');
-    // Admin y bodega tienen todas sus secciones en la barra: su fila de
-    // secciones sobra en pantalla ancha. Las demás la conservan.
-    if (POR_OMISION[archivo]) app.classList.add('sin-secbar');
     document.body.classList.add('lat-activa');
-    const h = (location.hash || '').slice(1);
-    window.marcarLateral(h || POR_OMISION[archivo] || '');
+    window.pintarQuienLateral();
+    window.marcarLateral((location.hash || '').slice(1) || POR_OMISION[archivo] || '');
   })();
   </script>
-  <nav>
-    <div class="modbar">
-      <button class="mod" onclick="location.href='admin.html#pedidos'">📋 Pedidos</button>
-      <button class="mod" onclick="location.href='bodega.html'">📦 Bodega</button>
-      <button class="mod" onclick="location.href='compras.html'">🛒 Compras</button>
-      <button class="mod" onclick="location.href='maquinas.html'">🔧 Máquinas</button>
-      <button class="mod" onclick="location.href='kpi.html'">📊 Indicadores</button>
-      <button class="mod act" aria-current="page">📅 Planner</button>
-    </div>
-    <div class="nlogo">nativo</div>
-    <div class="nright"><button class="bout" onclick="salir()">Salir</button></div>
-  </nav>
 
   <div class="wrap">
     <div class="card">
@@ -500,8 +565,6 @@ textarea{resize:vertical;min-height:60px}
         <button class="btn bam2 bsm" onclick="plAbrirPerfil(null)">＋ Nueva persona</button>
         <button class="btn bol bsm"  id="pl-beditar" title="Editar los datos y la jornada de esta persona" onclick="plAbrirPerfil(plActual())">Editar</button>
         <button class="btn bdng bsm" id="pl-bborrar" title="Elimina esta persona y todas sus tareas" onclick="plBorrarPerfil()">Eliminar planner</button>
-        <div class="crece"></div>
-        <button class="btn bol bsm" onclick="plCargar()">🔄 Actualizar</button>
       </div>
       <div id="pl-alert"></div>
       <div id="pl-cuerpo"></div>
@@ -699,6 +762,9 @@ function entrar() {
     entrar();
   } catch (_) {}
 })();
+
+// Lo llama «Actualizar» del menú.
+window.actualizarPantalla = () => plCargar();
 
 function salir() {
   TOKEN = '';

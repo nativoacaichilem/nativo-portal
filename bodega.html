@@ -43,18 +43,7 @@ body{font-family:'Nunito',sans-serif;background:#f0eaf8;color:var(--text);min-he
 .ai{background:var(--mora-xl);color:var(--mora-d)}
 .aw{background:var(--nl);color:var(--nd)}
 
-/* ══ NAV (idéntico al panel) ══ */
-nav{background:var(--mora);display:flex;align-items:center;justify-content:space-between;
-  padding:0 20px;position:sticky;top:0;z-index:40;box-shadow:0 2px 12px rgba(74,31,122,.25)}
-.nlogo{font-family:'DM Serif Display',serif;font-size:20px;color:var(--am);letter-spacing:1px}
-.ntabs{display:flex;overflow-x:auto}
-.tb{background:none;border:none;color:rgba(255,255,255,.5);padding:14px 15px;cursor:pointer;
-  font-size:13px;font-weight:800;border-bottom:2px solid transparent;font-family:'Nunito',sans-serif;white-space:nowrap}
-.tb.act{color:var(--am);border-bottom-color:var(--am);background:rgba(255,255,255,.06)}
-.tb:hover:not(.act){color:var(--white)}
-.nright{display:flex;align-items:center;gap:10px}
-.bout{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);color:var(--white);
-  padding:6px 14px;border-radius:20px;cursor:pointer;font-size:12px;font-weight:800;font-family:'Nunito',sans-serif}
+
 
 /* ══ ESTRUCTURA ══ */
 .wrap{padding:20px;max-width:1320px;margin:0 auto}
@@ -98,7 +87,7 @@ input[type=checkbox]{width:16px;height:16px;cursor:pointer;accent-color:var(--mo
 /* ══ SEGMENTOS ══ */
 /* Las secciones de bodega usaban su propio estilo —un control segmentado— y
    por eso se veían distintas de las de las otras pantallas. Ahora usan la
-   barra común .secbar/.sec, definida más abajo. */
+   barra lateral común. */
 
 /* ══ KPI ══ */
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
@@ -140,6 +129,8 @@ tbody tr:hover td{background:#faf6ff}
 .tr-cab{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .tr-cab b{font-size:15px}
 .tr-sub{font-size:12.5px;color:var(--textl);font-weight:700;margin:3px 0 8px}
+.tr-guia{display:flex;align-items:center;gap:10px;margin:0 0 8px;text-transform:none;letter-spacing:0;font-size:13px}
+.tr-guia input{width:150px}
 .tr-tabla td{padding:5px 6px}
 .tr-tabla input{width:80px;padding:5px 7px;border:1.5px solid var(--crema-d);border-radius:7px;font:700 13px 'Nunito',sans-serif;text-align:right}
 .tr-acc{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
@@ -293,45 +284,11 @@ tbody tr:hover td{background:#faf6ff}
   *{transition:none!important;animation:none!important}
 }
 @media print{
-  nav,.acc,.fb,.btn,#toast{display:none!important}
+  .acc,.fb,.btn,#toast{display:none!important}
   body{background:#fff}
   .card{box-shadow:none;border:1px solid #ddd;break-inside:avoid}
 }
-/* ══ BARRA DE MÓDULOS ══
-   Arriba SOLO se cambia de módulo. Las secciones de cada pantalla van en su
-   propia barra, abajo. Antes las dos cosas se veían igual y estaban en la
-   misma fila, así que no había forma de saber qué botón cambiaba de página y
-   cuál solo de vista.
-
-   Los colores van sobre el morado del nav, que es el fondo en las cinco
-   pantallas. Un gris pensado para fondo claro acá no se lee. */
-.modbar{display:flex;gap:2px;overflow-x:auto;flex:1;min-width:0}
-.mod{background:none;border:none;padding:14px 14px;font-size:12px;font-weight:800;
-  color:rgba(255,255,255,.62);cursor:pointer;font-family:'Nunito',sans-serif;
-  white-space:nowrap;border-bottom:3px solid transparent}
-.mod:hover{color:#fff;background:rgba(255,255,255,.08)}
-/* El módulo actual no es un botón: es dónde estás. Por eso no responde al
-   cursor y se marca con el amarillo de la casa. */
-.mod.act{color:#fff;border-bottom-color:var(--am);cursor:default;
-  background:rgba(0,0,0,.16)}
-.mod.act:hover{background:rgba(0,0,0,.16)}
-@media(max-width:640px){ .mod{padding:12px 10px;font-size:11px} }
-
-/* ══ BARRA DE SECCIONES ══
-   Las vistas DENTRO de esta pantalla. Se ve distinta de la barra de módulos a
-   propósito: píldoras sobre fondo claro, en vez de solapas sobre el morado.
-   Son dos cosas diferentes y tienen que parecerlo. */
-.secbar{display:flex;gap:6px;overflow-x:auto;flex-wrap:wrap}
-.sec{background:var(--white);border:1.5px solid var(--crema-d);border-radius:20px;
-  padding:8px 15px;font-size:12px;font-weight:800;color:var(--textl);cursor:pointer;
-  font-family:'Nunito',sans-serif;white-space:nowrap}
-.sec:hover{border-color:var(--mora-l);color:var(--mora-d)}
-.sec.act{background:var(--mora);border-color:var(--mora);color:#fff}
-@media(max-width:640px){ .sec{padding:7px 12px;font-size:11px} }
-
-/* Control segmentado. Las SECCIONES de bodega lo usaban y pasaron a la barra
-   común .secbar/.sec, para verse igual que en las otras pantallas. El estilo
-   se conserva porque hay otro grupo que sí lo usa y para el que es el
+/* Control segmentado. El estilo se conserva porque hay otro grupo que sí lo usa y para el que es el
    correcto: el selector "Todo / Congelados / El resto" de la matriz. Ese no
    navega a ninguna parte, filtra lo que ya está en pantalla, y un control
    segmentado dice eso mejor que unas píldoras iguales a las de navegación. */
@@ -341,36 +298,80 @@ tbody tr:hover td{background:#faf6ff}
 .segs button[aria-pressed=true]{background:var(--white);color:var(--mora-d);
   box-shadow:0 1px 3px rgba(107,53,184,.18)}
 
-/* ══ BARRA LATERAL COMÚN (v63) ══════════════════════════════════════════
-   Igual en las seis pantallas de oficina. En pantallas de 1100 px o más
-   reemplaza a la barra de módulos de arriba; en el celular no aparece y se
-   navega como siempre. */
-.lat-comun{display:none}
-@media (min-width:1100px){
-  .lat-comun{display:flex;flex-direction:column;gap:1px;position:fixed;left:0;top:0;bottom:0;width:224px;
-    overflow-y:auto;background:#4a1f7a;color:#e9dcff;padding:14px 10px 12px;z-index:45;
-    font-family:'Nunito',sans-serif;box-shadow:2px 0 16px rgba(74,31,122,.18)}
-  .lat-comun .lat-logo{font-family:'DM Serif Display',serif;font-size:28px;line-height:1;color:#fff;padding:4px 10px 12px;text-decoration:none}
-  .lat-comun .lat-grupo{font-size:10.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#9b6fd4;padding:14px 10px 4px}
-  .lat-comun .lat-item{display:flex;align-items:center;gap:10px;min-height:34px;padding:0 10px;border-radius:10px;
-    font-weight:700;font-size:13.5px;color:#e9dcff;text-decoration:none;line-height:1.2}
-  .lat-comun .lat-item .ico{width:20px;text-align:center;flex:none}
-  .lat-comun .lat-item:hover{background:rgba(255,255,255,.09);color:#fff}
-  .lat-comun .lat-item.act{background:#fff;color:#4a1f7a;font-weight:900}
-  .lat-comun .lat-item:focus-visible{outline:3px solid #f5c842;outline-offset:2px}
-  .lat-comun .lat-pie{margin-top:auto;padding:14px 4px 0;border-top:1px solid rgba(255,255,255,.14);display:flex}
-  .lat-comun .lat-salir{flex:1;height:36px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:transparent;
-    color:#e9dcff;font-weight:800;font-size:13px;cursor:pointer;font-family:'Nunito',sans-serif}
-  .lat-comun .lat-salir:hover{background:rgba(255,255,255,.1);color:#fff}
-  #app.con-lateral{padding-left:224px}
-  #app.con-lateral > nav .modbar,#app.con-lateral > nav .nlogo{display:none}
-  #app.con-lateral > nav{justify-content:flex-end;min-height:48px}
-  /* Salir ya está abajo en la barra; si la cabecera queda vacía, se esconde */
-  #app.con-lateral > nav .bout{display:none}
-  #app.con-lateral > nav:not(:has(.chip,.btn)){display:none}
-  #app.con-lateral.sin-secbar .secbar{display:none}
-  body.lat-activa .action-bar{left:224px}
+/* ══ MENÚ COMÚN (v79) ═══════════════════════════════════════════════════
+   UN solo menú en las seis pantallas de oficina: la barra lateral. En
+   pantallas de menos de 1000 px se guarda y se abre con ☰. Antes, en esas
+   pantallas se veían tres menús apilados (módulos, secciones y pestañas).
+
+   `.tabs-pag` es el único formato de pestañas dentro de una página.
+
+   Este bloque es idéntico en admin, bodega, compras, kpi, maquinas y planner:
+   si cambias uno, cambia todos (pruebas/prueba_menu.mjs lo revisa). */
+.lat-comun{display:flex;flex-direction:column;gap:1px;position:fixed;left:0;top:0;bottom:0;width:216px;
+  overflow-y:auto;scrollbar-width:thin;scrollbar-color:#7d51b5 transparent;background:#4a1f7a;color:#e9dcff;padding:14px 10px 12px;z-index:60;
+  font-family:'Nunito',sans-serif;box-shadow:2px 0 16px rgba(74,31,122,.18)}
+.lat-comun .lat-logo{font-family:'DM Serif Display',serif;font-size:28px;line-height:1;color:#f5c842;padding:2px 10px 6px;text-decoration:none}
+.lat-comun .lat-grupo{font:800 11.5px 'Nunito',sans-serif;color:#b999e3;padding:12px 10px 4px;text-align:left}
+.lat-comun button.lat-grupo{display:flex;align-items:center;justify-content:space-between;border:0;background:none;cursor:pointer;
+  width:100%;min-height:36px;padding:8px 10px 4px;border-radius:10px}
+.lat-comun button.lat-grupo:hover{color:#fff}
+.lat-comun button.lat-grupo::after{content:'▾';font-size:13px;transition:transform .15s}
+.lat-comun button.lat-grupo[aria-expanded=false]::after{transform:rotate(-90deg)}
+.lat-comun .lat-item{display:flex;align-items:center;gap:10px;min-height:34px;padding:0 10px;border-radius:10px;
+  font-weight:700;font-size:13.5px;color:#e9dcff;text-decoration:none;line-height:1.2}
+.lat-comun .lat-item .ico{width:20px;text-align:center;flex:none}
+.lat-comun .lat-item .lat-n{margin-left:auto;background:#f5c842;color:#4a1f7a;border-radius:999px;padding:1px 7px;font-size:11.5px;font-weight:900}
+.lat-comun .lat-item:hover{background:rgba(255,255,255,.09);color:#fff}
+.lat-comun .lat-item.act{background:#fff;color:#4a1f7a;font-weight:900}
+.lat-comun :focus-visible{outline:3px solid #f5c842;outline-offset:-2px}
+.lat-comun .lat-pie{margin-top:auto;position:sticky;bottom:-12px;background:#4a1f7a;padding:10px 0 12px;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.lat-comun .lat-pie button,.lat-comun .lat-pie input{min-height:36px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:transparent;
+  color:#e9dcff;font:800 12.5px 'Nunito',sans-serif;cursor:pointer;padding:0 8px;min-width:0;width:100%}
+.lat-comun .lat-pie .lat-quien{grid-column:1/-1;border-color:transparent;text-align:left;padding:0 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lat-comun .lat-pie input{grid-column:1/-1;background:#fff;color:#1e1226;cursor:text}
+.lat-comun .lat-pie button:hover{background:rgba(255,255,255,.1);color:#fff}
+.top-comun{display:none}
+.lat-velo{display:none}
+#app.con-lateral{padding-left:216px}
+#app.con-lateral>.page,#app.con-lateral>.wrap{max-width:1240px}
+body.lat-activa .action-bar{left:216px}
+#app.con-lateral>.tabs-pag{margin:12px auto 14px;width:calc(100% - 40px);max-width:1200px}
+#app.con-lateral>.tabs-pag~.page{padding:0 20px 20px;margin:0 auto}
+#app.con-lateral>.tabs-pag~.wrap{padding-top:0}
+#toast:not(.show){opacity:0}
+.tabs-pag{display:flex;gap:2px;border-bottom:1px solid #e4daf0;margin:0 0 14px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.tabs-pag::-webkit-scrollbar{display:none}
+.tabs-pag>button{flex:none;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:0;border-bottom:3px solid transparent;
+  background:none;color:#5a4a6b;font:800 14px 'Nunito',sans-serif;white-space:nowrap;cursor:pointer}
+.tabs-pag>button:hover{color:#4a1f7a;border-bottom-color:#cfc0e3}
+.tabs-pag>button.act{color:#6b35b8;border-bottom-color:#6b35b8;font-weight:900}
+.tabs-pag>button:focus-visible{outline:3px solid #9b6fd4;outline-offset:-3px}
+.tabs-pag .cnt{min-width:24px;height:22px;padding:0 7px;border-radius:999px;display:grid;place-items:center;font-size:12px;font-weight:900;background:#e7def3;color:#5a4a6b}
+.tabs-pag .cnt:empty{display:none}
+.tabs-pag>button.act .cnt{background:#6b35b8;color:#fff}
+.ayuda{margin:0 0 12px;font-size:13px;color:#4a1f7a}
+.ayuda summary{cursor:pointer;font-weight:800;color:#6b35b8;padding:4px 0;width:max-content;max-width:100%}
+.ayuda>div{background:#f0e6ff;border-radius:8px;padding:10px 14px;font-weight:700;line-height:1.55;margin-top:4px}
+@media (max-width:999px){
+  .lat-comun{width:264px;transform:translateX(-102%);visibility:hidden;transition:transform .18s ease,visibility 0s .18s}
+  .lat-comun .lat-item{min-height:44px;font-size:15px}
+  .lat-comun .lat-pie button,.lat-comun .lat-pie input{min-height:44px}
+  body.lat-abierta .lat-comun{transform:none;visibility:visible;transition:transform .18s ease}
+  body.lat-abierta{overflow:hidden}
+  body.lat-abierta .lat-velo{display:block;position:fixed;inset:0;z-index:59;background:rgba(30,18,38,.45);border:0;width:100%;height:100%}
+  #app.con-lateral{padding-left:0}
+  #app.con-lateral>.tabs-pag{margin-top:4px}
+  body.lat-activa .action-bar{left:0}
+  .top-comun{display:flex;align-items:center;gap:6px;position:sticky;top:0;z-index:40;background:#4a1f7a;color:#fff;height:52px;padding:0 8px;
+    font-family:'Nunito',sans-serif}
+  .top-comun b{flex:1;min-width:0;font-size:16.5px;font-weight:900;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .top-comun button{width:44px;height:44px;border:0;border-radius:10px;background:none;color:#fff;font-size:20px;cursor:pointer}
+  .top-comun button:hover{background:rgba(255,255,255,.12)}
+  .top-comun button:focus-visible{outline:3px solid #f5c842;outline-offset:-3px}
 }
+@media (prefers-reduced-motion:reduce){.lat-comun,.lat-comun *{transition:none!important}}
+@media print{.lat-comun,.top-comun,.lat-velo{display:none!important}#app.con-lateral{padding-left:0!important}}
+/* ══ fin del menú común ══ */
 </style>
 </head>
 <body>
@@ -391,116 +392,152 @@ tbody tr:hover td{background:#faf6ff}
 <!-- ══ APP ══ -->
 <div id="app" style="display:none">
 
-  <!-- ══ BARRA LATERAL COMÚN (v63) ══
-       La misma en las seis pantallas de oficina: si cambias una, cambia
-       todas. Cada ítem apunta a archivo.html#sección; los archivos no se
-       juntaron, así que el riesgo de romper algo es bajo. -->
-  <aside class="lat-comun" id="lat-comun" aria-label="Navegación de oficina"></aside>
+  <!-- ══ MENÚ COMÚN (v79) ══
+       El mismo en las seis pantallas de oficina: si cambias uno, cambia
+       todos. Cada ítem apunta a archivo.html#sección. -->
+  <header class="top-comun" id="top-comun"></header>
+  <aside class="lat-comun" id="lat-comun" aria-label="Menú"></aside>
+  <button class="lat-velo" id="lat-velo" type="button" aria-label="Cerrar el menú" tabindex="-1"></button>
   <script>
-  (function barraLateralComun() {
+  (function menuComun() {
+    // En el orden del trabajo: lo del día arriba, lo que se mira de vez en
+    // cuando al final y plegado.
     const GRUPOS = [
-      ['Operación', [
-        ['📋', 'Pedidos',     'admin.html',  'pedidos'],
-        ['🚚', 'Rutas',       'admin.html',  'rutas'],
-        ['🛍️', 'Portal de clientes', 'admin.html', 'portal'],
-        ['🏭', 'Producción',  'admin.html',  'produccion']]],
-      ['Inventario', [
-        ['📦', 'Stock',                'bodega.html', 'panorama'],
-        ['📖', 'Movimientos',          'bodega.html', 'movimientos'],
-        ['🔁', 'Traslados',            'bodega.html', 'traslados'],
-        ['🔢', 'Conteos',              'bodega.html', 'conteo'],
-        ['🧾', 'Cuadratura de ventas', 'bodega.html', 'ventas'],
-        ['🛒', 'Compras',              'compras.html', '']]],
-      ['Clientes y equipos', [
-        ['👥', 'Clientes', 'admin.html',    'clientes'],
-        ['🔧', 'Máquinas', 'maquinas.html', '']]],
-      ['Análisis', [
-        ['📊', 'Indicadores', 'kpi.html',     ''],
-        ['📅', 'Planner',     'planner.html', '']]],
-      ['Configuración', [
-        ['🗺️', 'Zonas y comunas',     'admin.html',  'zonas'],
-        ['⚙️', 'Bodegas y productos', 'bodega.html', 'maestros'],
-        ['🩺', 'Diagnóstico',         'bodega.html', 'diag']]]
+      ['Día a día', [
+        ['📋', 'Pedidos',            'admin.html',    'pedidos'],
+        ['🚚', 'Rutas',              'admin.html',    'rutas'],
+        ['🛵', 'Repartos por zona',  'admin.html',    'repartos'],
+        ['🏭', 'Producción',         'admin.html',    'produccion']]],
+      ['Bodega', [
+        ['📦', 'Stock',              'bodega.html',   'panorama'],
+        ['🔁', 'Traslados',          'bodega.html',   'traslados'],
+        ['📖', 'Movimientos',        'bodega.html',   'movimientos'],
+        ['🔢', 'Conteos',            'bodega.html',   'conteo'],
+        ['🛒', 'Compras',            'compras.html',  '']]],
+      ['Clientes', [
+        ['🛍️', 'Portal de clientes', 'admin.html',    'portal'],
+        ['👥', 'Directorio',         'admin.html',    'clientes'],
+        ['🔧', 'Máquinas',           'maquinas.html', '']]],
+      ['Análisis y ajustes', [
+        ['📊', 'Indicadores',          'kpi.html',     ''],
+        ['🧾', 'Cuadratura de ventas', 'bodega.html',  'ventas'],
+        ['📅', 'Planner',              'planner.html', ''],
+        ['🗺️', 'Zonas y comunas',      'admin.html',   'zonas'],
+        ['⚙️', 'Bodegas y productos',  'bodega.html',  'maestros'],
+        ['🩺', 'Diagnóstico',          'bodega.html',  'diag']], true]
     ];
-    // Secciones que no tienen ítem propio y se marcan en su ítem padre.
-    const PADRE = { nuevo: 'pedidos' };
+    // Secciones sin ítem propio: se marcan en su ítem padre.
+    const PADRE = { nuevo: 'pedidos' }, TITULO = { nuevo: 'Nuevo pedido' };
     const POR_OMISION = { 'admin.html': 'pedidos', 'bodega.html': 'panorama' };
     const archivo = (decodeURIComponent(location.pathname.split('/').pop()) || 'admin.html').toLowerCase();
     const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const guarda = {
+      leer(k) { try { return localStorage.getItem(k) || ''; } catch (_) { return ''; } },
+      poner(k, v) { try { localStorage.setItem(k, v); } catch (_) {} }
+    };
+    const lat = document.getElementById('lat-comun'), top = document.getElementById('top-comun'), app = document.getElementById('app');
 
-    const lat = document.getElementById('lat-comun');
     lat.innerHTML = '<a class="lat-logo" href="admin.html#pedidos">nativo</a>' +
-      GRUPOS.map(([g, items]) => '<div class="lat-grupo">' + esc(g) + '</div>' +
-        items.map(([ico, nom, arch, sec]) =>
-          '<a class="lat-item" href="' + arch + (sec ? '#' + sec : '') + '" data-arch="' + arch +
-          '" data-sec="' + sec + '"><span class="ico" aria-hidden="true">' + ico + '</span>' + esc(nom) + '</a>'
-        ).join('')).join('') +
-      '<div class="lat-pie"><button class="lat-salir" type="button">Salir</button></div>';
+      GRUPOS.map(([g, items, plegable]) => {
+        const lista = items.map(([ico, nom, arch, sec]) =>
+          '<a class="lat-item" href="' + arch + (sec ? '#' + sec : '') + '" title="' + esc(nom) + '" data-arch="' + arch + '" data-sec="' + sec +
+          '" data-nom="' + esc(nom) + '"><span class="ico" aria-hidden="true">' + ico + '</span><span class="lat-t">' + esc(nom) + '</span></a>').join('');
+        return plegable
+          ? '<button class="lat-grupo" type="button" id="lat-mas" aria-expanded="false" aria-controls="lat-mas-l">' + esc(g) + '</button><div id="lat-mas-l" hidden>' + lista + '</div>'
+          : '<div class="lat-grupo">' + esc(g) + '</div>' + lista;
+      }).join('') +
+      '<div class="lat-pie"><button class="lat-quien" type="button" title="Con este nombre se firma lo que anotas"></button>' +
+      '<button class="lat-act" type="button">Actualizar</button><button class="lat-salir" type="button">Salir</button></div>';
+    top.innerHTML = '<button type="button" id="top-menu" aria-label="Abrir el menú" aria-controls="lat-comun" aria-expanded="false">☰</button>' +
+      '<b id="top-tit"></b><button type="button" id="top-act" aria-label="Actualizar">↻</button>';
+
+    // ── abrir y cerrar (pantallas angostas) ──
+    const boton = document.getElementById('top-menu');
+    function abrir(ver) {
+      document.body.classList.toggle('lat-abierta', ver);
+      boton.setAttribute('aria-expanded', String(ver));
+      if (ver) (lat.querySelector('.lat-item.act') || lat.querySelector('.lat-item')).focus();
+    }
+    boton.addEventListener('click', () => abrir(true));
+    document.getElementById('lat-velo').addEventListener('click', () => abrir(false));
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && document.body.classList.contains('lat-abierta')) { e.stopPropagation(); abrir(false); boton.focus(); }
+    }, true);
+
+    // ── el grupo plegado recuerda cómo se dejó ──
+    const mas = document.getElementById('lat-mas'), masL = document.getElementById('lat-mas-l');
+    function plegar(abierto) { mas.setAttribute('aria-expanded', String(abierto)); masL.hidden = !abierto; }
+    plegar(guarda.leer('nativo_menu_mas') === '1');
+    mas.addEventListener('click', () => { const a = masL.hidden; plegar(a); guarda.poner('nativo_menu_mas', a ? '1' : '0'); });
 
     // Marca el ítem de la pantalla y sección en que uno está.
     window.marcarLateral = function (sec) {
       const s = PADRE[sec] || sec || '';
+      let nombre = '';
       lat.querySelectorAll('.lat-item').forEach(a => {
-        const act = a.dataset.arch === archivo && (a.dataset.sec === s || (!a.dataset.sec && !s) ||
-          (!a.dataset.sec && !POR_OMISION[archivo]));
+        const act = a.dataset.arch === archivo && (a.dataset.sec === s || (!a.dataset.sec && !POR_OMISION[archivo]));
         a.classList.toggle('act', act);
-        if (act) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+        if (act) { a.setAttribute('aria-current', 'page'); nombre = a.dataset.nom; if (masL.contains(a)) plegar(true); }
+        else a.removeAttribute('aria-current');
       });
+      document.getElementById('top-tit').textContent = TITULO[sec] || nombre;
+      const act = lat.querySelector('.lat-item.act'), pie = lat.querySelector('.lat-pie');
+      if (act && act.offsetTop + act.offsetHeight > lat.scrollTop + lat.clientHeight - pie.offsetHeight) lat.scrollTop = act.offsetTop - 120;
     };
+    // Un número al lado de un ítem: lo pendiente. Cero lo quita.
+    window.contarLateral = function (sec, n) {
+      const a = lat.querySelector('.lat-item[data-sec="' + sec + '"]');
+      if (!a) return;
+      const v = a.querySelector('.lat-n');
+      if (v) v.remove();
+      if (n) a.insertAdjacentHTML('beforeend', '<span class="lat-n">' + Number(n) + '</span>');
+    };
+
+    // ── quién está usando el panel: uno solo para todas las pantallas ──
+    const QUIEN = 'nativo_bodega_quien';
+    if (!guarda.leer(QUIEN)) guarda.poner(QUIEN, guarda.leer('nativo_compras_quien') || guarda.leer('nativo_maq_quien'));
+    window.pintarQuienLateral = function () {
+      lat.querySelector('.lat-quien').textContent = '👤 ' + (guarda.leer(QUIEN) || 'Poner mi nombre');
+    };
+    lat.querySelector('.lat-quien').addEventListener('click', e => {
+      const b = e.currentTarget, i = document.createElement('input');
+      i.value = guarda.leer(QUIEN); i.maxLength = 40; i.placeholder = 'Tu nombre'; i.setAttribute('aria-label', 'Tu nombre');
+      b.hidden = true; b.style.display = 'none'; b.after(i); i.focus(); i.select();
+      let listo = false;
+      const fin = ok => {
+        if (listo) return; listo = true;
+        if (ok) { guarda.poner(QUIEN, i.value.trim().slice(0, 40)); if (typeof window.quienCambio === 'function') window.quienCambio(guarda.leer(QUIEN)); }
+        i.remove(); b.hidden = false; b.style.display = ''; window.pintarQuienLateral();
+      };
+      i.addEventListener('keydown', ev => { if (ev.key === 'Enter') fin(true); if (ev.key === 'Escape') { ev.stopPropagation(); fin(false); } });
+      i.addEventListener('blur', () => fin(true));
+    });
+
+    const refrescar = () => { if (typeof window.actualizarPantalla === 'function') window.actualizarPantalla(); };
+    document.getElementById('top-act').addEventListener('click', refrescar);
+    lat.querySelector('.lat-act').addEventListener('click', () => { abrir(false); refrescar(); });
+    lat.querySelector('.lat-salir').addEventListener('click', () => { abrir(false); if (typeof salir === 'function') salir(); });
 
     // Dentro de la misma pantalla no se recarga: se cambia de sección.
     lat.addEventListener('click', e => {
-      const sal = e.target.closest('.lat-salir');
-      if (sal) { if (typeof salir === 'function') salir(); return; }
-      const a = e.target.closest('.lat-item');
-      if (!a || a.dataset.arch !== archivo || !a.dataset.sec) return;
-      if (typeof window.irSeccionLateral === 'function') {
+      const a = e.target.closest('.lat-item, .lat-logo');
+      if (!a) return;
+      const sec = a.dataset.sec || (a.classList.contains('lat-logo') ? 'pedidos' : '');
+      if ((a.dataset.arch || 'admin.html') === archivo && sec && typeof window.irSeccionLateral === 'function') {
         e.preventDefault();
-        window.irSeccionLateral(a.dataset.sec);
+        window.irSeccionLateral(sec);
       }
+      abrir(false);
     });
 
-    const app = document.getElementById('app');
     app.classList.add('con-lateral');
-    // Admin y bodega tienen todas sus secciones en la barra: su fila de
-    // secciones sobra en pantalla ancha. Las demás la conservan.
-    if (POR_OMISION[archivo]) app.classList.add('sin-secbar');
     document.body.classList.add('lat-activa');
-    const h = (location.hash || '').slice(1);
-    window.marcarLateral(h || POR_OMISION[archivo] || '');
+    window.pintarQuienLateral();
+    window.marcarLateral((location.hash || '').slice(1) || POR_OMISION[archivo] || '');
   })();
   </script>
-  <nav>
-    <div class="modbar">
-      <button class="mod" onclick="location.href='admin.html#pedidos'">📋 Pedidos</button>
-      <button class="mod act" aria-current="page">📦 Bodega</button>
-      <button class="mod" onclick="location.href='compras.html'">🛒 Compras</button>
-      <button class="mod" onclick="location.href='maquinas.html'">🔧 Máquinas</button>
-      <button class="mod" onclick="location.href='kpi.html'">📊 Indicadores</button>
-      <button class="mod" onclick="location.href='planner.html'">📅 Planner</button>
-    </div>
-    <div class="nlogo">nativo</div>
-    <div class="nright"><button class="bout" onclick="salir()">Salir</button></div>
-  </nav>
 
   <div class="wrap">
-
-    <div class="card-head" style="margin-bottom:14px">
-      <div class="secbar" role="group" aria-label="Secciones de bodega">
-        <button id="s-panorama" class="sec act"    aria-pressed="true"  onclick="irA('panorama')">📊 Panorama</button>
-        <button id="s-movimientos" class="sec" aria-pressed="false" onclick="irA('movimientos')">📖 Movimientos</button>
-        <button id="s-traslados" class="sec"   aria-pressed="false" onclick="irA('traslados')">🔁 Traslados</button>
-        <button id="s-conteo" class="sec"      aria-pressed="false" onclick="irA('conteo')">🔢 Conteo físico</button>
-        <button id="s-ventas" class="sec"      aria-pressed="false" onclick="irA('ventas')">🧾 Ventas</button>
-        <button id="s-maestros" class="sec"    aria-pressed="false" onclick="irA('maestros')">⚙️ Configuración</button>
-        <button id="s-diag" class="sec"        aria-pressed="false" onclick="irA('diag')">🩺 Diagnóstico</button>
-      </div>
-      <div class="crece"></div>
-      <span class="chip" id="quien-chip" onclick="pedirOperador()" style="cursor:pointer"
-        title="Nombre con el que se firman los movimientos">👤 —</span>
-      <span class="chip" id="ver-chip" title="Versión del archivo que está corriendo"></span>
-      <button class="btn bol bsm" onclick="cargarTodo(true)">🔄 Actualizar</button>
-    </div>
 
     <div id="alert-global"></div>
     <div id="aviso-respaldo"></div>
@@ -622,11 +659,11 @@ tbody tr:hover td{background:#faf6ff}
           <span style="flex:1"></span>
           <button class="btn bmora bsm" id="tr-nuevo-btn" onclick="trAbrirForm(true)">+ Agendar traslado</button>
         </div>
-        <div class="hint" style="display:block;margin-bottom:12px">
-          Los traslados van aparte de los pedidos de clientes. Se agendan acá, el camión los ve en su ruta
-          como una parada especial 🔁 y no pasan por facturación. El stock se mueve recién cuando registras
-          la recepción: sale de la bodega de origen y entra en la de destino.
-        </div>
+        <details class="ayuda"><summary>Cómo funciona</summary><div>
+          Lo agendas acá y queda en Pedidos, en <b>«Por documentar»</b>, esperando su guía de despacho. Con la guía
+          puesta pasa a «Por despachar» y el camión lo ve en su ruta como una parada 🔁. El stock se mueve recién
+          cuando registras la recepción: sale de la bodega de origen y entra en la de destino.
+        </div></details>
         <div id="tr-alert"></div>
 
         <div id="tr-form" class="tr-form" hidden>
@@ -802,9 +839,10 @@ tbody tr:hover td{background:#faf6ff}
         </div>
       </div>
 
-      <!-- v65 · el portal de clientes. De qué bodega sale lo que los clientes
-           pueden comprar, y los links de las vendedoras de Pichilemu. Lo fija
-           la oficina, igual que la bodega del bodeguero. -->
+      <!-- v65 · el portal de clientes: de qué bodega sale lo que los clientes
+           pueden comprar. Lo fija la oficina, igual que la bodega del
+           bodeguero. v79 · los links de compra y la bodega de cada reparto se
+           manejan en el panel (admin.html). -->
       <div class="card">
         <div class="card-head"><h2>🛒 Portal de clientes</h2></div>
         <div id="pc-alert"></div>
@@ -815,28 +853,18 @@ tbody tr:hover td{background:#faf6ff}
           del portal. Las bodegas grandes (Almafrigo, Golden Frost) se mueven con traslados, en
           Bodega › Traslados.
         </div>
-        <div class="fg3">
+        <div class="fg">
           <div><label for="pc-general">Bodega del camión · de aquí salen los pedidos</label>
             <select id="pc-general"></select></div>
-          <div><label for="pc-pich">Links de Pichilemu · stock de referencia</label>
-            <select id="pc-pich"></select></div>
           <div style="display:flex;align-items:flex-end">
             <button class="btn bmora bsm" style="width:100%" onclick="guardarBodegasClientes()">
               Guardar</button></div>
         </div>
 
-        <label style="margin-top:6px">Vendedoras de Pichilemu</label>
-        <div class="hint" style="display:block;margin:0 0 8px">
-          Cada vendedora tiene su propio link. Sus clientes piden por ahí, ven lo que
-          marques como disponible para Pichilemu en Pedidos › Portal, y el pedido llega
-          a tu panel con su nombre. Si una deja de vender, desactívala: su link deja de
-          funcionar.
-        </div>
-        <div id="pc-vendedoras"></div>
-        <div class="fg" style="margin-top:8px">
-          <div><input id="pc-vnom" maxlength="60" placeholder="Nombre de la vendedora"
-            onkeydown="if(event.key==='Enter'){event.preventDefault();agregarVendedora()}"></div>
-          <div><button class="btn bol bsm" onclick="agregarVendedora()">+ Agregar vendedora</button></div>
+        <div class="hint" style="display:block;margin-top:4px">
+          Los links de compra (antes, vendedoras de Pichilemu) se crean y eliminan en
+          <a href="admin.html#portal">Portal de clientes › Links de compra</a>. Si quien reparte una zona tiene
+          stock propio, su bodega se elige en <a href="admin.html#repartos">Repartos por zona</a>.
         </div>
       </div>
 
@@ -943,7 +971,7 @@ tbody tr:hover td{background:#faf6ff}
       </div>
       <div id="mv-wrap-motivo">
         <label for="mv-motivo">Motivo *</label>
-        <select id="mv-motivo"></select>
+        <select id="mv-motivo" onchange="mvPintarDoc()"></select>
       </div>
     </div>
 
@@ -968,7 +996,7 @@ tbody tr:hover td{background:#faf6ff}
 
     <div class="fg">
       <div>
-        <label for="mv-doc">Documento</label>
+        <label for="mv-doc" id="mv-lbl-doc">Documento</label>
         <input type="text" id="mv-doc" placeholder="Factura, guía, OC…">
       </div>
       <div>
@@ -1325,7 +1353,6 @@ async function doLogin() {
 
 function entrar() {
   cargarPreferencias();
-  document.getElementById('ver-chip').textContent = VERSION;
   document.getElementById('login').style.display = 'none';
   document.getElementById('app').style.display   = 'block';
   cargarOperador();
@@ -1352,6 +1379,9 @@ function reanudar() {
   entrar();
   return true;
 }
+
+// Lo llama «Actualizar» del menú.
+window.actualizarPantalla = () => cargarTodo(true);
 
 function salir() {
   TOKEN = '';
@@ -1646,15 +1676,17 @@ function fmtBase(id, valor) {
 
 // `fmtBaseLargo()` se retiró: quedó sin uso al sacar la tarjeta "Bajo el mínimo".
 
+// El menú avisa cuando alguien cambia su nombre ahí.
+window.quienCambio = v => { operador = v; };
 function operadorNombre() { return operador || 'sin firma'; }
 function cargarOperador() {
   try { operador = localStorage.getItem('nativo_bodega_quien') || ''; } catch (_) { operador = ''; }
-  document.getElementById('quien-chip').textContent = '👤 ' + (operador || 'poner mi nombre');
+  if (window.pintarQuienLateral) pintarQuienLateral();
 }
 
 // Se marca que ya se preguntó aunque el nombre quede vacío: si alguien cierra
 // el recuadro sin escribir, preguntarle de nuevo en cada visita es acoso, no
-// insistencia. El chip de arriba queda disponible para ponerlo cuando quiera.
+// insistencia. El nombre se puede poner después, abajo en el menú.
 function yaPregunte() {
   try { return localStorage.getItem('nativo_bodega_pregunte') === '1'; } catch (_) { return false; }
 }
@@ -1669,7 +1701,7 @@ function guardarOperador() {
   marcarPregunte();
   operador = document.getElementById('qn-nombre').value.trim().slice(0, 40);
   try { localStorage.setItem('nativo_bodega_quien', operador); } catch (_) {}
-  document.getElementById('quien-chip').textContent = '👤 ' + (operador || 'poner mi nombre');
+  if (window.pintarQuienLateral) pintarQuienLateral();
   cerrar('mod-quien');
 }
 
@@ -1911,25 +1943,21 @@ function irA(s) {
   seccion = s;
   SECCIONES.forEach(x => {
     document.getElementById('page-' + x).classList.toggle('act', x === s);
-    const b = document.getElementById('s-' + x);
-    // La clase es lo que pinta; el aria-pressed queda para los lectores de
-    // pantalla. Antes solo estaba el segundo y el estilo colgaba de él, que
-    // es frágil: cualquier cambio de CSS dejaba de marcar la sección activa.
-    b.classList.toggle('act', x === s);
-    b.setAttribute('aria-pressed', String(x === s));
   });
   if (location.hash.slice(1) !== s) history.replaceState(null, '', '#' + s);
   if (window.marcarLateral) marcarLateral(s);
   if (s === 'conteo') { nombreCuadraturaPorOmision(); ajustarFiltroConteo();
                        renderConteo(); renderCuadraturas(); }
-  if (s === 'traslados') renderTraslados();
+  // Sin la clave todavía (se llega desde otra pantalla y esto corre antes de
+  // entrar), pedir los traslados devolvía al ingreso. Los trae pintarTodo().
+  if (s === 'traslados' && TOKEN) renderTraslados();
   window.scrollTo({ top: 0, behavior: 'auto' });
 }
 
 function pintarTodo() {
   // Los traslados usan los nombres de bodegas y productos: si la sección está
   // abierta cuando terminan de cargar, se vuelve a dibujar con los nombres.
-  if (seccion === 'traslados' && trLista.length) pintarTraslados();
+  if (seccion === 'traslados') trLista.length ? pintarTraslados() : renderTraslados();
   llenarSelects();
   pintarCuandoRespaldo();
   renderKPIs();
@@ -2830,7 +2858,23 @@ function mvTipo(t) {
       if (otra) d.value = otra.id;
     }
   }
+  mvPintarDoc();
   mvPintarSaldo();
+}
+
+// v79 · qué documento respalda el movimiento. Un traslado y toda salida que no
+// sea venta ni pérdida van con guía de despacho; una venta, con su factura. En
+// una entrada se anota el que traiga el proveedor, si trae.
+function mvDocPide() {
+  if (mvActual === 'traslado') return 'guia';
+  if (mvActual !== 'salida') return '';
+  const m = motivos.find(x => String(x.id) === document.getElementById('mv-motivo').value);
+  return !m || m.es_perdida ? '' : m.es_venta ? 'factura' : 'guia';
+}
+function mvPintarDoc() {
+  const q = mvDocPide();
+  document.getElementById('mv-lbl-doc').textContent = q === 'guia' ? 'N° de guía de despacho *' : q === 'factura' ? 'N° de factura *' : 'Documento';
+  document.getElementById('mv-doc').placeholder = q ? '' : 'Factura, guía, OC…';
 }
 
 // La medida elegida en el formulario. Con un producto que no se vende suelto
@@ -2927,12 +2971,24 @@ async function guardarMov() {
       'Falta el motivo. Si no hay ninguno disponible, créalo en Configuración → Motivos.', 'ae');
   }
 
+  const pide = mvDocPide();
+  let doc = document.getElementById('mv-doc').value.trim();
+  if (pide && !doc) {
+    document.getElementById('mv-doc').focus();
+    return alerta('mv-alert', pide === 'factura' ? 'Una venta necesita su número de factura.'
+      : mvActual === 'traslado'
+        ? 'Falta el N° de la guía de despacho. Si todavía no la tienes, agéndalo en Traslados: queda en «Por documentar» y se registra cuando llega.'
+        : 'Falta el N° de la guía de despacho. Si todavía no la tienes, crea la entrega en Pedidos: queda en «Por documentar» y descuenta al entregarse.', 'ae');
+  }
+  // Solo el número: se guarda «Guía 45» para no confundirlo con una factura.
+  if (pide === 'guia' && /^\d+$/.test(doc)) doc = 'Guía ' + doc;
+
   const fila = {
     fecha: f, tipo: mvActual, producto_id: pid, bodega_id: bid,
     bodega_destino_id: mvActual === 'traslado' ? did : null,
     cantidad: q, medida: md,
     motivo_id: mvActual === 'traslado' ? null : Number(mo),
-    doc: document.getElementById('mv-doc').value.trim() || null,
+    doc: doc || null,
     nota: document.getElementById('mv-nota').value.trim() || null,
     usuario: operadorNombre()
   };
@@ -3745,16 +3801,16 @@ async function guardarBodegaPortal() {
 
 // ── el portal de clientes (v65) ──
 //
-// Tres filas de `bod_config`, la misma tabla de los demás ajustes:
-//   bodega_clientes       id de la bodega del portal general
-//   bodega_pichilemu      id de la bodega de los links de Pichilemu
-//   vendedoras_pichilemu  la lista de vendedoras, como texto JSON
+// Una fila de `bod_config`, la misma tabla de los demás ajustes:
+//   bodega_clientes       id de la bodega del camión y del portal general
 //
-// El Worker las lee al calcular el stock que ve el cliente. Sin elegir, usa
-// la bodega cuyo nombre dice «Oficina» (o «Pichilemu»), para que el portal
-// funcione desde el primer día.
-const CLAVES_CLIENTES = ['bodega_clientes', 'bodega_pichilemu', 'vendedoras_pichilemu'];
-let cfgClientes = { general: '', pich: '', vendedoras: [] };
+// Sin elegir, el Worker usa la bodega cuyo nombre dice «Oficina», para que el
+// portal funcione desde el primer día.
+//
+// v79 · `bodega_pichilemu` y `vendedoras_pichilemu` ya no se usan: los links
+// viven en `portal_links` y la bodega de cada zona, en `repartos`.
+const CLAVES_CLIENTES = ['bodega_clientes'];
+let cfgClientes = { general: '' };
 let cfgClientesHay = {};   // qué claves ya tienen fila: decide si se crea o se actualiza
 
 async function cargarPortalClientes() {
@@ -3763,10 +3819,7 @@ async function cargarPortalClientes() {
     cfgClientesHay = {};
     d.forEach(f => { cfgClientesHay[f.clave] = true; });
     const v = k => { const f = d.find(x => x.clave === k); return f ? String(f.valor == null ? '' : f.valor) : ''; };
-    let lista = [];
-    try { lista = JSON.parse(v('vendedoras_pichilemu') || '[]'); } catch (_) { lista = []; }
-    cfgClientes = { general: v('bodega_clientes'), pich: v('bodega_pichilemu'),
-                    vendedoras: Array.isArray(lista) ? lista : [] };
+    cfgClientes = { general: v('bodega_clientes') };
   } catch (_) { /* sin la tabla de ajustes se muestra vacío */ }
   pintarPortalClientes();
 }
@@ -3779,24 +3832,13 @@ function bodegaSugerida(pista) {
 
 function pintarPortalClientes() {
   const selG = document.getElementById('pc-general');
-  const selP = document.getElementById('pc-pich');
-  if (!selG || !selP) return;
-  const vivas = bodegas.filter(b => b.activa);
-  const ops = (elegida, pista) => {
-    const marcada = elegida || bodegaSugerida(pista);
-    return '<option value="">— Sin definir —</option>' + vivas.map(b =>
-      `<option value="${b.id}"${String(b.id) === marcada ? ' selected' : ''}>${esc(b.nombre)}</option>`).join('');
-  };
-  selG.innerHTML = ops(cfgClientes.general, 'oficina');
-  selP.innerHTML = ops(cfgClientes.pich, 'pichilemu');
-  const falta = [];
-  if (!cfgClientes.general) falta.push('del camión');
-  if (!cfgClientes.pich) falta.push('de los links de Pichilemu');
-  alerta('pc-alert', falta.length
-    ? `Todavía no guardas la bodega ${falta.join(' ni ')}. Mientras tanto se usa la ` +
-      'que aparece marcada (la que se llama «Oficina» o «Pichilemu»). Revisa que sea la correcta y aprieta Guardar.'
-    : '', falta.length ? 'an' : 'ai');
-  pintarVendedoras();
+  if (!selG) return;
+  const marcada = cfgClientes.general || bodegaSugerida('oficina');
+  selG.innerHTML = '<option value="">— Sin definir —</option>' + bodegas.filter(b => b.activa).map(b =>
+    `<option value="${b.id}"${String(b.id) === marcada ? ' selected' : ''}>${esc(b.nombre)}</option>`).join('');
+  alerta('pc-alert', cfgClientes.general ? ''
+    : 'Todavía no guardas la bodega del camión. Mientras tanto se usa la que aparece marcada (la que se llama ' +
+      '«Oficina»). Revisa que sea la correcta y aprieta Guardar.', cfgClientes.general ? 'ai' : 'an');
 }
 
 async function guardarCfgCliente(clave, valor) {
@@ -3817,96 +3859,15 @@ async function guardarCfgCliente(clave, valor) {
 
 async function guardarBodegasClientes() {
   const g = document.getElementById('pc-general').value;
-  const p = document.getElementById('pc-pich').value;
   if (!g) return alerta('pc-alert', 'Elige la bodega del portal general.', 'ae');
   try {
     await guardarCfgCliente('bodega_clientes', g);
-    if (p) await guardarCfgCliente('bodega_pichilemu', p);
     cfgClientes.general = g;
-    if (p) cfgClientes.pich = p;
     pintarPortalClientes();
     toast('Guardado');
   } catch (e) {
     alerta('pc-alert', 'No se pudo guardar: ' + esc(e.message), 'ae');
   }
-}
-
-// El link lleva el nombre y una parte al azar: así no se adivina el link de
-// otra vendedora cambiando el nombre en la dirección.
-function slugVendedora(nombre) {
-  const base = String(nombre).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30) || 'vendedora';
-  const abc = 'abcdefghjkmnpqrstuvwxyz23456789';
-  let azar = '';
-  try { crypto.getRandomValues(new Uint8Array(5)).forEach(b => { azar += abc[b % abc.length]; }); }
-  catch (_) { for (let i = 0; i < 5; i++) azar += abc[Math.floor(Math.random() * abc.length)]; }
-  return `${base}-${azar}`;
-}
-
-// El portal vive en la misma carpeta que esta pantalla.
-function linkVendedora(v) {
-  return `${location.origin}${location.pathname.replace(/[^/]*$/, '')}index.html?pichilemu=${encodeURIComponent(v.slug)}`;
-}
-
-function pintarVendedoras() {
-  const caja = document.getElementById('pc-vendedoras');
-  if (!caja) return;
-  const l = cfgClientes.vendedoras;
-  if (!l.length) {
-    caja.innerHTML = '<div class="hint" style="display:block">Todavía no hay vendedoras.</div>';
-    return;
-  }
-  caja.innerHTML = l.map((v, i) => `
-    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--crema-d)">
-      <div style="font-weight:800;min-width:120px">${esc(v.nombre)}${v.activa === false ? ' <span class="chip">desactivada</span>' : ''}</div>
-      <input readonly value="${esc(linkVendedora(v))}" style="flex:1 1 260px;font-size:12px"
-        onclick="this.select()" aria-label="Link de ${esc(v.nombre)}"${v.activa === false ? ' disabled' : ''}>
-      ${v.activa === false
-        ? `<button class="btn bgreen bsm" onclick="cambiarVendedora(${i}, true)">Activar</button>`
-        : `<button class="btn bmora bsm" onclick="copiarLinkVendedora(${i})">Copiar link</button>
-           <button class="btn bdng bsm" onclick="cambiarVendedora(${i}, false)">Desactivar</button>`}
-    </div>`).join('');
-}
-
-async function guardarVendedoras(lista, aviso) {
-  try {
-    await guardarCfgCliente('vendedoras_pichilemu', JSON.stringify(lista));
-    cfgClientes.vendedoras = lista;
-    pintarVendedoras();
-    toast(aviso);
-    return true;
-  } catch (e) {
-    alerta('pc-alert', 'No se pudo guardar: ' + esc(e.message), 'ae');
-    return false;
-  }
-}
-
-async function agregarVendedora() {
-  const inp = document.getElementById('pc-vnom');
-  const nombre = inp.value.trim().replace(/\s+/g, ' ');
-  if (!nombre) { inp.focus(); return; }
-  if (cfgClientes.vendedoras.some(v => String(v.nombre).toLowerCase() === nombre.toLowerCase() && v.activa !== false))
-    return alerta('pc-alert', `Ya hay una vendedora activa que se llama ${esc(nombre)}.`, 'ae');
-  const lista = [...cfgClientes.vendedoras, { slug: slugVendedora(nombre), nombre, activa: true }];
-  if (await guardarVendedoras(lista, `${nombre} agregada. Copia su link y mándaselo.`)) inp.value = '';
-}
-
-// Desactivar no borra: los pedidos que ya entraron siguen diciendo de quién
-// son, y si vuelve a vender, se reactiva con el mismo link.
-async function cambiarVendedora(i, activa) {
-  const v = cfgClientes.vendedoras[i];
-  if (!v) return;
-  if (!activa && !confirm(`¿Desactivar a ${v.nombre}? Su link deja de funcionar hasta que la vuelvas a activar.`)) return;
-  const lista = cfgClientes.vendedoras.map((x, j) => j === i ? { ...x, activa } : x);
-  await guardarVendedoras(lista, activa ? `${v.nombre} activada` : `${v.nombre} desactivada`);
-}
-
-async function copiarLinkVendedora(i) {
-  const v = cfgClientes.vendedoras[i];
-  if (!v) return;
-  const link = linkVendedora(v);
-  try { await navigator.clipboard.writeText(link); toast('Link copiado'); }
-  catch (_) { prompt('Copia este link:', link); }
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -3915,8 +3876,8 @@ async function copiarLinkVendedora(i) {
 //  Mover producto entre bodegas usando el camión, aparte de los pedidos.
 //
 //  Se agenda acá y se guarda como un pedido de tipo «traslado»: así entra a
-//  «Por despachar» y a la ruta del camión como una parada más, sin pasar por
-//  facturación (no es venta). El camión no lo descuenta: el stock se mueve
+//  «Por documentar», donde espera su guía de despacho (v79), y después a la
+//  ruta del camión como una parada más. El camión no lo descuenta: el stock se mueve
 //  cuando la oficina registra la recepción acá, como movimiento de traslado
 //  de una bodega a la otra, ligado al pedido. Mientras no se registre, el
 //  traslado sigue en «Falta registrar en stock».
@@ -3958,12 +3919,15 @@ async function renderTraslados() {
   pintarTraslados();
 }
 
+const trGuia = p => String(p.guia_num || '').trim();
+
 // En qué va cada traslado, dicho como se dice en la bodega.
 function trEstado(p) {
   if (trConMov.has(String(p.id))) return { txt: '✔ Registrado en stock', cls: 'bgreen', grupo: 'hecho' };
   if (p.estado === 'entregado' || p.estado === 'entregado-sin-facturar')
     return { txt: '🚚 Entregado por el camión', cls: 'bdng', grupo: 'falta' };
   if (p.estado === 'en-ruta') return { txt: '🚚 En el camión', cls: 'bdng', grupo: 'falta' };
+  if (!trGuia(p)) return { txt: '🧾 Falta la guía', cls: 'bdng', grupo: 'agendado' };
   return { txt: p.fecha_entrega ? '📅 Agendado' : '📅 Agendado · sin día', cls: '', grupo: 'agendado' };
 }
 
@@ -3985,7 +3949,10 @@ function pintarTraslados() {
     return `<div class="tr-card ${e.grupo === 'falta' ? 'falta' : hecho ? 'hecho' : ''}" id="tr-${Number(p.id)}">
       <div class="tr-cab"><b>🔁 ${esc(trNomBod(p.bodega_origen_id))} → ${esc(trNomBod(p.bodega_destino_id))}</b>
         <span class="chip ${e.cls}">${e.txt}</span></div>
-      <div class="tr-sub">Camión: ${esc(diaTxt(p))}${p.comentario ? ' · ' + esc(p.comentario) : ''}</div>
+      <div class="tr-sub">Camión: ${esc(diaTxt(p))}${hecho && trGuia(p) ? ' · Guía N° ' + esc(trGuia(p)) : ''}${p.comentario ? ' · ' + esc(p.comentario) : ''}</div>
+      ${hecho ? '' : `<label class="tr-guia">N° de guía de despacho
+        <input id="tr-g-${Number(p.id)}" type="text" inputmode="numeric" value="${esc(trGuia(p))}" placeholder="Sin guía no sale"
+          onchange="trPonerGuia(${Number(p.id)}, this)"></label>`}
       ${ls.length ? `<table class="tr-tabla"><tbody>${ls.map((l, i) => `<tr>
           <td>${esc(nombreProducto(l.producto_id))}</td>
           <td style="text-align:right;white-space:nowrap">${hecho
@@ -4003,7 +3970,7 @@ function pintarTraslados() {
   };
   let h = '';
   if (grupos.falta.length) h += '<div class="tr-grupo rojo">Falta registrar en stock</div>' + grupos.falta.map(tarjeta).join('');
-  if (grupos.agendado.length) h += '<div class="tr-grupo">Agendados · esperan al camión</div>' + grupos.agendado.map(tarjeta).join('');
+  if (grupos.agendado.length) h += '<div class="tr-grupo">Agendados</div>' + grupos.agendado.map(tarjeta).join('');
   if (grupos.hecho.length) h += '<div class="tr-grupo">Registrados</div>' + grupos.hecho.slice(0, 15).map(tarjeta).join('');
   caja.innerHTML = h || '<div class="hint" style="display:block">Todavía no hay traslados. Usa «+ Agendar traslado».</div>';
 }
@@ -4097,7 +4064,7 @@ async function trGuardar() {
   try {
     await sbSend('pedidos', 'POST', fila);
     trAbrirForm(false);
-    toast(`Traslado agendado: ${o} → ${d}. Ya está en «Por despachar».`);
+    toast(`Traslado agendado: ${o} → ${d}. Está en «Por documentar», esperando su guía.`);
     await renderTraslados();
   } catch (e) {
     alerta('tr-alert', 'No se pudo agendar: ' + esc(e.message), 'ae');
@@ -4106,14 +4073,30 @@ async function trGuardar() {
   }
 }
 
+// La guía se puede poner acá o en Pedidos › Por documentar: es el mismo dato.
+async function trPonerGuia(id, inp) {
+  const p = trLista.find(x => String(x.id) === String(id)), g = inp.value.trim();
+  if (!p || g === trGuia(p)) return true;
+  try {
+    await sbSend(`pedidos?id=eq.${Number(id)}`, 'PATCH', { guia_num: g || null });
+    p.guia_num = g || null;
+    toast(g ? `Guía N° ${g} guardada` : 'Guía quitada');
+    pintarTraslados();
+    return true;
+  } catch (e) { toast('No se pudo guardar la guía: ' + e.message, true); return false; }
+}
+
 // Registrar la recepción: un movimiento de traslado por producto, de la
 // bodega de origen a la de destino, ligado al pedido; y el pedido queda
-// entregado (sale de «Por despachar» si todavía estaba ahí).
+// entregado (sale de la lista de Pedidos si todavía estaba ahí).
 async function trRegistrar(id) {
   const p = trLista.find(x => String(x.id) === String(id));
   if (!p) return;
   if (trConMov.has(String(p.id))) return toast('Este traslado ya está registrado en stock.');
   if (!p.bodega_origen_id || !p.bodega_destino_id) return toast('Al traslado le faltan las bodegas: créalo de nuevo.', true);
+  const ig = document.getElementById('tr-g-' + Number(p.id));
+  const guia = ig ? ig.value.trim() : trGuia(p);
+  if (!guia) { if (ig) ig.focus(); return toast('Falta el N° de la guía de despacho de este traslado.', true); }
   const ls = trLineasDe(p);
   const filas = ls.map((l, i) => {
     const inp = document.getElementById(`tr-q-${Number(p.id)}-${i}`);
@@ -4122,7 +4105,7 @@ async function trRegistrar(id) {
       fecha: HOY(), tipo: 'traslado', producto_id: Number(l.producto_id),
       bodega_id: Number(p.bodega_origen_id), bodega_destino_id: Number(p.bodega_destino_id),
       cantidad: q, medida: l.medida === 'unidad' ? 'unidad' : 'caja', motivo_id: null,
-      doc: null, pedido_id: Number(p.id), usuario: operadorNombre(),
+      doc: 'Guía ' + guia, pedido_id: Number(p.id), usuario: operadorNombre(),
       nota: `Traslado agendado · ${p.emp}` + (Math.abs(q - Number(l.cantidad)) > 0.001
         ? ` · se agendaron ${num(l.cantidad)}, llegaron ${num(q)}` : '')
     };
@@ -4132,8 +4115,10 @@ async function trRegistrar(id) {
   if (!confirm(`Registrar en stock el traslado ${trNomBod(p.bodega_origen_id)} → ${trNomBod(p.bodega_destino_id)}:\n\n${resumen}`)) return;
   try {
     await sbSend(T_MOV, 'POST', filas);
-    if (!['entregado', 'entregado-sin-facturar'].includes(p.estado))
-      await sbSend(`pedidos?id=eq.${Number(p.id)}`, 'PATCH', { estado: 'entregado' });
+    const cambio = {};
+    if (!['entregado', 'entregado-sin-facturar'].includes(p.estado)) cambio.estado = 'entregado';
+    if (guia !== trGuia(p)) cambio.guia_num = guia;
+    if (Object.keys(cambio).length) await sbSend(`pedidos?id=eq.${Number(p.id)}`, 'PATCH', cambio);
     toast('Traslado registrado en stock');
     await cargarTodo();
     await renderTraslados();
