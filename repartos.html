@@ -18,7 +18,7 @@
      GitHub ni queda en ningún registro. Se crea, se cambia y se desactiva en
      el panel › Repartos.
 
-     Muestra los pedidos de sus zonas en cuatro etapas y deja moverlos entre
+     Muestra los pedidos que la oficina le asignó, en cuatro etapas y deja moverlos entre
      «por despachar», «en ruta» y «entregado». Quien decide qué se puede es el
      Worker (ruta /reparto), no esta página.
      ══════════════════════════════════════════════════════════════ -->
@@ -240,7 +240,7 @@ const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 function pintar() {
   const falta = datos.pedidos.filter(p => (p.etapa === 'despachar' || p.etapa === 'ruta') && !p.camion && !p.revision).length;
   $('saludo').textContent = falta ? `Tienes ${plural(falta, 'pedido', 'pedidos')} por entregar` : 'No tienes pedidos por entregar';
-  $('zonas').textContent = `${datos.encargado} · ${datos.zonas.map(z => z.nombre).join(', ') || 'sin zonas asignadas'}`;
+  $('zonas').textContent = datos.encargado;
   document.title = `${falta ? `(${falta}) ` : ''}Reparto · nativo`;
 
   $('rec').innerHTML = ETAPAS.map(([e, t]) => {
@@ -270,8 +270,8 @@ function orden(a, b) {
 
 function vacio() {
   const t = {
-    facturar:  ['Nada esperando documento', 'Cuando entre un pedido de tu zona, lo verás aquí primero, hasta que tenga su factura o su guía.'],
-    despachar: ['Nada por despachar', 'Los pedidos aparecen aquí cuando la oficina les pone su factura o su guía.'],
+    facturar:  ['Nada esperando documento', 'Cuando la oficina te asigne un pedido que todavía no tiene su factura o su guía, lo verás aquí.'],
+    despachar: ['Nada por despachar', 'Aparecen aquí cuando la oficina te los asigna y ya tienen su factura o su guía.'],
     ruta:      ['Ningún pedido en ruta', 'Cuando salgas a entregar, marca el pedido «En ruta» y quedará aquí.'],
     entregado: ['Sin entregas recientes', 'Aquí quedan los pedidos entregados de los últimos 45 días.']
   }[etapa];

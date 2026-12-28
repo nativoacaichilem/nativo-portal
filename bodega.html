@@ -406,7 +406,7 @@ body.lat-activa .action-bar{left:216px}
       ['Día a día', [
         ['📋', 'Pedidos',            'admin.html',    'pedidos'],
         ['🚚', 'Rutas',              'admin.html',    'rutas'],
-        ['🛵', 'Repartos por zona',  'admin.html',    'repartos'],
+        ['🛵', 'Repartos',           'admin.html',    'repartos'],
         ['🏭', 'Producción',         'admin.html',    'produccion']]],
       ['Bodega', [
         ['📦', 'Stock',              'bodega.html',   'panorama'],
@@ -864,7 +864,7 @@ body.lat-activa .action-bar{left:216px}
         <div class="hint" style="display:block;margin-top:4px">
           Los links de compra (antes, vendedoras de Pichilemu) se crean y eliminan en
           <a href="admin.html#portal">Portal de clientes › Links de compra</a>. Si quien reparte una zona tiene
-          stock propio, su bodega se elige en <a href="admin.html#repartos">Repartos por zona</a>.
+          stock propio, su bodega se elige en <a href="admin.html#repartos">Repartos</a>.
         </div>
       </div>
 
@@ -3808,7 +3808,7 @@ async function guardarBodegaPortal() {
 // portal funcione desde el primer día.
 //
 // v79 · `bodega_pichilemu` y `vendedoras_pichilemu` ya no se usan: los links
-// viven en `portal_links` y la bodega de cada zona, en `repartos`.
+// viven en `portal_links` y la bodega de cada persona, en `repartos`.
 const CLAVES_CLIENTES = ['bodega_clientes'];
 let cfgClientes = { general: '' };
 let cfgClientesHay = {};   // qué claves ya tienen fila: decide si se crea o se actualiza

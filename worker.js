@@ -676,19 +676,23 @@ async function leerConfigPortal(leer) {
   return conf;
 }
 
-// v79 · quién reparte cada zona. Sin la tabla (SQL de la v79 sin correr), nadie.
-const leerRepartos = leer => leer('repartos?select=id,encargado,zonas,propio,bodega_id,activo').catch(() => []);
-const tieneZona = (r, zona) => !!zona && r.activo !== false && Array.isArray(r.zonas) && r.zonas.includes(zona);
+// v79 · quiénes reparten. Sin la tabla (SQL de la v79 sin correr), nadie.
+const leerRepartos = leer => leer('repartos?select=id,encargado,propio,bodega_id,activo').catch(() => []);
+// v80 · quién entrega un pedido lo elige la oficina (`pedidos.reparto_id`).
+// Vacío, o si esa persona ya no está activa: lo entrega Nativo.
+const repartoDePedido = (p, repartos) =>
+  repartos.find(r => r.activo !== false && p.reparto_id != null && String(r.id) === String(p.reparto_id)) ||
+  repartos.find(r => r.activo !== false && r.propio) || null;
 
 // Los pedidos que todavía no salen de bodega y ya comprometen producto de la
-// bodega `bodId`. v79 · cada pedido sale de la bodega del reparto de su zona;
-// si el reparto no tiene una propia o el pedido va en un camión de Nativo, de
+// bodega `bodId`. Cada pedido sale de la bodega de quien lo entrega; si esa
+// persona no tiene una propia o el pedido va en un camión de Nativo, de
 // la del camión.
 async function pedidosQueReservan(leer, bodId, bodCamion, repartos) {
   let filas;
-  try { filas = await leer('pedidos?select=id,detalle,tipo,emp,zona,ruta_id&estado=in.(pendiente,facturado)&limit=2000'); }
+  try { filas = await leer('pedidos?select=id,detalle,tipo,emp,reparto_id,ruta_id&estado=in.(pendiente,facturado)&limit=2000'); }
   catch (_) { return []; }
-  const bodegaDe = p => { const r = p.ruta_id ? null : repartos.find(x => x.bodega_id && tieneZona(x, p.zona)); return r ? r.bodega_id : bodCamion; };
+  const bodegaDe = p => { const r = p.ruta_id ? null : repartoDePedido(p, repartos); return (r && r.bodega_id) || bodCamion; };
   filas = filas.filter(p => String(bodegaDe(p)) === String(bodId));
   // Reservan las ventas, las muestras y la materia prima que se lleva a la
   // sala: todo eso sale de bodega. No reservan las tareas (no llevan
@@ -843,20 +847,18 @@ async function zonaDeComuna(leer, comuna) {
 
 // El stock de referencia para la oficina: saldo de la bodega de donde sale lo
 // de ese portal menos lo comprometido, en lo que vende el portal (cajas o
-// unidades). v79 · un link con zona usa la bodega del reparto de esa zona, si
-// tiene una propia; el resto, la del camión.
+// unidades). v80 · cada link dice qué bodega mirar; el resto, la del camión.
 async function stockBodega(SB_URL, SB_KEY, linkId) {
   const leer = ruta => leerSB(SB_URL, SB_KEY, ruta);
   const [conf, bodegas, repartos, links] = await Promise.all([
     leerConfigPortal(leer),
     leer('bod_bodegas?select=id,nombre,activa'),
     leerRepartos(leer),
-    linkId ? leer(`portal_links?select=id,zona&id=eq.${linkId}`).catch(() => []) : []
+    linkId ? leer(`portal_links?select=id,bodega_id&id=eq.${linkId}`).catch(() => []) : []
   ]);
   const camion = bodegas.find(b => conf.bodega_clientes && String(b.id) === String(conf.bodega_clientes)) ||
                  bodegas.find(b => b.activa !== false && normTxt(b.nombre).includes('oficina'));
-  const rep = links[0] ? repartos.find(r => r.bodega_id && tieneZona(r, links[0].zona)) : null;
-  const bod = (rep && bodegas.find(b => String(b.id) === String(rep.bodega_id))) || camion;
+  const bod = (links[0] && links[0].bodega_id && bodegas.find(b => String(b.id) === String(links[0].bodega_id))) || camion;
   const canal = linkId ? 'link' : 'general';
   if (!bod) return { canal, bodega: '', productos: [], aviso: 'No hay bodega elegida para este portal.' };
 
@@ -899,7 +901,7 @@ async function stockBodega(SB_URL, SB_KEY, linkId) {
       enBodega: !!s
     };
   });
-  return { canal, bodega: bod.nombre, propia: !!(rep && camion && String(bod.id) !== String(camion.id)), productos: lista, actualizado: new Date().toISOString() };
+  return { canal, bodega: bod.nombre, propia: !!(camion && String(bod.id) !== String(camion.id)), productos: lista, actualizado: new Date().toISOString() };
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -1140,9 +1142,9 @@ async function datosPedidoPerfil(SB_URL, SB_KEY, rutTxt, dirId, pin) {
 //  REPARTOS POR ZONA (v79)
 //
 //  Cada persona que reparte (Gabriela, Jessie, Toño…) tiene un link privado,
-//  repartos.html#<código>, con los pedidos de sus zonas. Ve en qué van y los
+//  repartos.html#<código>, con los pedidos que la oficina le asignó. Ve en qué van y los
 //  mueve entre «por despachar», «en ruta» y «entregado», hacia adelante o de
-//  vuelta. Nada más: no ve otras zonas, ni el RUT, ni montos, ni la nota
+//  vuelta. Nada más: no ve los de otros, ni el RUT, ni montos, ni la nota
 //  interna, y no puede cambiar ningún otro dato del pedido.
 //
 //  LA REGLA DEL DOCUMENTO. Una venta sin factura, o cualquier otra entrega sin
@@ -1202,7 +1204,7 @@ const PASOS_REPARTO = {
   entregado: ['ruta', 'despachar']
 };
 
-// La oficina le asignó un camión de Nativo a un pedido de una zona ajena: quien
+// La oficina subió a un camión de Nativo un pedido asignado a otra persona: quien
 // reparte lo ve, para que sepa que va, pero no lo sale a entregar.
 const vaEnCamion = (p, rep) => !!p.ruta_id && !rep.propio;
 
@@ -1236,25 +1238,29 @@ async function rutaReparto(cuerpo, SB_URL, SB_KEY) {
   if (!RE_CODIGO.test(codigo)) return noSirve;
   const [rep] = await leer(`repartos?select=*&codigo=eq.${codigo}&limit=1`);
   if (!rep || rep.activo === false) return noSirve;
-  const zonas = (Array.isArray(rep.zonas) ? rep.zonas : []).map(String).filter(z => /^[\w-]{1,60}$/.test(z));
-  const enZonas = `zona=in.(${zonas.join(',')})`;
+  // v80 · los suyos son los que la oficina le asignó. El de Nativo ve además
+  // todo lo que no tiene a nadie.
+  const suyos = rep.propio ? `or=(reparto_id.is.null,reparto_id.eq.${Number(rep.id)})` : `reparto_id=eq.${Number(rep.id)}`;
 
   // ── ver ──
   if (cuerpo.accion === 'ver') {
     const desde = new Date(Date.now() - REP_DIAS_ENTREGADOS * 86400_000).toISOString();
-    const [filasZ, abiertos, entregados] = zonas.length ? await Promise.all([
-      leer(`zonas?select=id,nombre,color&id=in.(${zonas.join(',')})`),
-      leer(`pedidos?select=${REP_COLUMNAS}&${enZonas}&estado=in.(pendiente,facturado,en-ruta)&order=created_at.asc&limit=500`),
-      leer(`pedidos?select=${REP_COLUMNAS}&${enZonas}&estado=in.(entregado,entregado-sin-facturar)&created_at=gte.${desde}&order=created_at.desc&limit=300`)
-    ]) : [[], [], []];
+    const [filasZ, abiertos, entregados] = await Promise.all([
+      leer('zonas?select=id,nombre,color').catch(() => []),
+      leer(`pedidos?select=${REP_COLUMNAS}&${suyos}&estado=in.(pendiente,facturado,en-ruta)&order=created_at.asc&limit=500`),
+      leer(`pedidos?select=${REP_COLUMNAS}&${suyos}&estado=in.(entregado,entregado-sin-facturar)&created_at=gte.${desde}&order=created_at.desc&limit=300`)
+    ]);
+    const lista = [...abiertos, ...entregados].filter(p => REP_TIPOS.has(String(p.tipo || 'venta')));
+    const usadas = new Set(lista.map(p => String(p.zona || '')).filter(Boolean));
     // Cuándo miró su lista por última vez: la oficina lo ve en el panel. Se
     // anota a lo más cada diez minutos, y si falla no importa.
     if (cuerpo.oficina !== true && (!rep.ultimo_acceso || Date.now() - new Date(rep.ultimo_acceso).getTime() > 600_000))
       await escribir(`repartos?id=eq.${rep.id}`, { ultimo_acceso: new Date().toISOString() }).catch(() => {});
     return { status: 200, datos: {
       encargado: rep.encargado,
-      zonas: zonas.map(z => { const f = filasZ.find(x => String(x.id) === z); return { id: z, nombre: f ? f.nombre : z, color: f ? f.color : '' }; }),
-      pedidos: [...abiertos, ...entregados].filter(p => REP_TIPOS.has(String(p.tipo || 'venta'))).map(p => pedidoReparto(p, rep))
+      // Las zonas de sus pedidos, para el nombre: solo dicen a dónde va cada uno.
+      zonas: filasZ.filter(z => usadas.has(String(z.id))).map(z => ({ id: String(z.id), nombre: z.nombre, color: z.color || '' })),
+      pedidos: lista.map(p => pedidoReparto(p, rep))
     } };
   }
 
@@ -1262,9 +1268,9 @@ async function rutaReparto(cuerpo, SB_URL, SB_KEY) {
   if (cuerpo.accion === 'mover') {
     const id = String(cuerpo.id || ''), a = String(cuerpo.a || '');
     if (!/^\d+$/.test(id)) return { status: 400, datos: { error: 'Falta indicar cuál pedido.' } };
-    const [p] = zonas.length ? await leer(`pedidos?select=${REP_COLUMNAS}&id=eq.${id}&${enZonas}&limit=1`) : [];
+    const [p] = await leer(`pedidos?select=${REP_COLUMNAS}&id=eq.${id}&${suyos}&limit=1`);
     if (!p || !REP_TIPOS.has(String(p.tipo || 'venta')))
-      return { status: 409, datos: { cambio: true, error: 'Ese pedido ya no está en tu zona.' } };
+      return { status: 409, datos: { cambio: true, error: 'Ese pedido ya no está en tu lista. La oficina se lo pasó a otra persona.' } };
     if (p.devuelto_tipo)
       return { status: 409, datos: { cambio: true, error: 'La oficina está revisando este pedido. Escríbeles antes de moverlo.' } };
     if (vaEnCamion(p, rep))
@@ -1300,7 +1306,7 @@ async function rutaReparto(cuerpo, SB_URL, SB_KEY) {
 
     // El estado de antes va en el filtro: si la oficina lo cambió en este
     // mismo instante, no se pisa.
-    const [nuevo] = await escribir(`pedidos?id=eq.${id}&estado=eq.${p.estado}&${enZonas}`, fila);
+    const [nuevo] = await escribir(`pedidos?id=eq.${id}&estado=eq.${p.estado}&${suyos}`, fila);
     if (!nuevo) return { status: 409, datos: { cambio: true, error: 'Este pedido cambió de estado hace un momento. Revisa la lista y vuelve a intentar.' } };
     return { status: 200, datos: { pedido: pedidoReparto(nuevo, rep) } };
   }
@@ -1365,7 +1371,7 @@ export default {
       return json({
         // Qué versión está desplegada. Varias veces el problema fue que lo
         // que corría no era lo que se creía: con esto se ve de un vistazo.
-        version: 'v79 · links de compra con catálogo propio y repartos por zona',
+        version: 'v80 · quién entrega se elige en cada pedido',
         ok: !!key && !!env.ADMIN_TOKEN,
         supabase_url: !!(env.SUPABASE_URL || env.SB_URL || env.SUPABASE_PROJECT_URL) ? 'configurada' : 'por omisión',
         supabase_key: key ? 'configurada' : 'FALTA',
@@ -1620,8 +1626,8 @@ export default {
           const comuna = datos._comuna;
           delete datos._comuna;
           Object.assign(cuerpo, datos);
-          // v79 · la zona, para que el pedido aparezca al tiro en el reparto
-          // que corresponde: la del link o, si no tiene, la de la comuna. Un
+          // v79 · la zona, para armar la ruta (v80 · no decide quién entrega: eso
+          // lo elige la oficina): la del link o, si no tiene, la de la comuna. Un
           // retiro sin link se retira en la oficina: no es de ninguna zona. Si
           // no se puede deducir queda vacía y la oficina la elige, como antes.
           if (!cuerpo.zona && cuerpo.entrega === 'despacho') {

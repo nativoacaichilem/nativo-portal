@@ -603,12 +603,11 @@ tr.row-bloq > td:first-child{box-shadow:inset 4px 0 0 var(--rd)}
 .rp-et div{background:#faf7fd;border-radius:9px;padding:7px 6px;text-align:center;font-size:11.5px;font-weight:800;color:var(--texto-medio)}
 .rp-et b{display:block;font-size:19px;font-weight:900;color:var(--mora-d);font-variant-numeric:tabular-nums;line-height:1.2}
 .rp-et .ojo b{color:var(--nd)}
-.rp-zonas{display:flex;flex-wrap:wrap;gap:7px;margin:4px 0 2px}
-.rp-zonas label{display:inline-flex;align-items:center;gap:7px;margin:0;padding:7px 11px;border:1.5px solid var(--borde-fuerte);border-radius:9px;background:#fff;
-  text-transform:none;letter-spacing:0;font-size:13px;color:var(--text);cursor:pointer}
-.rp-zonas label.no{opacity:.6;cursor:not-allowed}
-.rp-mov{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--borde);font-size:13px;font-weight:700}
-.rp-mov span{flex:1;min-width:0}
+/* v80 · quién entrega: gris cuando somos nosotros, morado cuando es otra persona */
+.quien-ent{display:block;margin-top:5px;width:auto;max-width:170px;padding:4px 6px;font-size:12px;font-weight:800;border:1px solid var(--borde-fuerte);
+  border-radius:7px;background:var(--white);color:var(--texto-medio)}
+.quien-ent.otro{background:var(--mora);border-color:var(--mora);color:#fff}
+.quien-ent.otro option{background:#fff;color:var(--text)}
 .zona-pon{width:auto;max-width:170px;padding:5px 7px;font-size:12px;font-weight:800;border:1.5px dashed #f59e0b;background:#fffbeb;color:#78350f}
 .mk-link{background:#e0f2fe;color:#075985}
 .camion-ped.rep{color:#075985}
@@ -981,7 +980,7 @@ body.lat-activa .action-bar{left:216px}
       ['Día a día', [
         ['📋', 'Pedidos',            'admin.html',    'pedidos'],
         ['🚚', 'Rutas',              'admin.html',    'rutas'],
-        ['🛵', 'Repartos por zona',  'admin.html',    'repartos'],
+        ['🛵', 'Repartos',           'admin.html',    'repartos'],
         ['🏭', 'Producción',         'admin.html',    'produccion']]],
       ['Bodega', [
         ['📦', 'Stock',              'bodega.html',   'panorama'],
@@ -1561,7 +1560,7 @@ body.lat-activa .action-bar{left:216px}
         <button class="btn bmora bsm" id="lk-crear" onclick="lkForm('nuevo')">+ Crear link</button></div>
       <details class="ayuda"><summary>Cómo funciona</summary><div>
         Cada link abre el portal de pedidos con <b>su propio catálogo</b>. El pedido llega a «Por documentar» diciendo por
-        cuál entró y, si el link tiene zona, cae directo en el reparto de esa zona.
+        cuál entró. Quién lo entrega lo eligen ustedes en su fila.
       </div></details>
       <div id="lk-alert"></div>
       <div id="lk-form"></div>
@@ -1616,13 +1615,14 @@ body.lat-activa .action-bar{left:216px}
     </div>
   </div>
 
-  <!-- ── REPARTOS POR ZONA (v79) ── -->
+  <!-- ── REPARTOS (v79 · v80: por persona, no por zona) ── -->
   <div id="page-repartos" class="page">
     <div class="card">
-      <div class="pcl-cab"><h2>🛵 Repartos por zona</h2>
+      <div class="pcl-cab"><h2>🛵 Repartos</h2>
         <button class="btn bmora bsm" id="rp-crear" onclick="rpForm('nuevo')">+ Crear reparto</button></div>
       <details class="ayuda"><summary>Cómo funciona</summary><div>
-        Cada persona que reparte tiene un <b>link privado</b> con los pedidos de sus zonas. Desde ahí los pasa a
+        Quién entrega cada pedido se elige <b>a mano</b>, en su fila de Pedidos. Si no eliges a nadie, lo entregan ustedes.
+        Cada persona que reparte tiene un <b>link privado</b> con los pedidos que le asignaron. Desde ahí los pasa a
         «En ruta» o «Entregado», y también de vuelta. Un pedido sin factura ni guía lo ve, pero no lo puede mover.
         No ve el RUT, los montos ni la nota interna.
       </div></details>
@@ -1796,6 +1796,8 @@ body.lat-activa .action-bar{left:216px}
         <div><label id="mrecibe-lbl" for="mrecibe">Recibe</label>
           <input id="mrecibe" type="text" placeholder="Nombre de quien recibe" oninput="pintarDespachoModal()"></div>
       </div>
+      <div style="margin:10px 0 6px" id="mquien-box"><label for="mquien">Quién entrega</label>
+        <select id="mquien"></select></div>
 
       <!-- Lo que pidió, para leer de un vistazo y facturar sin transcribir. -->
       <div class="modal-section mp-sec-btn">Pedido
@@ -2146,6 +2148,7 @@ body.lat-activa .action-bar{left:216px}
     <option value="manana">☀️ Mañana</option>
     <option value="tarde">🌙 Tarde</option>
   </select>
+  <select id="ab-quien" title="Quién entrega" style="max-width:170px"></select>
   <button class="btn bsm ab-apply" id="ab-btn" onclick="aplicarMasivo()">Aplicar</button>
   <button class="btn bsm ab-cancel" onclick="deselTabla()">✕ Deseleccionar</button>
 </div>
@@ -2654,8 +2657,7 @@ function entregaBadge(p) {
   if (!esRetiro(p)) return zbadge(p.zona);
   // un retiro ya entregado no hay que coordinarlo, esté facturado o no
   const falta = !diaEntrega(p) && !yaEntregado(p.estado);
-  // v79 · un retiro de un reparto se coordina con quien reparte esa zona.
-  return '<span class="badge bret">🏢 Retiro</span>' + (repartoDe(p) ? ' ' + zbadge(p.zona) : '') +
+  return '<span class="badge bret">🏢 Retiro</span>' +
     (falta ? '<div class="coord">⏳ coordinar horario</div>' : '');
 }
 
@@ -3160,7 +3162,7 @@ function render() {
         <b>Anular</b> lo saca de la plataforma.</div>` : '';
   document.getElementById('barra-periodo').hidden = !enEntregados;
   document.getElementById('periodo-txt').textContent = enEntregados ? textoPeriodo() : '';
-  document.getElementById('th-dia').textContent = enEntregados ? 'Entregado' : 'Día y zona';
+  document.getElementById('th-dia').textContent = enEntregados ? 'Entregado' : 'Día y entrega';
   document.getElementById('fnods-caja').hidden = !(bodListo && (pedTab === 'ruta' || enEntregados));
 
   const f = filtrados();
@@ -3449,7 +3451,7 @@ function gruposPed(lista) {
     return g;
   }
   if (pedTab === 'despachar') {
-    // v79 · lo que entrega otra persona va al final, un grupo por reparto: no
+    // v79 · lo que entrega otra persona va al final, un grupo por persona: no
     // hay que ponerle día ni camión. Si igual se le asignó un camión nuestro,
     // manda el camión.
     const deReparto = gruposReparto(lista);
@@ -3552,12 +3554,12 @@ function filaPed(p) {
       ? `<div class="dia-ped">${diaCortoPed(d)}${horaEntrega(p) ? ' · ' + hesc(horaEntrega(p)) : ''}</div>`
       : `<div class="dia-ped apagado">${esRetiro(p) ? 'Por coordinar' : 'Sin día'}</div>`;
   }
-  // v79 · sin zona ningún reparto lo ve: se elige aquí mismo.
+  // La zona ordena la ruta: si falta, se elige aquí mismo.
   const ponerZ = !esRetiro(p) && !p.zona && !p.devuelto_tipo && (pedTab === 'facturar' || pedTab === 'despachar') && zonasOK;
   diaHtml += `<div style="margin-top:3px">${ponerZ
     ? `<select class="zona-pon" aria-label="Zona de ${hesc(p.emp)}" onclick="event.stopPropagation()" onchange="ponerZona(${Number(p.id)}, this)">
         <option value="">⚠️ Sin zona: elegir</option>${zonasVivas().map(z => `<option value="${hesc(z.id)}">${hesc(z.nombre)}</option>`).join('')}</select>`
-    : entregaBadge(p)}</div>`;
+    : entregaBadge(p)}</div>${quienHtml(p)}`;
 
   // Factura o monto
   let factHtml;
@@ -3925,6 +3927,11 @@ function updateActionBar() {
   actualizarSelDia();
   const bar = document.getElementById('action-bar');
   if (checked.length > 0) {
+    if (!bar.classList.contains('visible')) {
+      const q = document.getElementById('ab-quien');
+      q.innerHTML = '<option value="">— Quién entrega —</option><option value="propio">🚚 Nosotros</option>' + opQuien();
+      q.hidden = !otrosRepartos().length;
+    }
     bar.classList.add('visible');
     document.getElementById('ab-count').textContent =
       `${checked.length} pedido${checked.length > 1 ? 's' : ''} seleccionado${checked.length > 1 ? 's' : ''}`;
@@ -3933,6 +3940,7 @@ function updateActionBar() {
     document.getElementById('ab-estado').value = '';
     document.getElementById('ab-fecha').value  = '';
     document.getElementById('ab-turno').value  = '';
+    document.getElementById('ab-quien').value  = '';
   }
 }
 
@@ -3940,8 +3948,9 @@ async function aplicarMasivo() {
   const nuevoEstado = document.getElementById('ab-estado').value;
   const nuevaFecha  = document.getElementById('ab-fecha').value;
   const nuevoTurno  = document.getElementById('ab-turno').value;
-  if (!nuevoEstado && !nuevaFecha && !nuevoTurno) {
-    alert('Elige un estado, una fecha de entrega o un turno para aplicar.');
+  const nuevoQuien  = document.getElementById('ab-quien').value;
+  if (!nuevoEstado && !nuevaFecha && !nuevoTurno && !nuevoQuien) {
+    alert('Elige un estado, una fecha de entrega, un turno o quién entrega para aplicar.');
     return;
   }
   if (!checked.length) return;
@@ -3963,12 +3972,23 @@ async function aplicarMasivo() {
         sinPapel.slice(0, 8).map(p => '· ' + p.emp).join('\n') + '\n\n¿Cambiarlos igual?')) return;
   }
 
+  // v80 · a otra persona se le pasa lo que no va en un camión nuestro. Lo
+  // interno (traslados, producción, mermas) no lo reparte nadie más.
+  const quienId = !nuevoQuien || nuevoQuien === 'propio' ? null : Number(nuevoQuien);
+  if (quienId && elegidos.some(p => !tieneReparto(p)))
+    return alert('Hay traslados, producción o mermas entre los marcados: esos los movemos nosotros. Desmárcalos y vuelve a aplicar.');
+  const enCamion = quienId ? elegidos.filter(p => p.ruta_id) : [];
+  if (enCamion.length && !confirm(`${enCamion.length} de los marcados va en un camión nuestro:\n` +
+      enCamion.slice(0, 8).map(p => '· ' + p.emp).join('\n') + '\n\n¿Sacarlos del camión y pasárselos a ' + nombreReparto(quienId) + '?')) return;
+  const filaDe = id => !nuevoQuien ? fila
+    : { ...fila, ...cambioQuien(elegidos.find(p => String(p.id) === String(id)) || {}, quienId) };
+
   const btn = document.getElementById('ab-btn');
   btn.innerHTML = '<span class="sp"></span>'; btn.disabled = true;
 
   // Se informa cuántos alcanzaron a cambiar: antes, si uno fallaba, el aviso
   // era genérico y no se sabía en qué estado quedó la tanda.
-  const r = await Promise.allSettled(checked.map(id => sbPatch(id, fila)));
+  const r = await Promise.allSettled(checked.map(id => sbPatch(id, filaDe(id))));
   const malos = r.filter(x => x.status === 'rejected').length;
   // v73 · al pasar a Entregado, cada pedido descuenta su bodega solo, con la
   // bodega que quedó definida para cada producto. Los que no se pueden
@@ -3991,6 +4011,7 @@ async function aplicarMasivo() {
   document.getElementById('ab-estado').value = '';
   document.getElementById('ab-fecha').value  = '';
   document.getElementById('ab-turno').value  = '';
+  document.getElementById('ab-quien').value  = '';
   if (malos) alert(`${r.length - malos} de ${r.length} pedidos se actualizaron. ` +
                    `${malos} falló(aron); vuelve a intentar con esos.` + avisoBod);
   else if (avisoBod) alert(`${r.length} pedido(s) actualizados.` + avisoBod);
@@ -4141,11 +4162,11 @@ function bodCamion() {
 // La bodega que se propone al descontar: la del camión. Solo si no hay
 // ninguna definida, la de más stock, como antes.
 //
-// v79 · lo de un reparto con bodega propia (Repartos › Editar) sale de ahí,
-// salvo que vaya en un camión nuestro. Sin bodega propia, la del camión.
+// v79 · lo que entrega alguien con bodega propia (Repartos › Editar) sale de
+// ahí, salvo que vaya en un camión nuestro. Sin bodega propia, la del camión.
 function bodDe(p) {
-  const r = p && !p.ruta_id ? repartos.find(x => x.bodega_id && x.activo !== false && (x.zonas || []).includes(p.zona)) : null;
-  return (r && bodVivas().find(b => String(b.id) === String(r.bodega_id))) || bodCamion();
+  const r = p && !p.ruta_id ? repartoDe(p) || repartos.find(x => x.propio && x.activo !== false) : null;
+  return (r && r.bodega_id && bodVivas().find(b => String(b.id) === String(r.bodega_id))) || bodCamion();
 }
 const bodPropuesta = (pid, p) => bodDe(p) || bodMejor(pid);
 
@@ -5352,6 +5373,8 @@ function abrir(id) {
   document.getElementById('mfact').value     = p.factura_num   || '';
   document.getElementById('mguia').value     = p.guia_num      || '';
   document.getElementById('msinguia').checked = !!p.sin_guia;
+  document.getElementById('mquien-box').hidden = !tieneReparto(p) || !otrosRepartos().length;
+  document.getElementById('mquien').innerHTML = `<option value="">🚚 Nosotros</option>${opQuien(quienTiene(p))}`;
   document.getElementById('mfecha').value    = p.fecha         || '';
   document.getElementById('mcontacto').value = p.contacto      || '';
   document.getElementById('mtel').value      = p.telefono      || '';
@@ -5731,9 +5754,8 @@ async function guardar() {
     // fuera web, y al guardar un pedido de Pichilemu le habría borrado el origen.
     canal:         ['web', 'pichilemu'].includes(document.getElementById('mcanal').value)
                      ? document.getElementById('mcanal').value : 'b2b',
-    // v79 · un retiro de un reparto conserva su zona: sin ella, quien reparte
-    // dejaría de verlo.
-    zona:          entrega === 'retiro' ? (repartoDe(orig) ? orig.zona : '') : document.getElementById('mzona').value,
+    // Un retiro no pide zona; si ya traía una (la del link), la conserva.
+    zona:          entrega === 'retiro' ? (esRetiro(orig) ? orig.zona || '' : '') : document.getElementById('mzona').value,
     estado:        document.getElementById('mestado').value,
     emp:           document.getElementById('memp').value.trim(),
     dir:           document.getElementById('mdir').value.trim(),
@@ -5780,6 +5802,17 @@ async function guardar() {
   } else {
     row.motivo_id = null;
     row.razon = '';
+  }
+
+  // v80 · quién entrega, elegido a mano.
+  if (tieneReparto(row) && otrosRepartos().length) {
+    const q = Number(document.getElementById('mquien').value) || null;
+    if (q !== quienTiene(orig)) {
+      if (q && orig.ruta_id && !confirm(`Va en un camión nuestro.\n\n¿Sacarlo del camión y pasárselo a ${nombreReparto(q)}?`)) {
+        btn.innerHTML = 'Guardar'; btn.disabled = false; return;
+      }
+      Object.assign(row, cambioQuien(orig, q));
+    }
   }
 
   // v79 · nada sale sin documento. Se avisa y no se bloquea: si el camión ya
@@ -5857,6 +5890,7 @@ function bodegasDePedido(p) {
 }
 function quienEntregoPed(p) {
   if (!p.ruta_id && yaEntregado(p.estado) && marcaReparto(p)) return marcaReparto(p).quien;   // v79
+  if (quienTiene(p)) return nombreReparto(quienTiene(p));                                      // v80
   if (esRetiro(p)) return 'Retiro en oficina';
   const r = p.ruta_id ? rutasPorId.get(String(p.ruta_id)) : null;
   return r ? nombreCamion(r.camion) + (r.chofer ? ' · ' + r.chofer : '') : '';
@@ -6150,7 +6184,7 @@ async function sacarDeCamion() {
 // filtrados y no exige volver a marcarlos uno por uno.
 function promptDelDia() {
   if (!filtroDia) return;
-  const dia = filtradosTodos().filter(p => !esRetiro(p));
+  const dia = filtradosTodos().filter(p => !esRetiro(p) && !quienTiene(p));
   if (!dia.length) return toastRojo('Ese día no tiene despachos que rutear.');
   // El día se pone ANTES de cambiar de pestaña: al abrirse, la lista se arma
   // para ese día y la selección no se pierde.
@@ -8972,15 +9006,16 @@ const ptOcultarAjenos = () => ptEnBloque(s => !s.enBodega, 'oculto',
 // ══════════════════════════════════════════
 //  LINKS DE COMPRA Y REPARTOS (v79)
 //
-//  Dos cosas distintas que se encuentran en la zona:
+//  Dos cosas distintas:
 //
 //    link de compra   por dónde ENTRA un pedido. Lo abre el cliente. Tiene su
-//                     catálogo y, si se quiere, una zona fija.
+//                     catálogo.
 //    reparto          quién ENTREGA. Lo abre quien reparte, con un link
-//                     privado, y ve los pedidos de sus zonas.
+//                     privado, y ve los pedidos que le asignaron.
 //
-//  Un pedido llega al reparto por su zona, venga de donde venga: de un link
-//  con zona, del portal general (la zona sale de la comuna) o creado a mano.
+//  v80 · quién entrega se elige a mano, pedido por pedido (`reparto_id`).
+//  Vacío: nosotros. La zona quedó solo para armar las rutas, y por dónde entró
+//  un pedido no decide quién lo lleva.
 //
 //  Viven en `portal_links` y `repartos`. Sin esas tablas (SQL de la v79 sin
 //  correr) el panel funciona igual, sin estas dos secciones.
@@ -9005,7 +9040,18 @@ const nombreLink = l => l.nombre + (l.atiende && normTxt(l.atiende) !== normTxt(
 const origenLink = p => p.link_nombre + (p.vendedora ? ' · ' + p.vendedora : '');
 // El reparto de otra persona que entrega este pedido, si lo hay. Lo que va en
 // los camiones de Nativo (`propio`) se arma por día y camión, como siempre.
-const repartoDe = p => (p && p.zona && repartos.find(r => r.activo !== false && !r.propio && (r.zonas || []).includes(p.zona))) || null;
+const repartoDe = p => (p && p.reparto_id != null &&
+  repartos.find(r => r.activo !== false && !r.propio && String(r.id) === String(p.reparto_id))) || null;
+const otrosRepartos = () => repartos.filter(r => r.activo !== false && !r.propio);
+const nombreReparto = id => (repartos.find(r => String(r.id) === String(id)) || { encargado: 'esa persona' }).encargado;
+// Lo interno (traslados, producción, mermas) siempre lo movemos nosotros.
+const tieneReparto = p => !['merma', 'produccion', 'traslado'].includes(tipoDe(p));
+// Quién lo lleva hoy: el id de la persona, o null si somos nosotros. Si va en
+// un camión nuestro, manda el camión.
+const quienTiene = p => { const r = p && !p.ruta_id ? repartoDe(p) : null; return r ? Number(r.id) : null; };
+const opQuien = sel => otrosRepartos().map(r => `<option value="${Number(r.id)}"${Number(r.id) === sel ? ' selected' : ''}>🛵 ${hesc(r.encargado)}</option>`).join('');
+// Pasárselo a otra persona lo saca de nuestro camión.
+const cambioQuien = (p, id) => ({ reparto_id: id, ...(id && p.ruta_id ? { ruta_id: null, carga: null, cargado_en: null } : {}) });
 function marcaReparto(p) {
   const m = p && p.reparto_marca;
   return m && typeof m === 'object' && m.quien && m.estado === p.estado ? m : null;
@@ -9035,6 +9081,35 @@ function selRepartoHtml() {
     ${o('', '🛵 Entrega: todos')}${o('propio', 'Entrega: nosotros')}${otros.map(r => o(String(r.id), 'Entrega: ' + r.encargado)).join('')}</select>`;
 }
 
+// El selector de cada fila: en Por documentar y Por despachar.
+function quienHtml(p) {
+  if (!tieneReparto(p) || p.devuelto_tipo) return '';
+  const q = quienTiene(p);
+  if (pedTab !== 'facturar' && pedTab !== 'despachar') {
+    return pedTab === 'entregados' && q && !marcaReparto(p) ? `<div class="camion-ped rep">🛵 ${hesc(nombreReparto(q))}</div>` : '';
+  }
+  if (!otrosRepartos().length) return '';
+  return `<select class="quien-ent${q ? ' otro' : ''}" aria-label="Quién entrega ${hesc(p.emp)}" onclick="event.stopPropagation()" onchange="ponerQuien(${Number(p.id)}, this)">
+    <option value="">🚚 Nosotros</option>${opQuien(q)}</select>`;
+}
+async function ponerQuien(id, sel) {
+  const p = pedidos.find(x => String(x.id) === String(id));
+  if (!p) return;
+  const q = Number(sel.value) || null, antes = quienTiene(p);
+  if (q && p.ruta_id && !confirm(`${p.emp} va en un camión nuestro.\n\n¿Sacarlo del camión y pasárselo a ${nombreReparto(q)}?`)) { sel.value = antes || ''; return; }
+  sel.disabled = true;
+  const cambio = cambioQuien(p, q);
+  try {
+    await sbPatch(id, cambio);
+    Object.assign(p, cambio);
+    toast(`${p.emp}: ${q ? 'lo entrega ' + nombreReparto(q) + '. Ya lo ve en su link' : 'lo entregamos nosotros'}`);
+    render();
+  } catch (e) {
+    sel.disabled = false; sel.value = antes || '';
+    toastRojo(/reparto_id/.test(e.message) ? 'Falta correr sql/v80-quien-entrega.sql en Supabase.' : 'No se pudo cambiar quién entrega: ' + e.message);
+  }
+}
+
 async function ponerZona(id, sel) {
   const z = sel.value;
   if (!z) return;
@@ -9043,8 +9118,8 @@ async function ponerZona(id, sel) {
     await sbPatch(id, { zona: z });
     const p = pedidos.find(x => String(x.id) === String(id));
     if (p) p.zona = z;
-    const r = repartoDe(p), zz = zonaPorId(z);
-    toast(`${p ? p.emp : 'Pedido'}: ${zz ? zz.nombre : z}${r ? `. ${r.encargado} ya lo ve en su link` : ''}`);
+    const zz = zonaPorId(z);
+    toast(`${p ? p.emp : 'Pedido'}: ${zz ? zz.nombre : z}`);
     render();
   } catch (e) { sel.disabled = false; sel.value = ''; toastRojo('No se pudo poner la zona: ' + e.message); }
 }
@@ -9112,7 +9187,7 @@ function pintarLinks() {
     linksCompra.map(l => {
       const z = l.zona ? zonaPorId(l.zona) : null, n = cuantosDe(l), off = l.activo === false;
       return `<div class="lk${off ? ' off' : ''}"><div><div class="lk-n">${hesc(l.nombre)}${z ? ' ' + zbadge(l.zona) : ''}${off ? ' <span class="chip">desactivado</span>' : ''}</div>
-        <div class="lk-s">${l.atiende ? 'Atiende ' + hesc(l.atiende) + ' · ' : ''}${z ? 'cae en ' + hesc(z.nombre) : 'zona según la comuna'} · ${cat(l.catalogo)} · ${n} pedido${n === 1 ? '' : 's'}</div></div>
+        <div class="lk-s">${l.atiende ? 'Atiende ' + hesc(l.atiende) + ' · ' : ''}${z ? 'zona ' + hesc(z.nombre) : 'zona según la comuna'} · ${cat(l.catalogo)} · ${n} pedido${n === 1 ? '' : 's'}</div></div>
         <div class="lk-acc"><button class="btn-mini" onclick="lkCatalogo('link:${Number(l.id)}')">Editar catálogo</button>
           <button class="btn-mini" onclick="lkForm(${Number(l.id)})">Editar datos</button>
           <button class="btn-mini" onclick="lkActivar(${Number(l.id)}, ${off})">${off ? 'Activar' : 'Desactivar'}</button>
@@ -9132,8 +9207,11 @@ function lkForm(cual) {
         <div class="lk-ayuda">Lo ve el cliente al entrar.</div></div>
       <div><label for="lk-atiende">Quién atiende</label><input type="text" id="lk-atiende" maxlength="60" value="${hesc(l ? l.atiende : '')}" placeholder="Ej: Gabriela">
         <div class="lk-ayuda">El cliente lee «te atiende…». Puede quedar vacío.</div></div>
-      <div><label for="lk-zona">Zona de reparto</label><select id="lk-zona">${opZonas(l ? l.zona : '', 'Según la comuna del cliente')}</select>
-        <div class="lk-ayuda">Con una zona fija, todo lo que entre por aquí va a ese reparto.</div></div>
+      <div><label for="lk-zona">Zona</label><select id="lk-zona">${opZonas(l ? l.zona : '', 'Según la comuna del cliente')}</select>
+        <div class="lk-ayuda">Solo ordena las rutas. Quién entrega se elige en cada pedido.</div></div>
+      <div><label for="lk-bod">Stock de referencia</label><select id="lk-bod"><option value="">Bodega del camión${bodCamion() ? ' (' + hesc(bodCamion().nombre) + ')' : ''}</option>${
+        bodVivas().map(b => `<option value="${Number(b.id)}"${l && String(l.bodega_id) === String(b.id) ? ' selected' : ''}>${hesc(b.nombre)}</option>`).join('')}</select>
+        <div class="lk-ayuda">El que ves al lado de cada producto al editar su catálogo. El cliente no lo ve.</div></div>
       ${l ? '' : `<div><label for="lk-base">Partir con el catálogo de</label><select id="lk-base"><option value="general">Portal general</option>${
         linksCompra.map(x => `<option value="link:${Number(x.id)}">${hesc(nombreLink(x))}</option>`).join('')}</select>
         <div class="lk-ayuda">Se copia. Después lo cambias sin tocar el original.</div></div>`}
@@ -9146,21 +9224,23 @@ function lkForm(cual) {
 
 async function lkGuardar() {
   const v = id => document.getElementById(id).value.trim().replace(/\s+/g, ' ');
-  const nombre = v('lk-nombre'), atiende = v('lk-atiende'), zona = document.getElementById('lk-zona').value;
+  const nombre = v('lk-nombre'), atiende = v('lk-atiende'), zona = document.getElementById('lk-zona').value,
+    bodega_id = Number(document.getElementById('lk-bod').value) || null;
   if (!nombre) { document.getElementById('lk-nombre').focus(); return toastRojo('Ponle un nombre al link.'); }
   const b = document.getElementById('lk-guardar');
   b.disabled = true;
   try {
-    if (lkEdit !== 'nuevo') await sbSend(`portal_links?id=eq.${Number(lkEdit)}`, 'PATCH', { nombre, atiende, zona });
+    if (lkEdit !== 'nuevo') await sbSend(`portal_links?id=eq.${Number(lkEdit)}`, 'PATCH', { nombre, atiende, zona, bodega_id });
     else {
       // El nombre más una parte al azar: así no se adivina un link cambiando
       // el nombre en la dirección.
       const base = sinTilde(atiende || nombre).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30) || 'link';
-      await sbSend('portal_links', 'POST', { slug: `${base}-${azarTxt(6, 'abcdefghjkmnpqrstuvwxyz23456789')}`, nombre, atiende, zona,
+      await sbSend('portal_links', 'POST', { slug: `${base}-${azarTxt(6, 'abcdefghjkmnpqrstuvwxyz23456789')}`, nombre, atiende, zona, bodega_id,
         catalogo: { ...ptLista(document.getElementById('lk-base').value) }, activo: true });
     }
     const nuevo = lkEdit === 'nuevo';
     await cargarRepartos();
+    ptStock = {};
     lkForm(null);
     toast(nuevo ? `Link ${nombre} creado. Revisa su catálogo y mándalo.` : 'Cambios guardados');
   } catch (e) { b.disabled = false; toastRojo('No se pudo guardar: ' + e.message); }
@@ -9192,34 +9272,13 @@ async function renderRepartos() {
   pintarRepartos();
 }
 
-const pedAbiertos = () => pedidos.filter(p => !yaEntregado(p.estado) && !p.devuelto_tipo && !['merma', 'produccion', 'traslado'].includes(tipoDe(p)));
-
-// Pedidos abiertos cuya dirección nombra una comuna de un reparto, pero que
-// están anotados en otra zona. Pasa con lo que entró antes de crear la zona.
-// También si hoy está en la de otro reparto: San Vicente era «Sur de Chile».
-function malZonificados() {
-  return pedAbiertos().filter(p => !esRetiro(p) && !p.ruta_id).map(p => {
-    const z = zonaDeDir(p.dir || '');
-    const r = z && repartoDe({ zona: z.zona });
-    return r && r !== repartoDe(p) ? { p, zona: z.zona, r } : null;
-  }).filter(Boolean);
-}
-
 function pintarRepartos() {
   const caja = document.getElementById('rp-lista');
   if (!caja) return;
   document.getElementById('rp-crear').hidden = !repartosOK || !!rpEdit;
   if (!repartosOK) { caja.innerHTML = faltaV79(); return; }
 
-  const av = [], sinZona = pedAbiertos().filter(p => !p.zona && !esRetiro(p));
-  if (sinZona.length) av.push(`<div class="alert an" style="line-height:1.55">⚠️ <b>${sinZona.length} pedido${sinZona.length === 1 ? '' : 's'} sin zona:</b>
-    ${hesc(sinZona.slice(0, 6).map(p => p.emp).join(', '))}${sinZona.length > 6 ? ' y más' : ''}. Ningún reparto los ve. Elige la zona en su fila, en Pedidos.</div>`);
-  const mz = malZonificados();
-  if (mz.length) av.push(`<div class="alert an" style="line-height:1.55"><b>Parecen de otro reparto</b>, por la comuna de su dirección:
-    ${mz.map(x => `<div class="rp-mov"><span>${hesc(x.p.emp)} · ${hesc(x.p.dir)}<br>hoy en ${x.p.zona ? hesc((zonaPorId(x.p.zona) || { nombre: x.p.zona }).nombre) : 'ninguna zona'}</span>
-      <button class="btn-mini" onclick="rpPasar(${Number(x.p.id)}, '${hesc(x.zona)}')">Pasar a ${hesc((zonaPorId(x.zona) || { nombre: x.zona }).nombre)}</button></div>`).join('')}</div>`);
-  const libres = zonasVivas().filter(z => !repartos.some(r => r.activo !== false && (r.zonas || []).includes(z.id)));
-  if (libres.length) av.push(`<div class="alert ai">Zonas que no están en ningún reparto: <b>${hesc(libres.map(z => z.nombre).join(', '))}</b>.</div>`);
+  const av = [];
   // Una bodega sin movimientos partiría en negativo con la primera entrega.
   const vacias = bodListo ? repartos.filter(r => r.activo !== false && r.bodega_id && !bodSaldos.some(s => String(s.bodega_id) === String(r.bodega_id))) : [];
   if (vacias.length) av.push(`<div class="alert an" style="line-height:1.55">📦 <b>Falta cargar el stock de partida</b> de ${
@@ -9228,14 +9287,14 @@ function pintarRepartos() {
   document.getElementById('rp-avisos').innerHTML = av.join('');
 
   caja.innerHTML = repartos.map(r => {
-    const ps = pedidos.filter(p => (r.zonas || []).includes(p.zona) && !['merma', 'produccion', 'traslado'].includes(tipoDe(p)));
+    const ps = pedidos.filter(p => tieneReparto(p) && (r.propio ? !quienTiene(p) : quienTiene(p) === Number(r.id)));
     const c = { facturar: 0, despachar: 0, ruta: 0, entregados: 0 };
     ps.forEach(p => { const t = p.devuelto_tipo ? 'despachar' : yaEntregado(p.estado) ? 'entregados' : tabDe(p);
       if (t !== 'entregados' || fechaEntregado(p) >= isoMenosDias(30)) c[t]++; });
     const off = r.activo === false, u = urlReparto(r), bod = r.bodega_id && bodBodegas.find(b => String(b.id) === String(r.bodega_id));
     const vio = r.ultimo_acceso ? 'Lo abrió ' + cuandoMarca(r.ultimo_acceso) : 'Todavía no lo abre';
-    return `<div class="lk${off ? ' off' : ''}"><div><div class="lk-n">${hesc(r.encargado)} ${(r.zonas || []).map(zbadge).join(' ') || '<span class="badge bsinz">sin zonas</span>'}${off ? ' <span class="chip">desactivado</span>' : ''}</div>
-      <div class="lk-s">${r.propio ? 'Va en nuestros camiones · ' : ''}${bod ? 'Sale de ' + hesc(bod.nombre) + ' · ' : r.propio ? '' : 'Sale de la bodega del camión · '}${vio}</div></div>
+    return `<div class="lk${off ? ' off' : ''}"><div><div class="lk-n">${hesc(r.encargado)}${off ? ' <span class="chip">desactivado</span>' : ''}</div>
+      <div class="lk-s">${r.propio ? 'Todo lo que no tiene a otra persona · ' : ''}${bod ? 'Sale de ' + hesc(bod.nombre) + ' · ' : r.propio ? '' : 'Sale de la bodega del camión · '}${vio}</div></div>
       <div class="lk-acc"><button class="btn-mini" onclick="rpForm(${Number(r.id)})">Editar</button>
         <button class="btn-mini" onclick="rpCambiarLink(${Number(r.id)})">Cambiar link</button>
         <button class="btn-mini" onclick="rpActivar(${Number(r.id)}, ${off})">${off ? 'Activar' : 'Desactivar'}</button>
@@ -9248,23 +9307,9 @@ function pintarRepartos() {
   }).join('') || '<div class="pcl-vacio">Todavía no hay repartos. Crea uno con «+ Crear reparto».</div>';
 }
 
-async function rpPasar(id, zona) {
-  try {
-    await sbPatch(id, { zona });
-    const p = pedidos.find(x => String(x.id) === String(id));
-    if (p) p.zona = zona;
-    const r = repartoDe(p);
-    toast(`${p ? p.emp : 'Pedido'}: ahora lo reparte ${r ? r.encargado : 'otra zona'}`);
-    pintarRepartos(); render();
-  } catch (e) { toastRojo('No se pudo cambiar la zona: ' + e.message); }
-}
-
 function rpForm(cual) {
   rpEdit = cual;
   const r = cual && cual !== 'nuevo' ? repartos.find(x => String(x.id) === String(cual)) : null;
-  // Cada zona la entrega un solo reparto: si no, dos personas saldrían con el
-  // mismo pedido.
-  const duenio = z => repartos.find(x => x !== r && x.activo !== false && (x.zonas || []).includes(z));
   document.getElementById('rp-form').innerHTML = !cual ? '' : `<div class="lk-form">
     <div class="pt-nuevo-tit">${r ? 'Editar el reparto de ' + hesc(r.encargado) : 'Reparto nuevo'}</div>
     <div class="g">
@@ -9273,11 +9318,6 @@ function rpForm(cual) {
         bodVivas().map(b => `<option value="${Number(b.id)}"${r && String(r.bodega_id) === String(b.id) ? ' selected' : ''}>${hesc(b.nombre)}</option>`).join('')}</select>
         <div class="lk-ayuda">Si tiene stock propio, elige su bodega: ahí se descuenta lo que entregue. Si no está, créala en Bodegas y productos.</div></div>
     </div>
-    <label style="margin-top:12px">Zonas que reparte *</label>
-    <div class="rp-zonas">${zonasVivas().map(z => { const d = duenio(z.id);
-      return `<label class="${d ? 'no' : ''}"><input type="checkbox" value="${hesc(z.id)}"${r && (r.zonas || []).includes(z.id) ? ' checked' : ''}${d ? ' disabled' : ''}>
-        ${hesc(z.nombre)}${d ? ' (' + hesc(d.encargado) + ')' : ''}</label>`; }).join('')}</div>
-    <div class="lk-ayuda">Las zonas y sus comunas se crean en Zonas y comunas. Para mover una zona, primero sácala del otro reparto.</div>
     <label class="cal-check" style="margin-top:12px;text-transform:none;letter-spacing:0;color:var(--text)"><input type="checkbox" id="rp-propio"${r && r.propio ? ' checked' : ''}>
       Va en nuestros camiones: en «Por despachar» se sigue armando por día y camión</label>
     <div class="pcl-acc" style="margin-top:0"><button class="btn bmora bsm" id="rp-guardar" onclick="rpGuardar()">${r ? 'Guardar cambios' : 'Crear reparto'}</button>
@@ -9289,10 +9329,8 @@ function rpForm(cual) {
 const codigoReparto = () => azarTxt(32, '0123456789abcdef');
 async function rpGuardar() {
   const encargado = document.getElementById('rp-enc').value.trim().replace(/\s+/g, ' ');
-  const zs = [...document.querySelectorAll('#rp-form .rp-zonas input:checked')].map(i => i.value);
   if (!encargado) { document.getElementById('rp-enc').focus(); return toastRojo('Escribe quién reparte.'); }
-  if (!zs.length) return toastRojo('Marca al menos una zona.');
-  const fila = { encargado, zonas: zs, propio: document.getElementById('rp-propio').checked, bodega_id: Number(document.getElementById('rp-bod').value) || null };
+  const fila = { encargado, propio: document.getElementById('rp-propio').checked, bodega_id: Number(document.getElementById('rp-bod').value) || null };
   const b = document.getElementById('rp-guardar');
   b.disabled = true;
   try {
@@ -9302,7 +9340,7 @@ async function rpGuardar() {
     await cargarRepartos();
     ptStock = {};
     rpForm(null); render();
-    toast(nuevo ? `Reparto de ${encargado} creado. Copia su link y mándaselo.` : 'Cambios guardados');
+    toast(nuevo ? `Reparto de ${encargado} creado. Copia su link y asígnale pedidos en su fila.` : 'Cambios guardados');
   } catch (e) { b.disabled = false; toastRojo('No se pudo guardar: ' + e.message); }
 }
 
@@ -9317,17 +9355,13 @@ function rpCambiarLink(id) {
 }
 function rpActivar(id, activo) {
   const r = repartos.find(x => String(x.id) === String(id));
-  if (!r || (!activo && !confirm(`¿Desactivar el reparto de ${r.encargado}? Su link deja de funcionar y sus pedidos vuelven a la lista de Por despachar.`))) return;
-  if (activo) {
-    const choca = (r.zonas || []).map(z => repartos.find(x => x !== r && x.activo !== false && (x.zonas || []).includes(z))).find(Boolean);
-    if (choca) return toastRojo(`Una de sus zonas ya la tiene ${choca.encargado}. Edita uno de los dos primero.`);
-  }
+  if (!r || (!activo && !confirm(`¿Desactivar el reparto de ${r.encargado}? Su link deja de funcionar y sus pedidos vuelven a figurar como nuestros.`))) return;
   rpCambiar(id, { activo }, activo ? 'Reparto activado' : 'Reparto desactivado');
 }
 async function rpEliminar(id) {
   const r = repartos.find(x => String(x.id) === String(id));
-  if (!r || !confirm(`¿Eliminar el reparto de ${r.encargado}? Su link deja de funcionar. Los pedidos no cambian. No se puede deshacer.`)) return;
-  try { await sbSend(`repartos?id=eq.${Number(id)}`, 'DELETE'); await cargarRepartos(); pintarRepartos(); render(); toast('Reparto eliminado'); }
+  if (!r || !confirm(`¿Eliminar el reparto de ${r.encargado}? Su link deja de funcionar y sus pedidos quedan como nuestros. No se puede deshacer.`)) return;
+  try { await sbSend(`repartos?id=eq.${Number(id)}`, 'DELETE'); pedidos.forEach(p => { if (String(p.reparto_id) === String(id)) p.reparto_id = null; }); await cargarRepartos(); pintarRepartos(); render(); toast('Reparto eliminado'); }
   catch (e) { toastRojo('No se pudo eliminar: ' + e.message); }
 }
 
@@ -9918,8 +9952,7 @@ function abrirZona(id) {
   // etiqueta pasaría a decir "no existe" en cada fila.
   const u  = z ? (usosDeZona().get(z.id) || { pedidos:0, sucursales:0 }) : null;
   document.getElementById('bmzdel').style.display =
-    (z && !u.pedidos && !u.sucursales && !linksCompra.some(l => l.zona === z.id) &&
-     !repartos.some(r => (r.zonas || []).includes(z.id))) ? '' : 'none';
+    (z && !u.pedidos && !u.sucursales && !linksCompra.some(l => l.zona === z.id)) ? '' : 'none';
 
   document.getElementById('modal-zona').classList.add('open');
 }
@@ -10761,6 +10794,6 @@ window.addEventListener('hashchange', () => {
   if (TOKEN && (id !== 'pedidos')) cargar();
 })();
 </script>
-<div id="version-marca" style="position:fixed;bottom:4px;right:8px;font-size:10px;font-weight:700;color:#9b8ab0;opacity:.7;z-index:5;pointer-events:none;font-family:sans-serif">v79</div>
+<div id="version-marca" style="position:fixed;bottom:4px;right:8px;font-size:10px;font-weight:700;color:#9b8ab0;opacity:.7;z-index:5;pointer-events:none;font-family:sans-serif">v80</div>
 </body>
 </html>
