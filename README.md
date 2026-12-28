@@ -15,7 +15,7 @@
 
 El menú lateral es el mismo bloque en las seis pantallas de oficina (entre «MENÚ COMÚN» y «fin del menú común»): si cambias uno, cópialo a todos. `node pruebas/prueba_menu.mjs` avisa si quedó distinto.
 
-Un pedido avanza por **documentar → asignar → asignados → en ruta → entregado**. «Asignado» es tener día y chofer: si el chofer sale en un camión, el pedido entra a la ruta de ese camión ese día (`bod_rutas`); si va por su cuenta, queda en el pedido (`reparto_id`).
+Un pedido avanza por **documentar → asignar → asignados → en ruta → entregado**. «Asignado» es tener día y quién entrega, que queda en el pedido (`reparto_id`): Nosotros (la fila `propio` de `repartos`), alguien del equipo (sin `bodega_id`) o quien tiene su propia bodega. Si además se elige un camión, el pedido entra a la ruta de ese camión ese día (`bod_rutas`) y quien maneja va en la ruta.
 
 El stock de un pedido lo mueve siempre el Worker (`stockDePedido`), lo cambie quien lo cambie: sale al pasar a En ruta o Entregado y vuelve si se devuelve o se anula. Las funciones de la base están en `sql/v81-anular-y-stock.sql`.
 

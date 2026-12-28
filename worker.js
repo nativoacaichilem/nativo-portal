@@ -1390,7 +1390,7 @@ async function stockDePedido(SB_URL, SB_KEY, id, { quien = 'panel', rehacer = fa
 // ══════════════════════════════════════════════════════════════
 const RE_CODIGO = /^[a-zA-Z0-9]{24,64}$/;
 const REP_COLUMNAS = 'id,folio,emp,dir,contacto,telefono,detalle,estado,tipo,entrega,zona,fecha_entrega,' +
-  'hora_entrega,turno,prioritario,factura_num,guia_num,sin_guia,mensaje,recibe,created_at,devuelto_tipo,ruta_id,reparto_marca';
+  'hora_entrega,turno,prioritario,factura_num,guia_num,sin_guia,mensaje,recibe,created_at,devuelto_tipo,ruta_id,reparto_id,reparto_marca';
 // Lo interno de la operación (producción, traslados, mermas) no es del reparto.
 const REP_TIPOS = new Set(['venta', 'muestra', 'cortesia', 'tarea']);
 const REP_DIAS_ENTREGADOS = 45;
@@ -1456,8 +1456,14 @@ async function rutasDeChofer(leer, rep) {
   return filas.map(r => Number(r.id));
 }
 // Lo interno (traslados, producción, mermas) lo mueven solo los choferes de
-// Nativo. Quien tiene bodega propia (Gabriela, Jessie, Toño) no lo ve.
-const loVe = (p, rep) => REP_TIPOS.has(String(p.tipo || 'venta')) || (!rep.propio && !rep.bodega_id);
+// Nativo. Quien tiene bodega propia (Gabriela, Jessie, Toño) no lo ve. En el
+// link de Nosotros sale recién cuando la oficina lo asigna (v85).
+const loVe = (p, rep) => REP_TIPOS.has(String(p.tipo || 'venta')) || (rep.propio ? p.reparto_id != null || p.ruta_id != null : !rep.bodega_id);
+
+// v85 · los de Nosotros: quienes salen de nuestra bodega. Lo que se le asigna a
+// uno de ellos sin camión también es nuestro.
+const equipoNuestro = async (leer, rep) => !rep.propio ? [] :
+  (await leer('repartos?select=id&propio=is.false&bodega_id=is.null').catch(() => [])).map(r => Number(r.id));
 
 function pedidoReparto(p, rep) {
   const marca = (p.reparto_marca && typeof p.reparto_marca === 'object') ? p.reparto_marca : null;
@@ -1537,10 +1543,10 @@ async function rutaReparto(cuerpo, SB_URL, SB_KEY) {
   const [rep] = await leer(`repartos?select=*&codigo=eq.${codigo}&limit=1`);
   if (!rep || rep.activo === false) return noSirve;
   // v80 · los suyos son los que la oficina le asignó. El de Nativo ve además
-  // todo lo que no tiene a nadie.
+  // todo lo que no tiene a nadie y lo de su equipo (v85).
   // v82 · y los que van en un camión que lleva él.
   rep.rutas = await rutasDeChofer(leer, rep);
-  const suyos = rep.propio ? `or=(reparto_id.is.null,reparto_id.eq.${Number(rep.id)})`
+  const suyos = rep.propio ? `or=(reparto_id.is.null,reparto_id.in.(${[Number(rep.id), ...await equipoNuestro(leer, rep)].join(',')}))`
     : rep.rutas.length ? `or=(reparto_id.eq.${Number(rep.id)},ruta_id.in.(${rep.rutas.join(',')}))` : `reparto_id=eq.${Number(rep.id)}`;
 
   // ── su bodega (v83) ──
@@ -1693,7 +1699,7 @@ export default {
       return json({
         // Qué versión está desplegada. Varias veces el problema fue que lo
         // que corría no era lo que se creía: con esto se ve de un vistazo.
-        version: 'v84 · unidad o caja en el link de Jessie',
+        version: 'v85 · nosotros entregamos, con el equipo adentro',
         ok: !!key && !!env.ADMIN_TOKEN,
         supabase_url: !!(env.SUPABASE_URL || env.SB_URL || env.SUPABASE_PROJECT_URL) ? 'configurada' : 'por omisión',
         supabase_key: key ? 'configurada' : 'FALTA',
