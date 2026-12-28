@@ -3,8 +3,8 @@
 | Archivo | Quién lo usa | Para qué |
 | --- | --- | --- |
 | index.html | Clientes | Portal de pedidos: cliente nuevo o «ya tengo mis datos» (RUT), perfil con direcciones de despacho. Con `?l=<código>`, un link de compra con su propio catálogo (los antiguos `?pichilemu=<código>` siguen sirviendo) |
-| repartos.html | Quien reparte | Los pedidos que le asignó la oficina, desde el celular: en ruta, entregado y de vuelta. Se abre con su link privado, `repartos.html#<código>` |
-| admin.html | Oficina | Pedidos, rutas, clientes, producción, qué se puede pedir en cada link (Portal) y quién reparte (Repartos) |
+| repartos.html | Choferes y quien reparte | Los pedidos que le asignó la oficina, desde el celular: en ruta, entregado y de vuelta. Se abre con su link privado, `repartos.html#<código>` |
+| admin.html | Oficina | Pedidos, rutas, clientes, producción, qué se puede pedir en cada link (Portal) y choferes |
 | bodega.html | Oficina | Stock, movimientos, conteos y configuración (incluido el portal de clientes) |
 | compras.html, maquinas.html, kpi.html, planner.html | Oficina | Compras, máquinas, indicadores, planificador |
 | bodeguero.html | Encargado de bodega | Rutas y stock desde el celular. Carga solo lo que tiene factura o guía |
@@ -14,6 +14,8 @@
 | pruebas/ | — | `npm run test:v79` (Worker) y `npm run test:pantallas-v79` (navegador, requiere Playwright). Usan una base inventada: no tocan la real |
 
 El menú lateral es el mismo bloque en las seis pantallas de oficina (entre «MENÚ COMÚN» y «fin del menú común»): si cambias uno, cópialo a todos. `node pruebas/prueba_menu.mjs` avisa si quedó distinto.
+
+Un pedido avanza por **documentar → asignar → asignados → en ruta → entregado**. «Asignado» es tener día y chofer: si el chofer sale en un camión, el pedido entra a la ruta de ese camión ese día (`bod_rutas`); si va por su cuenta, queda en el pedido (`reparto_id`).
 
 El stock de un pedido lo mueve siempre el Worker (`stockDePedido`), lo cambie quien lo cambie: sale al pasar a En ruta o Entregado y vuelve si se devuelve o se anula. Las funciones de la base están en `sql/v81-anular-y-stock.sql`.
 

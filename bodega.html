@@ -406,7 +406,7 @@ body.lat-activa .action-bar{left:216px}
       ['Día a día', [
         ['📋', 'Pedidos',            'admin.html',    'pedidos'],
         ['🚚', 'Rutas',              'admin.html',    'rutas'],
-        ['🛵', 'Repartos',           'admin.html',    'repartos'],
+        ['🛵', 'Choferes',           'admin.html',    'repartos'],
         ['🏭', 'Producción',         'admin.html',    'produccion']]],
       ['Bodega', [
         ['📦', 'Stock',              'bodega.html',   'panorama'],
@@ -661,7 +661,7 @@ body.lat-activa .action-bar{left:216px}
         </div>
         <details class="ayuda"><summary>Cómo funciona</summary><div>
           Lo agendas acá y queda en Pedidos, en <b>«Por documentar»</b>, esperando su guía de despacho. Con la guía
-          puesta pasa a «Por despachar» y el camión lo ve en su ruta como una parada 🔁. El stock se mueve recién
+          puesta pasa a «Por asignar», donde se elige el día y el chofer, y va en su ruta como una parada 🔁. El stock se mueve recién
           cuando registras la recepción: sale de la bodega de origen y entra en la de destino.
         </div></details>
         <div id="tr-alert"></div>
@@ -848,8 +848,8 @@ body.lat-activa .action-bar{left:216px}
         <div id="pc-alert"></div>
         <div class="hint" style="display:block;margin-bottom:10px">
           <b>La bodega del camión</b> (la Oficina) es de donde salen y se descuentan los pedidos:
-          en «Por despachar» cada producto parte con ella (se puede cambiar producto por producto)
-          y al marcar el pedido Entregado se descuenta solo. Su stock es también el de referencia
+          cada producto parte con ella (en «Por asignar» y «Asignados» se puede cambiar producto por producto)
+          y al pasar el pedido a En ruta o Entregado se descuenta solo. Su stock es también el de referencia
           del portal. Las bodegas grandes (Almafrigo, Golden Frost) se mueven con traslados, en
           Bodega › Traslados.
         </div>
@@ -864,7 +864,7 @@ body.lat-activa .action-bar{left:216px}
         <div class="hint" style="display:block;margin-top:4px">
           Los links de compra (antes, vendedoras de Pichilemu) se crean y eliminan en
           <a href="admin.html#portal">Portal de clientes › Links de compra</a>. Si quien reparte una zona tiene
-          stock propio, su bodega se elige en <a href="admin.html#repartos">Repartos</a>.
+          stock propio, su bodega se elige en <a href="admin.html#repartos">Choferes</a>.
         </div>
       </div>
 

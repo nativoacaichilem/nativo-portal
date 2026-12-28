@@ -98,11 +98,19 @@ const FUNCIONES = {
     return n;
   }
 };
+// v82 · la regla que mantiene iguales el nombre y el chofer de una ruta.
+const simple = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase().replace(/\s+/g, ' ');
+function choferAlDia(tablas, antes, f) {
+  if (!simple(f.chofer)) f.chofer_id = null;
+  else if (antes ? simple(f.chofer) !== simple(antes.chofer) && f.chofer_id === antes.chofer_id : f.chofer_id == null)
+    f.chofer_id = ((tablas.repartos || []).find(r => r.activo !== false && !r.propio && simple(r.encargado) === simple(f.chofer)) || { id: null }).id;
+}
 const RESERVADAS = new Set(['select', 'order', 'limit', 'offset', 'or', 'on_conflict']);
 
 export class Sim {
   constructor(tablas, { columnas = {}, omision = {}, unicas = {} } = {}) {
-    Object.assign(this, { tablas, columnas, omision, unicas, bitacora: [], caida: false });
+    Object.assign(this, { tablas, columnas, unicas, bitacora: [], caida: false,
+      omision: { bod_rutas: { estado: 'armada', chofer: '', chofer_id: null, notas: '', cerrada: null, resultado: null, salio_en: null }, ...omision } });
     this.sig = {};
   }
   id(t) {
@@ -156,7 +164,7 @@ export class Sim {
           if (c[u] && this.tablas[tabla].some(f => f[u] === c[u])) return { status: 409, datos: { code: '23505', message: `duplicate key value violates unique constraint "${tabla}_${u}_key"` } };
       }
       const creadas = nuevas.map(c => ({ id: this.id(tabla), created_at: new Date().toISOString(), ...(this.omision[tabla] || {}), ...c }));
-      creadas.forEach((c, i) => { if (i) c.id = creadas[0].id + i; this.tablas[tabla].push(c); });
+      creadas.forEach((c, i) => { if (i) c.id = creadas[0].id + i; if (tabla === 'bod_rutas') choferAlDia(this.tablas, null, c); this.tablas[tabla].push(c); });
       return { status: 201, datos: JSON.parse(JSON.stringify(creadas)) };
     }
     if (metodo === 'PATCH') {
@@ -166,7 +174,7 @@ export class Sim {
       if (rota) return { status: 400, datos: { code: '23514', message: rota } };
       const anul = tabla === 'pedidos' && filas.map(f => reglaAnulado(f, { ...f, ...cuerpo })).find(Boolean);
       if (anul) return { status: 400, datos: anul };
-      filas.forEach(f => Object.assign(f, JSON.parse(JSON.stringify(cuerpo))));
+      filas.forEach(f => { const antes = { ...f }; Object.assign(f, JSON.parse(JSON.stringify(cuerpo))); if (tabla === 'bod_rutas') choferAlDia(this.tablas, antes, f); });
       return { status: 200, datos: JSON.parse(JSON.stringify(filas)) };
     }
     if (metodo === 'DELETE') {
