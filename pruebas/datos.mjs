@@ -14,27 +14,27 @@ const ped = o => ({ id: ++n, folio: 'NTV-' + (n * 7919).toString(36).toUpperCase
   zona: '', factura_num: '', factura_nombre: '', comentario: '', fecha_entrega: null, hora_entrega: '', recibe: '', canal: 'b2b',
   vendedora: null, link_id: null, link_nombre: null, reparto_marca: null, ruta_id: null, devuelto_tipo: null, devuelto_motivo: null,
   devuelto_en: null, prioritario: false, turno: '', total_factura: null, encargado: '', motivo_id: null, salida_bodegas: null,
-  portal_cliente_id: null, portal_direccion_id: null, primer_pedido: false, sucursal_id: null, guia_num: null, sin_guia: false, created_at: iso(0), ...o });
+  portal_cliente_id: null, portal_direccion_id: null, primer_pedido: false, sucursal_id: null, guia_num: null, sin_guia: false, reparto_id: null, created_at: iso(0), ...o });
 
 export function datosBase() {
   n = 1300;
   const links = [
-    { id: 1, slug: 'gabriela-x8k2p', nombre: 'San Vicente', atiende: 'Gabriela', zona: 'san-vicente', activo: true, creado: iso(-90),
+    { id: 1, slug: 'gabriela-x8k2p', nombre: 'San Vicente', atiende: 'Gabriela', zona: 'san-vicente', bodega_id: 4, activo: true, creado: iso(-90),
       catalogo: { 'nutella 3 kg': 'agotado', 'té matcha 1 kg': 'oculto', 'cacao nibs 100 g': 'oculto' } },
-    { id: 2, slug: 'jessie-m4q7r', nombre: 'Pichilemu', atiende: 'Jessie', zona: 'pichilemu', activo: true, creado: iso(-80),
+    { id: 2, slug: 'jessie-m4q7r', nombre: 'Pichilemu', atiende: 'Jessie', zona: 'pichilemu', bodega_id: 3, activo: true, creado: iso(-80),
       catalogo: { 'nutella 3 kg': 'agotado', 'té matcha 1 kg': 'oculto' } }
   ];
-  const deLink = l => ({ link_id: l.id, link_nombre: l.nombre, vendedora: l.atiende, zona: l.zona });
+  const deLink = l => ({ link_id: l.id, link_nombre: l.nombre, vendedora: l.atiende, zona: l.zona, reparto_id: l.id === 1 ? 2 : 3 });
   const pedidos = [
     ped({ emp: 'Café Ola Norte', dir: 'Av. Ortúzar 410, Pichilemu', contacto: 'Camila Rojas', telefono: '+56 9 5555 0101', detalle: `${ACAI} x6, ${GRA} x2`, ...deLink(links[1]), created_at: iso(0, 9, 12), mensaje: 'Si puede ser antes de las 12, mejor.' }),
     ped({ emp: 'Surf Bowls Infiernillo', dir: 'Costanera 1220, Pichilemu', contacto: 'Diego Pinto', telefono: '+56 9 5555 0102', detalle: `${BM} x4, ${PIT} x2`, ...deLink(links[1]), estado: 'facturado', factura_num: '3701', fecha_entrega: dia(0), created_at: iso(-1, 16, 40) }),
     ped({ emp: 'Hostal Punta de Lobos', dir: 'Camino Punta de Lobos km 4, Pichilemu', contacto: 'Andrea Soto', telefono: '+56 9 5555 0103', detalle: `${ACAI} x10, ${PAC} x1, ${VASO} x4`, ...deLink(links[1]), estado: 'facturado', factura_num: '3698', prioritario: true, created_at: iso(-2, 11, 5) }),
-    ped({ emp: 'La Terraza del Mar', dir: 'Aníbal Pinto 88, Pichilemu', contacto: 'Pablo Neira', telefono: '+56 9 5555 0104', detalle: `${ACAI} x3`, zona: 'pichilemu', estado: 'en-ruta', factura_num: '3695', fecha_entrega: dia(0), created_at: iso(-3, 10, 0), reparto_marca: { quien: 'Jessie', en: iso(0, 9, 30), estado: 'en-ruta', base: 'facturado' } }),
-    ped({ emp: 'Kiosko El Faro', dir: 'Merino 15, Pichilemu', contacto: 'Rosa Díaz', telefono: '+56 9 5555 0105', detalle: `${ACAI} x4`, zona: 'pichilemu', estado: 'entregado', factura_num: '3680', fecha_entrega: dia(-2), recibe: 'Rosa', created_at: iso(-5, 10, 0), reparto_marca: { quien: 'Jessie', en: iso(-2, 13, 15), estado: 'entregado', base: 'facturado' } }),
-    ped({ emp: 'Muestra Hotel Las Dunas', dir: 'Las Dunas 300, Pichilemu', contacto: 'Marcela Vera', telefono: '+56 9 5555 0106', detalle: `${PIT} x1 [muestra]`, zona: 'pichilemu', entrega: 'retiro', guia_num: '812', created_at: iso(-1, 12, 0) }),
+    ped({ emp: 'La Terraza del Mar', dir: 'Aníbal Pinto 88, Pichilemu', contacto: 'Pablo Neira', telefono: '+56 9 5555 0104', detalle: `${ACAI} x3`, zona: 'pichilemu', reparto_id: 3, estado: 'en-ruta', factura_num: '3695', fecha_entrega: dia(0), created_at: iso(-3, 10, 0), reparto_marca: { quien: 'Jessie', en: iso(0, 9, 30), estado: 'en-ruta', base: 'facturado' } }),
+    ped({ emp: 'Kiosko El Faro', dir: 'Merino 15, Pichilemu', contacto: 'Rosa Díaz', telefono: '+56 9 5555 0105', detalle: `${ACAI} x4`, zona: 'pichilemu', reparto_id: 3, estado: 'entregado', factura_num: '3680', fecha_entrega: dia(-2), recibe: 'Rosa', created_at: iso(-5, 10, 0), reparto_marca: { quien: 'Jessie', en: iso(-2, 13, 15), estado: 'entregado', base: 'facturado' } }),
+    ped({ emp: 'Muestra Hotel Las Dunas', dir: 'Las Dunas 300, Pichilemu', contacto: 'Marcela Vera', telefono: '+56 9 5555 0106', detalle: `${PIT} x1 [muestra]`, zona: 'pichilemu', reparto_id: 3, entrega: 'retiro', guia_num: '812', created_at: iso(-1, 12, 0) }),
     ped({ emp: 'Cafetería Los Castaños', dir: 'Germán Riesco 512, San Vicente', contacto: 'Ignacio Lara', telefono: '+56 9 5555 0201', detalle: `${ACAI} x8`, ...deLink(links[0]), estado: 'facturado', factura_num: '3699', created_at: iso(-2, 15, 20) }),
     ped({ emp: 'Gimnasio Tagua', dir: 'Exequiel González 90, San Vicente', contacto: 'Sofía Mella', telefono: '+56 9 5555 0202', detalle: `${BM} x2, ${GRA} x3`, ...deLink(links[0]), created_at: iso(0, 8, 50) }),
-    ped({ emp: 'Cafetería Volcán', dir: 'O’Higgins 700, Pucón', contacto: 'Tomás Ruiz', telefono: '+56 9 5555 0301', detalle: `${ACAI} x20`, zona: 'sur-de-chile', estado: 'facturado', factura_num: '3690', created_at: iso(-4, 9, 0) }),
+    ped({ emp: 'Cafetería Volcán', dir: 'O’Higgins 700, Pucón', contacto: 'Tomás Ruiz', telefono: '+56 9 5555 0301', detalle: `${ACAI} x20`, zona: 'sur-de-chile', reparto_id: 4, estado: 'facturado', factura_num: '3690', created_at: iso(-4, 9, 0) }),
     ped({ emp: 'Bowl Lab', dir: 'Av. Providencia 2100, Providencia', contacto: 'Fernanda Gil', telefono: '+56 9 5555 0401', detalle: `${ACAI} x12, ${GRA} x4`, zona: 'santiago-oriente', created_at: iso(0, 10, 5) }),
     ped({ emp: 'Mercado Verde', dir: 'Av. Vitacura 5400, Vitacura', contacto: 'Luis Prado', telefono: '+56 9 5555 0402', detalle: `${BM} x6`, zona: 'santiago-oriente', estado: 'facturado', factura_num: '3702', fecha_entrega: dia(1), created_at: iso(-1, 9, 0) }),
     ped({ emp: 'Local sin zona', dir: 'Calle Larga 77', contacto: 'Eva Mora', telefono: '+56 9 5555 0403', detalle: `${ACAI} x2`, created_at: iso(0, 11, 0) }),
@@ -48,10 +48,10 @@ export function datosBase() {
     pedidos,
     portal_links: links,
     repartos: [
-      { id: 1, codigo: COD.nosotros, encargado: 'Nosotros', zonas: ['santiago-oriente', 'santiago-poniente', 'litoral'], propio: true, bodega_id: null, activo: true, ultimo_acceso: null, creado: iso(-30) },
-      { id: 2, codigo: COD.gabriela, encargado: 'Gabriela Ferrell', zonas: ['san-vicente'], propio: false, bodega_id: 4, activo: true, ultimo_acceso: iso(-1, 19, 5), creado: iso(-30) },
-      { id: 3, codigo: COD.jessie, encargado: 'Jessie', zonas: ['pichilemu'], propio: false, bodega_id: 3, activo: true, ultimo_acceso: iso(0, 9, 30), creado: iso(-30) },
-      { id: 4, codigo: COD.tono, encargado: 'Toño', zonas: ['sur-de-chile'], propio: false, bodega_id: 5, activo: true, ultimo_acceso: null, creado: iso(-30) }
+      { id: 1, codigo: COD.nosotros, encargado: 'Nosotros', zonas: [], propio: true, bodega_id: null, activo: true, ultimo_acceso: null, creado: iso(-30) },
+      { id: 2, codigo: COD.gabriela, encargado: 'Gabriela Ferrell', zonas: [], propio: false, bodega_id: 4, activo: true, ultimo_acceso: iso(-1, 19, 5), creado: iso(-30) },
+      { id: 3, codigo: COD.jessie, encargado: 'Jessie', zonas: [], propio: false, bodega_id: 3, activo: true, ultimo_acceso: iso(0, 9, 30), creado: iso(-30) },
+      { id: 4, codigo: COD.tono, encargado: 'Toño', zonas: [], propio: false, bodega_id: 5, activo: true, ultimo_acceso: null, creado: iso(-30) }
     ],
     zonas: [
       { id: 'santiago-oriente', nombre: 'Santiago Oriente', color: '#6b35b8', orden: 1, activa: true },

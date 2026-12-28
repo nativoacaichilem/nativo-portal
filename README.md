@@ -3,8 +3,8 @@
 | Archivo | Quién lo usa | Para qué |
 | --- | --- | --- |
 | index.html | Clientes | Portal de pedidos: cliente nuevo o «ya tengo mis datos» (RUT), perfil con direcciones de despacho. Con `?l=<código>`, un link de compra con su propio catálogo (los antiguos `?pichilemu=<código>` siguen sirviendo) |
-| repartos.html | Quien reparte una zona | Sus pedidos, desde el celular: en ruta, entregado y de vuelta. Se abre con su link privado, `repartos.html#<código>` |
-| admin.html | Oficina | Pedidos, rutas, clientes, producción, qué se puede pedir en cada link (Portal) y quién reparte cada zona (Repartos) |
+| repartos.html | Quien reparte | Los pedidos que le asignó la oficina, desde el celular: en ruta, entregado y de vuelta. Se abre con su link privado, `repartos.html#<código>` |
+| admin.html | Oficina | Pedidos, rutas, clientes, producción, qué se puede pedir en cada link (Portal) y quién reparte (Repartos) |
 | bodega.html | Oficina | Stock, movimientos, conteos y configuración (incluido el portal de clientes) |
 | compras.html, maquinas.html, kpi.html, planner.html | Oficina | Compras, máquinas, indicadores, planificador |
 | bodeguero.html | Encargado de bodega | Rutas y stock desde el celular. Carga solo lo que tiene factura o guía |
