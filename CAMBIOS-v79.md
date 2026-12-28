@@ -70,7 +70,7 @@
 
 **4. Revisar:**
 0. **Hazlo sin camiones cargándose.** Las muestras, traslados y tareas que hoy están en «Por despachar» sin guía van a aparecer en «Por documentar», aunque ya tengan camión, y el encargado no los puede cargar hasta que tengan su número.
-1. Repartos por zona: que cada zona esté con quien corresponde. El SQL dejó de Chillán al sur con Toño; las comunas se cambian en Zonas y comunas.
+1. Repartos por zona: que cada zona esté con quien corresponde. El SQL deja de Chillán al sur con Toño («Sur de Chile»), y Rancagua, Curicó y Talca en «Sur hasta Talca», que va en nuestros camiones. «Matanzas y Pichilemu» queda como «Matanzas y Navidad», también nuestra; Pichilemu es una zona nueva, la de Jessie. Las comunas se cambian en Zonas y comunas. Cómo estaba antes quedó en `respaldo_v79_zonas` y `respaldo_v79_zona_comunas`.
 2. Si aparece «Parecen de otro reparto», pasa esos pedidos con su botón.
 3. **Stock de partida:** cuenta lo que tiene hoy cada uno y anótalo en Bodega › Conteos, en su bodega. Repartos por zona avisa a quién le falta. Hazlo antes de descontar la primera entrega; si no, su stock parte en negativo.
 4. Links de compra: revisa el catálogo de cada uno y crea los que falten.
@@ -93,7 +93,7 @@
 
 ## Pruebas hechas
 
-- SQL en PostgreSQL 16: dos corridas seguidas, sin pisar cambios hechos entremedio, y con la configuración anterior vacía o mal escrita.
+- SQL en PostgreSQL 16, con las zonas y bodegas reales: dos corridas seguidas, sin pisar cambios hechos entremedio, y con la configuración anterior vacía o mal escrita.
 - Worker: 70 pruebas, y que el menú sea igual en las seis pantallas (`npm run test:v79`).
-- Pantallas en Chrome, a 390, 950 y 1360 px: 171 pruebas (`npm run test:pantallas-v79`).
+- Pantallas en Chrome, a 390, 950 y 1360 px: 172 pruebas (`npm run test:pantallas-v79`).
 - Todo contra una base inventada con la misma forma. No se probó contra la base real.

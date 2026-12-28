@@ -9193,11 +9193,12 @@ const pedAbiertos = () => pedidos.filter(p => !yaEntregado(p.estado) && !p.devue
 
 // Pedidos abiertos cuya dirección nombra una comuna de un reparto, pero que
 // están anotados en otra zona. Pasa con lo que entró antes de crear la zona.
+// También si hoy está en la de otro reparto: San Vicente era «Sur de Chile».
 function malZonificados() {
-  return pedAbiertos().filter(p => !esRetiro(p) && !p.ruta_id && !repartoDe(p)).map(p => {
+  return pedAbiertos().filter(p => !esRetiro(p) && !p.ruta_id).map(p => {
     const z = zonaDeDir(p.dir || '');
     const r = z && repartoDe({ zona: z.zona });
-    return r ? { p, zona: z.zona, r } : null;
+    return r && r !== repartoDe(p) ? { p, zona: z.zona, r } : null;
   }).filter(Boolean);
 }
 

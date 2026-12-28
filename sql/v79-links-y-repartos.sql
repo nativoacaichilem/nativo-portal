@@ -16,6 +16,10 @@
 --      que los clientes tienen guardados siguen funcionando.
 --   5. Crea las zonas San Vicente, Pichilemu y Sur de Chile si no están, les
 --      asigna sus comunas y deja armados los cuatro repartos.
+--      Rancagua, Curicó y Talca siguen en nuestros camiones: si hoy están en
+--      «Sur de Chile», pasan a «Sur hasta Talca». Y «Matanzas y Pichilemu»
+--      queda como «Matanzas y Navidad», porque Pichilemu es la de Jessie.
+--      Antes guarda una copia: respaldo_v79_zonas y respaldo_v79_zona_comunas.
 --   6. Gabriela, Jessie y Toño tienen stock propio: cada reparto queda con su
 --      bodega. Si ya existe una (por ejemplo, «Bodega Pichilemu») se usa esa;
 --      si no, se crea vacía. El stock de partida se carga con un conteo.
@@ -100,9 +104,15 @@ begin
 end $$;
 
 -- ── 5. Zonas, comunas, repartos y links de partida ───────────
+create table if not exists respaldo_v79_zonas        as select * from zonas;
+create table if not exists respaldo_v79_zona_comunas as select * from zona_comunas;
+alter table respaldo_v79_zonas        enable row level security;
+alter table respaldo_v79_zona_comunas enable row level security;
+
 do $$
 declare
   z_sv text; z_pi text; z_su text;
+  cerca text[] := array['rancagua', 'curico', 'talca'];
   b_sv bigint; b_pi bigint; b_su bigint;
   viejas jsonb; cat jsonb; v jsonb; quien text;
 begin
@@ -119,6 +129,8 @@ begin
     if z_pi is null then
       z_pi := 'pichilemu';
       insert into zonas (id, nombre, color, orden, activa) values (z_pi, 'Pichilemu', '#0369a1', 21, true);
+      -- Dos zonas que digan «Pichilemu» se confunden al elegir.
+      update zonas set nombre = 'Matanzas y Navidad' where lower(nombre) = 'matanzas y pichilemu';
     end if;
     if z_su is null then
       z_su := 'sur-de-chile';
@@ -128,7 +140,7 @@ begin
 
     create temp table v79_comunas (comuna text, zona text) on commit drop;
     insert into v79_comunas values ('san vicente', z_sv), ('pichilemu', z_pi);
-    -- De Chillán al sur. Talca, Curicó y Rancagua quedan donde estaban.
+    -- De Chillán al sur. Rancagua, Curicó y Talca las hace nuestro camión.
     insert into v79_comunas select c, z_su from unnest(array['chillan', 'los angeles', 'concepcion', 'talcahuano',
       'temuco', 'pucon', 'villarrica', 'valdivia', 'osorno', 'puerto varas', 'puerto montt', 'frutillar',
       'coyhaique', 'punta arenas', 'puerto natales']) c;
@@ -136,6 +148,11 @@ begin
     insert into zona_comunas (comuna, zona_id)
       select n.comuna, n.zona from v79_comunas n
       where not exists (select 1 from zona_comunas zc where zc.comuna = n.comuna);
+    if exists (select 1 from zona_comunas where zona_id = z_su and comuna = any(cerca)) then
+      insert into zonas (id, nombre, color, orden, activa) values ('sur', 'Sur hasta Talca', '#65a30d', 19, true)
+        on conflict (id) do update set nombre = excluded.nombre, activa = true;
+      update zona_comunas set zona_id = 'sur' where zona_id = z_su and comuna = any(cerca);
+    end if;
 
     -- La bodega de cada uno. Primero una que ya exista, en uso si se puede.
     select id into b_sv from bod_bodegas where nombre ilike '%san vicente%' or nombre ilike '%gabriela%' order by activa desc, id limit 1;
