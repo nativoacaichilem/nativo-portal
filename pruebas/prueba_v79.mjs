@@ -1,5 +1,5 @@
-// v79 a v81 · Worker: links de compra con catálogo propio, repartos, y el
-// stock que se mueve con el pedido.
+// v79 a v82 · Worker: links de compra con catálogo propio, repartos y
+// choferes, y el stock que se mueve con el pedido.
 // Se corre con:  node pruebas/prueba_v79.mjs   (no toca la base real)
 import { readFileSync } from 'node:fs';
 import { Sim } from './sim.mjs';
@@ -185,7 +185,7 @@ s = await disp('?link=1');
 ok('un link sin bodega propia usa la del camión', s.bodega === 'Bodega Oficina' && s.propia === false);
 
 console.log('Lo de siempre');
-ok('/salud dice v81', /^v81/.test((await llamar('GET', '/salud')).d.version));
+ok('/salud dice v82', /^v82/.test((await llamar('GET', '/salud')).d.version));
 ok('el bodeguero sigue igual', (await llamar('PATCH', '/supabase/pedidos?id=eq.1302', { token: 'bodega-de-prueba', cuerpo: { estado: 'en-ruta' } })).status === 204 &&
   (await llamar('PATCH', '/supabase/pedidos?id=eq.1302', { token: 'bodega-de-prueba', cuerpo: { reparto_marca: {} } })).status === 403);
 const tras = doc => ({ token: 'bodega-de-prueba', cuerpo: [{ tipo: 'traslado', producto_id: 4, bodega_id: 1, bodega_destino_id: 3, cantidad: 2, medida: 'caja', ...(doc ? { doc } : {}) }] });
@@ -304,6 +304,26 @@ q = de('Hostal Punta de Lobos'); q.detalle = 'Nada Conocido (x) x1'; r = await r
 ok('si no calza, igual lo puede mover', r.status === 200 && q.estado === 'en-ruta' && !movs(q.id).length);
 db.sinFunciones = true; q = de('La Terraza del Mar'); r = await rep(COD.jessie, 'mover', { id: q.id, a: 'entregado' });
 ok('sin el SQL nuevo, los repartos siguen funcionando', r.status === 200 && q.estado === 'entregado'); db.sinFunciones = false;
+
+// ══ v82 ══
+console.log('Choferes');
+nueva();
+db.tablas.bod_rutas.push({ id: 7, fecha: dia(0), camion: 'camion-1', chofer: 'Álvaro', chofer_id: 5, estado: 'en_bodega' }, { id: 8, fecha: dia(0), camion: 'camion-2', chofer: 'Michael', chofer_id: 6, estado: 'en_bodega' }, { id: 9, fecha: dia(-40), camion: 'camion-1', chofer: 'Álvaro', chofer_id: 5, estado: 'cerrada' });
+de('Mercado Verde').ruta_id = 7; de('Traslado · Almafrigo → Bodega Pichilemu').ruta_id = 7; de('Traslado · Almafrigo → Bodega Pichilemu').guia_num = '50'; de('Cafetería Volcán').ruta_id = 8; de('Kiosko Caleta').ruta_id = 9;
+de('Bowl Lab').reparto_id = 5;
+r = await rep(COD.alvaro, 'ver'); let nom = r.d.pedidos.map(p => p.cliente).sort().join('|');
+ok('un chofer ve lo de su camión y lo que le asignaron', nom === 'Bowl Lab|Mercado Verde|Traslado · Almafrigo → Bodega Pichilemu', nom);
+ok('no dice que va en otro camión', r.d.pedidos.every(p => !p.camion));
+ok('ni ve el RUT', !JSON.stringify(r.d).includes('76.543.210'));
+ok('el de otro camión no', !nom.includes('Volcán') && (await rep(COD.michael, 'ver')).d.pedidos.map(p => p.cliente).join() === 'Cafetería Volcán');
+r = await rep(COD.tono, 'ver'); ok('si su pedido va en un camión nuestro, lo ve pero no lo mueve', r.d.pedidos.length === 1 && r.d.pedidos[0].camion === true && (await rep(COD.tono, 'mover', { id: de('Cafetería Volcán').id, a: 'ruta' })).status === 409);
+r = await rep(COD.alvaro, 'mover', { id: de('Mercado Verde').id, a: 'ruta' });
+ok('mueve lo de su camión y descuenta', r.status === 200 && de('Mercado Verde').estado === 'en-ruta' && igual(neto(de('Mercado Verde').id), { '1/6': 6 }), r);
+ok('un traslado lo mueve sin descontar', (await rep(COD.alvaro, 'mover', { id: de('Traslado · Almafrigo → Bodega Pichilemu').id, a: 'entregado' })).status === 200 && !movs(de('Traslado · Almafrigo → Bodega Pichilemu').id).length);
+ok('lo del camión de otro no', (await rep(COD.alvaro, 'mover', { id: de('Cafetería Volcán').id, a: 'ruta' })).status === 409);
+de('Mercado Verde').ruta_id = 8; ok('si bodega lo cambia de camión, cambia de chofer', !(await rep(COD.alvaro, 'ver')).d.pedidos.some(p => p.cliente === 'Mercado Verde') && (await rep(COD.michael, 'ver')).d.pedidos.some(p => p.cliente === 'Mercado Verde'));
+de('Traslado · Almafrigo → Bodega Pichilemu').reparto_id = 3; ok('lo interno no lo ve quien tiene su bodega', !(await rep(COD.jessie, 'ver')).d.pedidos.some(p => /Traslado/.test(p.cliente)));
+await llamar('PATCH', '/supabase/bod_rutas?id=eq.8', { ...B, cuerpo: { chofer: 'ALVARO' } }); ok('si bodega cambia el nombre del chofer, cambia quién lo ve', db.tablas.bod_rutas[1].chofer_id === 5 && (await rep(COD.alvaro, 'ver')).d.pedidos.some(p => p.cliente === 'Cafetería Volcán'));
 
 console.log(`\n${bien} bien · ${mal.length} mal`);
 process.exit(mal.length ? 1 : 0);

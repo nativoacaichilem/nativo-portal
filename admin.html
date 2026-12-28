@@ -502,6 +502,97 @@ tr.row-bloq > td:first-child{box-shadow:inset 4px 0 0 var(--rd)}
 .btn-dev:hover{border-color:var(--mora-l);background:#faf6ff}
 .btn-dev.rojo{color:var(--rd);border-color:#f3b4b4}
 .btn-dev.rojo:hover{background:#fff7f7}
+/* v82 · por asignar, asignados y en ruta */
+.ped-cuerpo{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}
+.ped-cuerpo.con-lado{grid-template-columns:minmax(0,1fr) 318px}
+#pa-lado{position:sticky;top:12px;background:var(--white);border:1px solid var(--borde);border-radius:14px;padding:16px;box-shadow:var(--shadow);max-height:calc(100vh - 146px);overflow:auto}
+#pa-lado[hidden],#vista-chofer[hidden],#tw-ped[hidden],#ch-bod-caja[hidden]{display:none!important}
+.pa h3{font-size:16px;margin:0 0 2px;color:var(--mora-d)}
+.pa-sub{font-size:12.5px;font-weight:700;color:var(--texto-medio);line-height:1.45;margin-bottom:12px}
+.pa-t{font-size:12px;font-weight:900;color:var(--mora-d);margin:14px 0 6px}
+.pa-lista{display:grid;gap:5px}
+.pa-lista.dos{grid-template-columns:1fr 1fr}
+.pa-op{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;text-align:left;border:1.5px solid var(--borde);background:var(--white);color:var(--mora-d);
+  border-radius:10px;padding:6px 10px;font:800 13.5px/1.25 'Nunito',sans-serif;cursor:pointer}
+.pa-op:hover{border-color:var(--mora-l);background:#faf6ff}
+.pa-op>span{flex:1;min-width:0;overflow-wrap:anywhere}
+.pa-op small{display:block;font-size:11.5px;font-weight:700;color:var(--texto-medio)}
+.pa-op i{font-style:normal;font-size:11.5px;font-weight:900;background:#ece4f6;color:var(--mora-d);border-radius:999px;padding:1px 8px;font-variant-numeric:tabular-nums}
+.pa-op[aria-pressed=true]{background:var(--mora);border-color:var(--mora);color:#fff}
+.pa-op[aria-pressed=true] small{color:#e6dafb}
+.pa-op[aria-pressed=true] i{background:rgba(255,255,255,.22);color:#fff}
+.pa-op.nuevo{border-style:dashed;border-color:var(--mora-l);color:var(--mora);justify-content:center}
+.pa-otro{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:12.5px;font-weight:800;color:var(--texto-medio)}
+.pa-otro input{flex:1;min-width:0;padding:7px 9px}
+.pa-seg{display:flex;gap:4px;margin-top:6px}
+.pa-seg button{flex:1;border:1.5px solid var(--borde);background:var(--white);border-radius:8px;padding:6px 4px;font:800 12px 'Nunito',sans-serif;color:var(--mora-d);cursor:pointer}
+.pa-seg button[aria-pressed=true]{background:var(--mora-xl);border-color:var(--mora)}
+.pa-pie{position:sticky;bottom:-16px;background:var(--white);padding:12px 0 16px;margin-bottom:-16px}
+#ma-cuerpo .pa-pie{position:static;padding:14px 0 0;margin:0}
+.pa .btn.pa-ok{width:100%;min-height:46px}
+.pa .btn.pa-ok:disabled{opacity:1;background:#ece4f6;color:var(--texto-medio);cursor:default}
+.as-ctl{display:grid;gap:5px;max-width:172px}
+.as-ctl input,.as-ctl select{width:100%;padding:6px 8px;font-size:12.5px;font-weight:800;border:1.5px solid var(--borde-fuerte);border-radius:8px;background:var(--white);color:var(--mora-d)}
+.as-ctl .falta{border-style:dashed;border-color:#f59e0b;background:#fffbeb;color:#78350f}
+.sale-de{border:0;background:none;padding:3px 0;font:800 12px 'Nunito',sans-serif;color:var(--texto-medio);cursor:pointer;text-align:left}
+.sale-de:hover{color:var(--mora)}
+.tabla-pedidos.asignar .td-emp{width:auto;min-width:0}
+.tabla-pedidos.asignar .c-marcas{display:none}
+.tabla-pedidos.asignar td{vertical-align:top}
+.tabla-pedidos.asignar .td-check input{margin-top:3px}
+.as-marcas{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+#vista-chofer{margin-top:4px}
+.chd{margin-bottom:22px}
+.chd-t{display:flex;align-items:baseline;gap:4px 12px;flex-wrap:wrap;margin:0 0 9px}
+.chd-t b{font-size:17px;font-weight:900;color:var(--mora-d)}
+.chd-t span{font-size:13px;font-weight:700;color:var(--texto-medio)}
+.chd.atrasado .chd-t b{color:var(--rd)}
+.chg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,440px),1fr));gap:14px;align-items:start}
+.ch{background:var(--white);border:1px solid var(--borde);border-radius:14px;box-shadow:var(--shadow);overflow:hidden}
+.ch-c{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--borde);background:#fcfaff}
+.ch-c>input,.cl>input{flex:none;width:17px;height:17px;margin:0;accent-color:var(--mora)}
+.ch-n{flex:1;min-width:0}
+.ch-n b{display:block;font-size:16px;font-weight:900;color:var(--mora-d);overflow-wrap:anywhere}
+.ch-n span{font-size:12.5px;font-weight:700;color:var(--texto-medio)}
+.ch-e{flex:none;font-size:12px;font-weight:900;border-radius:999px;padding:4px 10px;background:#ece4f6;color:var(--mora-d);text-align:center}
+.ch-e.ok{background:#d1fae5;color:#065f46}
+.ch-e.ojo{background:#fff1d6;color:#7c4a03}
+.ch ul{list-style:none;margin:0;padding:0}
+.cl{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:4px 10px;align-items:center;padding:9px 14px;border-bottom:1px solid #f1ebf8}
+.cl:last-child{border-bottom:0}
+.cl.con-acc{grid-template-columns:auto minmax(0,1fr) auto auto auto}
+.cl-ok{min-height:34px;border-color:#a7e3cb;color:#065f46}
+.cl-ok:hover{background:#ecfdf5}
+.cl-m>span.cl-rep{color:#075985}
+.cl.sel{background:var(--mora-xl)}
+.cl.abierto{box-shadow:inset 4px 0 0 var(--mora)}
+.cl-m{border:0;background:none;padding:0;text-align:left;cursor:pointer;font:inherit;min-width:0;color:inherit}
+.cl-m b{display:block;font-size:14px;font-weight:900;color:var(--text);line-height:1.3;overflow-wrap:anywhere}
+.cl-m:hover b{color:var(--mora)}
+.cl-m>span{display:block;font-size:12px;font-weight:700;color:var(--texto-medio);line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cl-d{text-align:right;font-size:12px;font-weight:700;color:var(--texto-medio);line-height:1.35;white-space:nowrap}
+.cl-d b{display:block;font-size:13px;font-weight:900;color:var(--mora-d)}
+.cl-v{border:0;background:none;width:32px;height:36px;border-radius:8px;cursor:pointer;color:var(--texto-medio);font-size:13px}
+.cl-v:hover{background:#f1ebf8}
+.cl-x{grid-column:2/-1;padding:4px 0 6px;font-size:13px;font-weight:700;line-height:1.5}
+.cl-x .prod-fact{margin:0 0 6px}
+.cl-a{grid-column:2/-1;display:flex;gap:6px;flex-wrap:wrap}
+.ch-p{display:flex;gap:7px;flex-wrap:wrap;padding:11px 14px;border-top:1px solid var(--borde);background:#fcfaff}
+.ch-p .btn-mini,.ch-mas summary{min-height:32px}
+.ch-mas{display:contents}
+.ch-mas summary{display:inline-flex;align-items:center;list-style:none;cursor:pointer;font:800 11.5px 'Nunito',sans-serif;color:var(--texto-medio);padding:4px 8px;border-radius:7px}
+.ch-mas summary::-webkit-details-marker{display:none}
+.ch-mas summary:hover{background:#f1ebf8}
+.ch-tot{padding:10px 14px;border-top:1px solid var(--borde);font-size:13px;font-weight:700;line-height:1.6}
+.ch-tot b{display:inline-block;min-width:30px;text-align:right;margin-right:6px;color:var(--mora-d);font-weight:900;font-variant-numeric:tabular-nums}
+.card.sin-marco{background:none;border:0;box-shadow:none;padding:0}
+#ma-cuerpo .pa-lista{grid-template-columns:1fr 1fr}
+#ma-cuerpo .pa-sub:first-of-type{display:none}
+@media(max-width:1180px){.ped-cuerpo.con-lado{grid-template-columns:minmax(0,1fr)}#pa-lado{display:none}}
+body.panel-abierto .ped-cuerpo.con-lado{grid-template-columns:minmax(0,1fr)}
+body.panel-abierto #pa-lado{display:none}
+@media(max-width:640px){.cl,.cl.con-acc{grid-template-columns:auto minmax(0,1fr) auto;padding:10px 12px}.cl-ok{grid-column:2/-1;grid-row:3;justify-self:start;min-height:40px;padding:4px 16px}.cl-d{grid-column:2;grid-row:2;text-align:left;display:flex;gap:10px}.cl-d b{display:inline}.cl-v{grid-column:3;grid-row:1}
+  .cl-x,.cl-a{grid-column:1/-1}.ch-c{flex-wrap:wrap}.as-ctl{max-width:none}.as-ctl input,.as-ctl select{padding:9px 10px;font-size:14px}}
 /* v81 · anular con su razón */
 .razones{display:flex;flex-wrap:wrap;gap:7px;margin:6px 0 12px}
 .razones button{border:1px solid var(--borde-fuerte);background:var(--white);color:var(--mora-d);border-radius:999px;padding:8px 13px;font:800 12.5px 'Nunito',sans-serif;cursor:pointer}
@@ -830,7 +921,7 @@ details.mp-mas summary{cursor:pointer;padding:12px 0;font-weight:900;color:var(-
 .cli-ped .nota-add{opacity:0;transition:opacity .15s;font-size:11px;padding:1px 6px;height:auto;line-height:1.5}
 .tabla-pedidos tr.fila-ped:hover .nota-add,.nota-add:focus{opacity:1}
 .filtros-mas .fm-acc{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
-/* En Por documentar y Por despachar todos están en el mismo estado: la
+/* En Por documentar y Por asignar todos están en el mismo estado: la
    pestaña ya lo dice, y la columna le quitaba espacio a los productos. */
 .tabla-pedidos.sin-estado .c-estado{display:none!important}
 .tabla-pedidos .td-emp{min-width:300px;width:58%}
@@ -994,7 +1085,7 @@ body.lat-activa .action-bar{left:216px}
       ['Día a día', [
         ['📋', 'Pedidos',            'admin.html',    'pedidos'],
         ['🚚', 'Rutas',              'admin.html',    'rutas'],
-        ['🛵', 'Repartos',           'admin.html',    'repartos'],
+        ['🛵', 'Choferes',           'admin.html',    'repartos'],
         ['🏭', 'Producción',         'admin.html',    'produccion']]],
       ['Bodega', [
         ['📦', 'Stock',              'bodega.html',   'panorama'],
@@ -1175,8 +1266,8 @@ body.lat-activa .action-bar{left:216px}
 
     <!-- La semana. Cada día lleva una nota escrita, pensada para dejar
          anotado a qué ciudad o zona se despacha. Es lo que hoy se dice de
-         palabra y se olvida. Abierta en Por despachar, que es donde se usa;
-         en el resto se abre con su botón. -->
+         palabra y se olvida. Se abre con su botón. Las mismas notas se ven al
+         elegir el día en Por asignar. -->
     <div class="card" id="card-semana">
       <div class="sem-cab"><span>🗓️ La semana</span>
         <button class="btn bgray bsm" onclick="semanaMover(-1)" aria-label="Semana anterior">←</button>
@@ -1187,7 +1278,9 @@ body.lat-activa .action-bar{left:216px}
       <div id="agenda"></div>
     </div>
 
-    <div class="card">
+    <!-- v82 · en Por asignar, a la derecha, el día y el chofer -->
+    <div class="ped-cuerpo" id="ped-cuerpo">
+    <div class="card" id="card-lista">
       <!-- En Entregados y Anulados: el período y las dos descargas completas. -->
       <div class="barra-periodo" id="barra-periodo" hidden>
         <div class="seg-per" id="seg-periodo" role="group" aria-label="Período">
@@ -1210,7 +1303,9 @@ body.lat-activa .action-bar{left:216px}
       <div class="conteo-ped" id="conteo-ped" hidden></div>
       <div id="aviso-dev"></div>
       <div id="aviso-dia"></div>
-      <div class="tw">
+      <!-- v82 · Asignados y En ruta: una tarjeta por chofer, no una tabla -->
+      <div id="vista-chofer" hidden></div>
+      <div class="tw" id="tw-ped">
         <table class="tabla-pedidos" id="tabla-pedidos">
           <thead>
             <tr>
@@ -1228,6 +1323,8 @@ body.lat-activa .action-bar{left:216px}
           <tbody id="tbody"></tbody>
         </table>
       </div>
+    </div>
+    <aside id="pa-lado" aria-label="Asignar día y chofer" hidden></aside>
     </div>
   </div>
 
@@ -1629,16 +1726,17 @@ body.lat-activa .action-bar{left:216px}
     </div>
   </div>
 
-  <!-- ── REPARTOS (v79 · v80: por persona, no por zona) ── -->
+  <!-- ── CHOFERES (v82; antes, Repartos) ── -->
   <div id="page-repartos" class="page">
     <div class="card">
-      <div class="pcl-cab"><h2>🛵 Repartos</h2>
-        <button class="btn bmora bsm" id="rp-crear" onclick="rpForm('nuevo')">+ Crear reparto</button></div>
+      <div class="pcl-cab"><h2>🛵 Choferes</h2>
+        <button class="btn bmora bsm" id="rp-crear" onclick="abrirChofer()">+ Nuevo chofer</button></div>
       <details class="ayuda"><summary>Cómo funciona</summary><div>
-        Quién entrega cada pedido se elige <b>a mano</b>, en su fila de Pedidos. Si no eliges a nadie, lo entregan ustedes.
-        Cada persona que reparte tiene un <b>link privado</b> con los pedidos que le asignaron. Desde ahí los pasa a
+        Todos los que llevan pedidos: los que salen en los camiones y quienes reparten con su propio vehículo o su propia
+        bodega. A cada uno se le asignan pedidos en <b>Pedidos › Por asignar</b>.
+        Cada chofer tiene un <b>link privado</b> con lo que le asignaron. Desde ahí lo pasa a
         «En ruta» o «Entregado», y también de vuelta. Un pedido sin factura ni guía lo ve, pero no lo puede mover.
-        No ve el RUT, los montos ni la nota interna.
+        No ve el RUT, los montos ni la nota interna. Usar el link es opcional: también lo puedes marcar tú.
       </div></details>
       <div id="rp-alert"></div>
       <div id="rp-avisos"></div>
@@ -1749,7 +1847,10 @@ body.lat-activa .action-bar{left:216px}
            se arma la ruta de verdad: camión, día y chofer. El bodeguero la ve
            recién cuando se publica, no antes: así se puede ir preparando la de
            mañana sin que alguien empiece a cargar lo que todavía va a cambiar. -->
-      <div class="modal-section" style="margin-top:18px">Mandar al portal de bodega</div>
+      <!-- v82 · lo normal es hacerlo en Pedidos: Por asignar y Asignados. Acá
+           queda para escribirle una nota a bodega o cambiar de dónde sale. -->
+      <details class="mp-mas" style="margin-top:18px"><summary>Ruta de un camión: nota para bodega y de dónde sale</summary>
+      <div class="sub" style="margin:0 0 10px">El día y el chofer se eligen en <a href="admin.html#pedidos">Pedidos › Por asignar</a>, y se manda a bodega desde Asignados.</div>
       <div id="ruta-asig-alert"></div>
       <div class="sub" style="margin:0 0 8px">Para el día elegido arriba.</div>
       <div class="fg">
@@ -1760,6 +1861,7 @@ body.lat-activa .action-bar{left:216px}
           </select></div>
       </div>
       <div id="ruta-ficha" style="margin-top:12px"></div>
+      </details>
       <div id="pres" style="display:none">
         <div id="pout" class="pbox"></div>
         <button class="bcopy" onclick="copiar()">📋 Copiar y pegar en Claude</button>
@@ -1810,8 +1912,8 @@ body.lat-activa .action-bar{left:216px}
         <div><label id="mrecibe-lbl" for="mrecibe">Recibe</label>
           <input id="mrecibe" type="text" placeholder="Nombre de quien recibe" oninput="pintarDespachoModal()"></div>
       </div>
-      <div style="margin:10px 0 6px" id="mquien-box"><label for="mquien">Quién entrega</label>
-        <select id="mquien"></select></div>
+      <div style="margin:10px 0 6px" id="mquien-box"><label for="mquien">Chofer</label>
+        <select id="mquien" onchange="if(this.value==='nuevo'){this.value=this.dataset.antes||'';abrirChofer(id=>{pintarChoferFicha(id)})}"></select></div>
 
       <!-- Lo que pidió, para leer de un vistazo y facturar sin transcribir. -->
       <div class="modal-section mp-sec-btn">Pedido
@@ -2144,6 +2246,38 @@ body.lat-activa .action-bar{left:216px}
   </div>
 </div>
 
+<!-- ══ ASIGNAR DÍA Y CHOFER (v82) ══
+     En pantalla ancha, Por asignar trae esto mismo al costado. -->
+<div class="mbg" id="modal-asig" role="dialog" aria-modal="true" aria-label="Asignar día y chofer">
+  <div class="modal" style="max-width:480px"><div id="ma-cuerpo"></div>
+    <div class="mact"><button class="btn bgray" onclick="cerrarAsig()">Cancelar</button></div></div>
+</div>
+<div class="action-bar" id="asig-bar">
+  <span class="action-bar-info" id="asb-n"></span>
+  <button class="btn bsm ab-apply" onclick="abrirAsig()" id="asb-asignar">Elegir día y chofer</button>
+  <span id="asb-mas" style="display:contents"></span>
+  <button class="btn bsm ab-cancel" onclick="deselTabla()">✕ Desmarcar</button>
+</div>
+
+<!-- ══ CHOFER NUEVO (v82) ══ -->
+<div class="mbg" id="modal-chofer" role="dialog" aria-modal="true" aria-labelledby="ch-titulo">
+  <div class="modal" style="max-width:460px">
+    <h3 id="ch-titulo">Nuevo chofer</h3>
+    <div id="ch-usados"></div>
+    <label for="ch-nombre">Nombre</label>
+    <input id="ch-nombre" type="text" maxlength="60" placeholder="Ej: Álvaro" onkeydown="if(event.key==='Enter'){event.preventDefault();guardarChofer()}">
+    <label style="margin-top:14px" id="ch-lbl">Sale normalmente en</label>
+    <div class="razones" id="ch-camion" role="group" aria-labelledby="ch-lbl"></div>
+    <div class="nota-campo" style="display:block;margin-top:-4px">Se puede cambiar cada vez que le asignes pedidos.</div>
+    <div id="ch-bod-caja" style="margin-top:14px"><label for="ch-bod">De qué bodega sale lo que lleva</label><select id="ch-bod"></select></div>
+    <div id="ch-alert" style="margin-top:10px"></div>
+    <div class="mact">
+      <button class="btn bgray" onclick="cerrarChofer()">Cancelar</button>
+      <button class="btn bmora" id="ch-ok" onclick="guardarChofer()">Crear chofer</button>
+    </div>
+  </div>
+</div>
+
 <!-- ══ ANULAR UN PEDIDO (v81) ══ -->
 <div class="mbg" id="modal-anular" role="dialog" aria-modal="true" aria-labelledby="an-titulo">
   <div class="modal" style="max-width:540px">
@@ -2186,7 +2320,7 @@ body.lat-activa .action-bar{left:216px}
     <option value="manana">☀️ Mañana</option>
     <option value="tarde">🌙 Tarde</option>
   </select>
-  <select id="ab-quien" title="Quién entrega" style="max-width:170px"></select>
+  <select id="ab-quien" title="Chofer" style="max-width:170px"></select>
   <button class="btn bsm ab-apply" id="ab-btn" onclick="aplicarMasivo()">Aplicar</button>
   <button class="btn bsm ab-cancel" onclick="deselTabla()">✕ Deseleccionar</button>
 </div>
@@ -2999,6 +3133,9 @@ async function cargar() {
     // volvía a intentar. Las zonas quedaban en las cuatro de respaldo y los
     // pedidos decían «no existe» toda la sesión.
     if (!zonasOK) tareas.push(cargarZonas());
+    // v82 · en qué pestaña cae un pedido depende de su ruta y su chofer: se
+    // traen antes de dibujar. Ninguna de las dos lanza.
+    tareas.push(cargarRutasRecientes(), cargarRepartos());
     const [ped] = await Promise.all(tareas);
     pedidos  = ped.filter(p => p.estado !== 'anulado');
     anulados = ped.filter(p => p.estado === 'anulado');
@@ -3016,12 +3153,11 @@ async function cargar() {
     repintarPestanaActiva();
     // En segundo plano: si bodega no está instalada, el panel funciona igual
     // y el indicador simplemente no aparece.
-    cargarRutasRecientes().then(() => render());
     (bodListo ? movimientosNuevos() : cargarBodega()).then(() => render());
     cargarClientesPortal().then(() => render());
     cargarSkus().then(() => render());
     cargarCatalogoPanel().then(() => render());
-    cargarRepartos().then(() => { render(); if (pestanaActiva() === 'repartos') renderRepartos(); });
+    if (pestanaActiva() === 'repartos') renderRepartos();
     cargarAgenda();
     cargarProduccion();
   } catch(e) {
@@ -3044,7 +3180,8 @@ async function cargar() {
 // dos esperan en la misma lista, «Por documentar».
 const PED_TABS = [
   ['facturar',   'Por documentar'],
-  ['despachar',  'Por despachar'],
+  ['asignar',    'Por asignar'],
+  ['asignados',  'Asignados'],
   ['ruta',       'En ruta'],
   ['devueltos',  'Devueltos'],
   ['entregados', 'Entregados'],
@@ -3064,8 +3201,9 @@ function tabDe(p) {
   const e = p.estado || 'pendiente';
   if (e === 'en-ruta') return 'ruta';
   if (e === 'entregado') return 'entregados';
-  if (noEsVenta(p)) return e === 'entregado-sin-facturar' ? 'entregados' : tieneGuia(p) ? 'despachar' : 'facturar';
-  if (e === 'facturado') return 'despachar';
+  // v82 · con su documento, le falta saber qué día sale y quién lo lleva.
+  if (noEsVenta(p)) return e === 'entregado-sin-facturar' ? 'entregados' : !tieneGuia(p) ? 'facturar' : estaAsignado(p) ? 'asignados' : 'asignar';
+  if (e === 'facturado') return estaAsignado(p) ? 'asignados' : 'asignar';
   // pendiente, entregado sin facturar o un estado desconocido: lo que falta
   // es la factura, así que se ve aquí y no se pierde.
   return 'facturar';
@@ -3125,7 +3263,7 @@ function pasaBase(p, conDia) {
   const fn = document.getElementById('fentrega').value;
   const fp = (document.getElementById('fprio') || {}).checked;
   return coincideBusqueda(p) && pasaTipo(p) &&
-    (!conDia || !filtroDia || diaEntrega(p) === filtroDia) &&
+    (!conDia || !filtroDia || diaDe(p) === filtroDia) &&
     (!fz || p.zona === fz) && pasaReparto(p) &&
     (!fn || (p.entrega || 'despacho') === fn) &&
     (!fp || !!p.prioritario);
@@ -3145,7 +3283,9 @@ function filtradosTodos() { return pedidos.filter(p => pasaBase(p, true)); }
 // Las que crecen para siempre: se miran por período.
 const conPeriodo = id => id === 'entregados' || id === 'anulados';
 // Pestañas donde la franja de la semana no aplica.
-const sinDiaPed = () => conPeriodo(pedTab) || pedTab === 'devueltos';
+const sinDiaPed = () => conPeriodo(pedTab) || pedTab === 'devueltos' || pedTab === 'asignar';
+// v82 · las que se miran por chofer, en tarjetas.
+const conTarjetas = () => pedTab === 'asignados' || pedTab === 'ruta';
 
 function contarTab(id) {
   return pedsDe(id).filter(p => !conPeriodo(id) || enPeriodo(p)).length;
@@ -3156,6 +3296,7 @@ function irTabPed(id) {
     filtroSinDescargo = false;
     const c = document.getElementById('fnods'); if (c) c.checked = false;
   }
+  if (sinDiaPed() && filtroDia) { filtroDia = ''; pintarAgenda(); }
   checked = []; updateActionBar();
   render();
 }
@@ -3222,7 +3363,8 @@ function render() {
   // La franja de la semana y su panel no aplican a lo ya entregado.
   const enEntregados = pedTab === 'entregados';
   document.getElementById('card-semana').hidden = !semanaVisible();
-  document.getElementById('tabla-pedidos').classList.toggle('sin-estado', pedTab === 'facturar' || pedTab === 'despachar');
+  document.getElementById('tabla-pedidos').classList.toggle('sin-estado', pedTab === 'facturar' || pedTab === 'asignar');
+  document.getElementById('tabla-pedidos').classList.toggle('asignar', pedTab === 'asignar');
   document.getElementById('tabla-pedidos').classList.toggle('anul', pedTab === 'anulados');
   document.getElementById('th-estado').textContent = pedTab === 'anulados' ? 'Razón' : 'Estado';
   document.getElementById('aviso-dev').innerHTML = pedTab === 'devueltos' && contarTab('devueltos')
@@ -3233,7 +3375,7 @@ function render() {
     : pedTab === 'anulados' ? resumenAnulados() : '';
   document.getElementById('barra-periodo').hidden = !conPeriodo(pedTab);
   document.getElementById('periodo-txt').textContent = conPeriodo(pedTab) ? textoPeriodo() : '';
-  document.getElementById('th-dia').textContent = enEntregados ? 'Entregado' : pedTab === 'anulados' ? 'Anulado' : 'Día y entrega';
+  document.getElementById('th-dia').textContent = enEntregados ? 'Entregado' : pedTab === 'anulados' ? 'Anulado' : pedTab === 'asignar' ? 'Día y chofer' : 'Día y entrega';
   document.getElementById('fnods-caja').hidden = !(bodListo && (pedTab === 'ruta' || enEntregados));
 
   const f = filtrados();
@@ -3246,6 +3388,18 @@ function render() {
   // El panel del día mira todos los pedidos de ese día, no solo la pestaña.
   pintarPanelDia(sinDiaPed() ? [] : filtradosTodos());
   if (sinDiaPed()) document.getElementById('aviso-dia').innerHTML = '';
+
+  // v82 · Asignados y En ruta se miran por chofer.
+  const tarj = conTarjetas(), vista = document.getElementById('vista-chofer');
+  document.getElementById('tw-ped').hidden = tarj;
+  vista.hidden = !tarj;
+  document.getElementById('card-lista').classList.toggle('sin-marco', tarj && f.length > 0);
+  pintarAsig(f.length);
+  if (tarj) {
+    vista.innerHTML = f.length ? tarjetasChofer(f) : `<div class="vacio-ped">${vacioPed()}</div>`;
+    return;
+  }
+  vista.innerHTML = '';
 
   const tb = document.getElementById('tbody');
   if (!f.length) {
@@ -3307,14 +3461,14 @@ function pintarBarraPed(nVisibles) {
     <button class="btn-mini" onclick="limpiarFiltrosPed()">Quitar filtros</button>`;
 }
 
-// La semana viene abierta en Por despachar y cerrada en el resto. Cada pestaña
-// recuerda cómo se dejó, y con un día elegido siempre se ve.
+// La semana viene cerrada. Cada pestaña recuerda cómo se dejó, y con un día
+// elegido siempre se ve.
 function semanaVisible() {
   if (sinDiaPed()) return false;
   if (filtroDia) return true;
   let v = null;
   try { v = localStorage.getItem('nativo_semana_' + pedTab); } catch (_) {}
-  return v == null ? pedTab === 'despachar' : v === '1';
+  return v === '1';
 }
 function alternarSemana() {
   const ver = !semanaVisible();
@@ -3327,7 +3481,8 @@ function vacioPed() {
   if (filtrandoPed()) return '<b>Sin resultados</b>Ningún pedido de esta pestaña calza con los filtros puestos.';
   return {
     facturar:   '<b>✅ Todo con documento</b>No hay pedidos esperando factura ni guía.',
-    despachar:  '<b>Nada por despachar</b>Todo lo que tiene documento ya salió o se entregó.',
+    asignar:    '<b>✅ Nada por asignar</b>Todo lo que tiene documento ya tiene día y chofer.',
+    asignados:  '<b>Nada asignado</b>Cuando un pedido tenga día y chofer, aparece aquí.',
     ruta:       '<b>Ningún pedido en la calle</b>Cuando un pedido pase a «En ruta», aparece aquí.',
     devueltos:  '<b>✅ Nada devuelto</b>Todo lo que salió se entregó.',
     entregados: '<b>Sin entregas en este período</b>Prueba con «Ver todos» o con otro rango de fechas.',
@@ -3510,7 +3665,7 @@ function gruposPed(lista) {
   const g = [];
   if (pedTab === 'facturar') {
     // v65 · por orden de llegada, el primero que entró arriba. Se facturan en
-    // ese orden y, ya facturados, pasan a «Por despachar»: si la lista se
+    // ese orden y, ya facturados, pasan a «Por asignar»: si la lista se
     // reordenara por día o por prioridad, un pedido podría quedarse abajo días
     // sin que nadie lo note.
     //
@@ -3525,61 +3680,18 @@ function gruposPed(lista) {
     if (resto.length) g.push({ t: 'Por orden de llegada · el primero que entró está arriba', ico: '🕒', items: resto });
     return g;
   }
-  if (pedTab === 'despachar') {
-    // v79 · lo que entrega otra persona va al final, un grupo por persona: no
-    // hay que ponerle día ni camión. Si igual se le asignó un camión nuestro,
-    // manda el camión.
-    const deReparto = gruposReparto(lista);
-    lista = lista.filter(p => p.ruta_id || !repartoDe(p));
-    // Por día y camión. Los retiros van aparte: no suben a ningún camión.
-    const ret = lista.filter(esRetiro)
-      .sort((a, b) => (diaEntrega(a) ? 1 : 0) - (diaEntrega(b) ? 1 : 0) || prio(a, b));
+  if (pedTab === 'asignar') {
+    // v82 · por zona: es lo que se mira para decidir qué va junto en un viaje.
+    const orden = new Map(zonas.map((z, i) => [String(z.id), i]));
+    const llega = (a, b) => prio(a, b) || String(a.created_at || '').localeCompare(String(b.created_at || ''));
     const mapa = new Map();
-    lista.filter(p => !esRetiro(p)).forEach(p => {
-      const d = diaEntrega(p);
-      const r = p.ruta_id ? rutasPorId.get(String(p.ruta_id)) : null;
-      const cam = r ? r.camion : (p.ruta_id ? 'otra' : 'zz-sin');
-      const k = (d || '9999-99-99') + '|' + cam;
-      if (!mapa.has(k)) mapa.set(k, { d, r, cam, items: [] });
-      mapa.get(k).items.push(p);
-    });
-    [...mapa.keys()].sort().forEach(k => {
-      const x = mapa.get(k);
-      const dia = x.d ? diaCortoPed(x.d) : 'Sin día';
-      let t, der = '';
-      if (x.r) {
-        const e = ESTADO_RUTA[x.r.estado] || ESTADO_RUTA.armada;
-        t = `${dia} · ${nombreCamion(x.r.camion)}`;
-        der = `<span class="badge ${e.cls}">${hesc(e.lbl)}</span>${x.r.chofer ? hesc(x.r.chofer) : '<span style="color:var(--rd)">sin chofer</span>'}`;
-      } else if (x.cam === 'otra') {
-        t = `${dia} · en una ruta`;
-      } else {
-        t = x.d ? `${dia} · sin camión` : 'Sin día';
-        der = 'Asígnalo a un camión desde «La semana» o en Ruta';
-      }
-      g.push({ t, ico: x.d ? '🚚' : '📅', items: x.items.sort(prio), der });
-    });
-    if (ret.length) g.push({ t: 'Retiros en oficina', ico: '🏢', items: ret, der: 'El cliente viene a buscarlo' });
-    return g.concat(deReparto);
-  }
-  if (pedTab === 'ruta') {
-    const mapa = new Map();
-    const deReparto = gruposReparto(lista);
-    lista = lista.filter(p => p.ruta_id || !repartoDe(p));
-    lista.forEach(p => {
-      const r = p.ruta_id ? rutasPorId.get(String(p.ruta_id)) : null;
-      const k = r ? String(p.ruta_id) : 'zz';
-      if (!mapa.has(k)) mapa.set(k, { r, items: [] });
-      mapa.get(k).items.push(p);
-    });
-    [...mapa.keys()].sort().forEach(k => {
-      const x = mapa.get(k);
-      g.push(x.r
-        ? { t: `${nombreCamion(x.r.camion)} · ${x.r.chofer || 'sin chofer'}`, ico: '🚚', items: x.items.sort(prio),
-            der: `Ruta del ${diaCortoPed(String(x.r.fecha).slice(0, 10))} · bodega marca al volver` }
-        : { t: 'En ruta sin camión asignado', ico: '🚚', items: x.items.sort(prio) });
-    });
-    return g.concat(deReparto);
+    lista.filter(p => !esRetiro(p)).forEach(p => { const z = String(p.zona || ''); mapa.set(z, [...(mapa.get(z) || []), p]); });
+    const marcar = l => `<button class="btn-mini" onclick="marcarVarios([${l.map(p => Number(p.id)).join(',')}])">Marcar estos</button>`;
+    [...mapa.keys()].sort((a, b) => (a ? 1 : 0) - (b ? 1 : 0) || (orden.has(a) ? orden.get(a) : 99) - (orden.has(b) ? orden.get(b) : 99))
+      .forEach(z => { const l = mapa.get(z).sort(llega); g.push({ t: z ? (zonaPorId(z) || { nombre: z }).nombre : 'Sin zona', ico: z ? '📍' : '⚠️', items: l, der: marcar(l) }); });
+    const ret = lista.filter(esRetiro).sort(llega);
+    if (ret.length) g.push({ t: 'Retiros en oficina', ico: '🏢', items: ret, der: 'Solo falta el día en que lo vienen a buscar' });
+    return g;
   }
   if (pedTab === 'devueltos') {
     const tipos = [
@@ -3601,8 +3713,11 @@ function gruposPed(lista) {
     if (resto.length) g.push({ t: nc.length ? 'Los demás' : textoPeriodo(), ico: '✕', items: resto });
     return g;
   }
-  const e = lista.slice().sort((a, b) => fechaEntregado(b).localeCompare(fechaEntregado(a)));
-  g.push({ t: textoPeriodo(), ico: '✅', items: e });
+  // v82 · lo entregado, día por día.
+  const dias = new Map();
+  lista.slice().sort((a, b) => fechaEntregado(b).localeCompare(fechaEntregado(a)))
+    .forEach(p => { const d = fechaEntregado(p); dias.set(d, [...(dias.get(d) || []), p]); });
+  dias.forEach((l, d) => g.push({ t: d ? diaLargo(d) : 'Sin fecha', ico: '✅', items: l }));
   return g;
 }
 
@@ -3637,11 +3752,14 @@ function filaPed(p) {
       : `<div class="dia-ped apagado">${esRetiro(p) ? 'Por coordinar' : 'Sin día'}</div>`;
   }
   // La zona ordena la ruta: si falta, se elige aquí mismo.
-  const ponerZ = !esRetiro(p) && !p.zona && !p.devuelto_tipo && (pedTab === 'facturar' || pedTab === 'despachar') && zonasOK;
-  diaHtml += `<div style="margin-top:3px">${ponerZ
+  const ponerZ = !esRetiro(p) && !p.zona && !p.devuelto_tipo && (pedTab === 'facturar' || pedTab === 'asignar') && zonasOK;
+  // v82 · en Por asignar el día y el chofer se ponen ahí mismo; la zona ya la
+  // dice el título del grupo.
+  if (pedTab === 'asignar') diaHtml = controlesAsig(p);
+  if (pedTab !== 'asignar' || ponerZ) diaHtml += `<div style="margin-top:5px">${ponerZ
     ? `<select class="zona-pon" aria-label="Zona de ${hesc(p.emp)}" onclick="event.stopPropagation()" onchange="ponerZona(${Number(p.id)}, this)">
         <option value="">⚠️ Sin zona: elegir</option>${zonasVivas().map(z => `<option value="${hesc(z.id)}">${hesc(z.nombre)}</option>`).join('')}</select>`
-    : entregaBadge(p)}</div>${quienHtml(p)}`;
+    : entregaBadge(p)}</div>${pedTab === 'asignar' ? '' : quienHtml(p)}`;
 
   // Factura o monto
   let factHtml;
@@ -3652,14 +3770,13 @@ function filaPed(p) {
     factHtml = `<span class="fact-ped apagado">$${Number(p.total_factura).toLocaleString('es-CL')}</span>`;
   else factHtml = `<span class="fact-ped apagado">${noEsVenta(p) ? 'Sin guía' : '—'}</span>`;
 
-  // Lo que pidió, a la vista: en Por documentar y Por despachar completo (se
+  // Lo que pidió, a la vista: en Por documentar y Por asignar completo (se
   // factura y se arma mirando esto); en el resto, en una línea.
-  const completo = pedTab === 'facturar' || pedTab === 'despachar';
+  const completo = pedTab === 'facturar' || pedTab === 'asignar';
   const enFact = pedTab === 'facturar';
-  // v73 · en «Por despachar», antes del camión, se elige de qué bodega sale
-  // cada producto (parte en la del camión).
-  const conSalida = pedTab === 'despachar' && bodListo && bodVivas().length > 1 &&
-    !nadaQueDescontar(p) && !bodPedidosConMov.has(String(p.id));
+  // v73 · de qué bodega sale cada producto se elige antes de salir. v82 · va
+  // plegado: casi siempre es la misma para todo el pedido.
+  const conSalida = pedTab === 'asignar' && eligeBodega(p);
   const lineas = lineasPedido(p.detalle);
   // En «Por documentar», un producto por línea: quien factura los copia uno a
   // uno, y en una sola línea separada por puntos es fácil saltarse uno.
@@ -3677,17 +3794,7 @@ function filaPed(p) {
                 : '<span class="pf-nosku">sin SKU</span>'}
         </div>`;
       }).join('')}</div>`
-    : conSalida
-    ? `<div class="prod-fact">${lineas.map(l => {
-        const sel = bodegaSalidaDe(p, l.txt) || (bodDe(p) || {}).id;
-        return `<div class="pf-linea">
-          <span class="pf-q">${l.cant != null ? Number(l.cant).toLocaleString('es-CL') : ''}</span>
-          <span class="pf-n">${hesc(l.nombre)}${l.muestra ? ' <span class="pf-mu">🎁 muestra</span>' : ''}</span>
-          <select class="pf-bod" title="De qué bodega sale" data-k="${hesc(claveLinea(l.txt))}"
-            onclick="event.stopPropagation()" onchange="cambiarSalida(${Number(p.id)}, this.dataset.k, this.value)">${
-            bodVivas().map(b => `<option value="${b.id}"${String(b.id) === String(sel) ? ' selected' : ''}>${hesc(b.nombre)}</option>`).join('')}</select>
-        </div>`;
-      }).join('')}</div>`
+    : conSalida && bodAbiertas.has(String(p.id)) ? productosSalida(p)
     : `<div class="prod-ped${completo ? '' : ' una'}">${lineas.map(l => l.cant != null
         ? `<span><b>${Number(l.cant).toLocaleString('es-CL')}</b> × ${hesc(l.nombre)}</span>` : `<span>${hesc(l.nombre)}</span>`)
         .join(' · ')}</div>`;
@@ -3701,7 +3808,7 @@ function filaPed(p) {
          <span>${esRetiro(p) ? '🏢 Retira' : '📍'} ${suc ? `<b>${hesc(suc.nombre)}</b> · ` : ''}${hesc(dirTxt) || '<i>sin dirección</i>'}</span>
          ${rutTxt || !noEsVenta(p) ? `<span class="rut-f">🧾 RUT ${rutTxt ? `<b>${hesc(rutTxt)}</b>` : '<i>sin RUT</i>'}</span>` : ''}
        </div>`
-    : `<div class="sub-ped">${hesc(lugar)}${lugar ? ' · ' : ''}${p.rut ? 'RUT ' + hesc(p.rut) + ' · ' : ''}<span class="folio-chico">${hesc(p.folio || '#' + p.id)}</span></div>`;
+    : `<div class="sub-ped">${hesc(lugar)}${lugar ? ' · ' : ''}${p.rut && pedTab !== 'asignar' ? 'RUT ' + hesc(p.rut) + ' · ' : ''}<span class="folio-chico">${hesc(p.folio || '#' + p.id)}</span></div>`;
   const msgTxt = String(p.mensaje || '').trim();
   const msgHtml = (msgTxt && completo) ? `<div class="msg-ped">💬 ${hesc(msgTxt)}</div>` : '';
   // El documento desde la fila: escribir el número y Enter.
@@ -3742,12 +3849,12 @@ function filaPed(p) {
     desc = `<button class="btn-dev" onclick="reprogramarDevuelto(${p.id})">↩️ Reprogramar</button>` +
            `<button class="btn-dev rojo" onclick="abrirAnular(${p.id})">✕ Anular</button>`;
   }
-  const camionHtml = (ruta && pedTab !== 'despachar')
+  const camionHtml = (ruta && pedTab !== 'asignar')
     ? `<div class="camion-ped">🚚 ${nombreCamion(ruta.camion)}${ruta.chofer ? ' · ' + hesc(ruta.chofer) : ''}</div>` : '';
   // v79 · quién lo movió desde su link, mientras nadie lo haya cambiado después
   const marcaRep = marcaReparto(p);
   const repHtml = marcaRep ? `<div class="camion-ped rep">🛵 ${hesc(marcaRep.quien)} · ${hesc(cuandoMarca(marcaRep.en))}</div>` : '';
-  const marcasHtml = m.slice(0, 2).join('') + desc + (enFact || pedTab === 'despachar' ? repHtml : '');
+  const marcasHtml = m.slice(0, 2).join('') + desc + (enFact || pedTab === 'asignar' ? repHtml : '');
   const DEV_TXT = { 'no-salio': 'No salió', 'no-subio': 'No subió', 'no-entregado': 'No entregado' };
   const estadoHtml = esDev
     ? `<span class="dev-badge">↩️ ${DEV_TXT[p.devuelto_tipo] || 'Devuelto'}</span>${
@@ -3765,7 +3872,8 @@ function filaPed(p) {
       <b>${hesc(p.emp) || '(sin nombre)'}</b>${tipoTxt ? `<span class="tipo-ped">${hesc(tipoTxt)}</span>` : ''}
       ${sub}
       ${enFact ? bloqueFactCli(p) : ''}
-      ${prodHtml}${msgHtml}
+      ${prodHtml}${conSalida ? botonSale(p) : ''}${msgHtml}
+      ${pedTab === 'asignar' && marcasHtml ? `<div class="as-marcas">${marcasHtml}</div>` : ''}
       ${notaCelda(p)}
     </td>
     <td data-rot="Día">${diaHtml}</td>
@@ -3830,7 +3938,7 @@ function reprogramarDevuelto(id) {
   const falta = reingresoAprobado(p) ? [] : netoDevolver(p);
   document.getElementById('dev-titulo').textContent = 'Reprogramar · ' + (p.emp || '');
   document.getElementById('dev-info').innerHTML =
-    `<div class="alert ai" style="line-height:1.55">Vuelve a <b>${docTexto(p) ? 'Por despachar' : 'Por documentar'}</b>${docTexto(p) ? ' · ' + hesc(docTexto(p)) : ''},
+    `<div class="alert ai" style="line-height:1.55">Vuelve a <b>${docTexto(p) ? 'Por asignar' : 'Por documentar'}</b>${docTexto(p) ? ' · ' + hesc(docTexto(p)) : ''},
       sin camión, para armarlo en una ruta nueva.</div>` +
     (falta.length ? `<div class="alert an" style="line-height:1.55;margin-top:8px">📦 <b>Apruebas también el reingreso:</b><br>${textoReingreso(falta)}</div>` : '');
   document.getElementById('dev-fecha').value = '';
@@ -4071,7 +4179,7 @@ async function reactivarPedido(id) {
   if (!p) return;
   const fact = txtDoc(p.factura_num), nula = fact && conNC(p);
   const listo = noEsVenta(p) ? tieneGuia(p) : fact && !nula;
-  if (!confirm(`¿Reactivar el pedido de ${p.emp}?\n\nVuelve a «${listo ? 'Por despachar' : 'Por documentar'}», sin día ni camión.` +
+  if (!confirm(`¿Reactivar el pedido de ${p.emp}?\n\nVuelve a «${listo ? 'Por asignar' : 'Por documentar'}», sin día ni camión.` +
       (nula ? `\n\nLa factura N° ${fact} ya tiene nota de crédito, así que va a necesitar una nueva.` : ''))) return;
   const f = x => x ? x.split('-').reverse().join('-') : '';
   const rastro = `Anulado el ${f(diaAnulado(p))}: ${p.anulado_razon}${p.anulado_detalle ? ' (' + p.anulado_detalle + ')' : ''}. Reactivado el ${f(fechaHoyISO())}.` +
@@ -4085,7 +4193,7 @@ async function reactivarPedido(id) {
     await sbPatch(id, cambio);
     cerrarAnular();
     await cargar();
-    toast(`${p.emp} reactivado. Está en ${listo ? 'Por despachar' : 'Por documentar'}.`);
+    toast(`${p.emp} reactivado. Está en ${listo ? 'Por asignar' : 'Por documentar'}.`);
   } catch (e) { toastRojo('No se pudo reactivar: ' + e.message); }
 }
 
@@ -4210,14 +4318,14 @@ function deselTabla() {
 }
 
 function updateActionBar() {
-  // El panel del día dice cuántos hay marcados, así que se mueve con esto.
-  actualizarSelDia();
+  // v82 · en Por asignar y Asignados la barra es la de elegir día y chofer.
+  pintarBarraAsig();
   const bar = document.getElementById('action-bar');
-  if (checked.length > 0) {
+  if (checked.length > 0 && pedTab !== 'asignar' && pedTab !== 'asignados') {
     if (!bar.classList.contains('visible')) {
       const q = document.getElementById('ab-quien');
-      q.innerHTML = '<option value="">— Quién entrega —</option><option value="propio">🚚 Nosotros</option>' + opQuien();
-      q.hidden = !otrosRepartos().length;
+      q.innerHTML = '<option value="">— Chofer —</option>' + choferes().map(r => `<option value="${Number(r.id)}">${hesc(r.encargado)}</option>`).join('');
+      q.hidden = !choferes().length;
     }
     bar.classList.add('visible');
     document.getElementById('ab-count').textContent =
@@ -4237,7 +4345,7 @@ async function aplicarMasivo() {
   const nuevoTurno  = document.getElementById('ab-turno').value;
   const nuevoQuien  = document.getElementById('ab-quien').value;
   if (!nuevoEstado && !nuevaFecha && !nuevoTurno && !nuevoQuien) {
-    alert('Elige un estado, una fecha de entrega, un turno o quién entrega para aplicar.');
+    alert('Elige un estado, una fecha de entrega, un turno o un chofer para aplicar.');
     return;
   }
   if (!checked.length) return;
@@ -4259,38 +4367,44 @@ async function aplicarMasivo() {
         sinPapel.slice(0, 8).map(p => '· ' + p.emp).join('\n') + '\n\n¿Cambiarlos igual?')) return;
   }
 
-  // v80 · a otra persona se le pasa lo que no va en un camión nuestro. Lo
-  // interno (traslados, producción, mermas) no lo reparte nadie más.
-  const quienId = !nuevoQuien || nuevoQuien === 'propio' ? null : Number(nuevoQuien);
-  if (quienId && elegidos.some(p => !tieneReparto(p)))
-    return alert('Hay traslados, producción o mermas entre los marcados: esos los movemos nosotros. Desmárcalos y vuelve a aplicar.');
-  const enCamion = quienId ? elegidos.filter(p => p.ruta_id) : [];
-  if (enCamion.length && !confirm(`${enCamion.length} de los marcados va en un camión nuestro:\n` +
-      enCamion.slice(0, 8).map(p => '· ' + p.emp).join('\n') + '\n\n¿Sacarlos del camión y pasárselos a ' + nombreReparto(quienId) + '?')) return;
-  const filaDe = id => !nuevoQuien ? fila
-    : { ...fila, ...cambioQuien(elegidos.find(p => String(p.id) === String(id)) || {}, quienId) };
+  // v82 · el chofer y el día van juntos: si sale en camión, el pedido entra a
+  // la ruta de ese camión ese día.
+  const chofer = nuevoQuien ? choferObj(nuevoQuien) : null;
+  if (chofer && elegidos.some(p => !puedeLlevar(p, chofer)))
+    return alert(`Hay traslados, producción o mermas entre los marcados y ${chofer.nombre} no los lleva: van con un chofer nuestro. Desmárcalos y vuelve a aplicar.`);
+  const filaDe = async p => {
+    const est = nuevoEstado || p.estado;
+    if (!nuevoQuien && !(nuevaFecha && !yaSalio(est))) return fila;
+    const ch = chofer || choferActual(p);
+    return { ...fila, ...await destinoDe(p, nuevaFecha || diaDe(p), ch, chofer ? undefined : ch ? ch.camion : undefined) };
+  };
 
   const btn = document.getElementById('ab-btn');
   btn.innerHTML = '<span class="sp"></span>'; btn.disabled = true;
 
   // Se informa cuántos alcanzaron a cambiar: antes, si uno fallaba, el aviso
   // era genérico y no se sabía en qué estado quedó la tanda.
-  const checkedAntes = checked.map(String);
-  const cambiaQuien = p => !!nuevoQuien && (quienTiene(p) || null) !== quienId;
-  const r = await Promise.allSettled(checked.map(id => sbPatch(id, filaDe(id))));
+  const checkedAntes = checked.map(String), filas = new Map(), viejas = new Set();
+  // De a uno: si el primero crea la ruta del día, los demás la usan.
+  try {
+    for (const p of elegidos) { const x = await filaDe(p); filas.set(String(p.id), x); if ('ruta_id' in x && p.ruta_id) viejas.add(Number(p.ruta_id)); }
+  } catch (e) { btn.innerHTML = 'Aplicar'; btn.disabled = false; return toastRojo('No se pudo preparar la ruta: ' + faltaV82(e)); }
+  const cambiaBodega = p => idBod(p) !== idBod({ ...p, ...filas.get(String(p.id)) });
+  const r = await Promise.allSettled(checked.map(id => sbPatch(id, filas.get(String(id)) || fila)));
   const malos = r.filter(x => x.status === 'rejected').length;
   // v81 · el stock sigue al estado: sale al pasar a En ruta o Entregado y
   // vuelve si se devuelve a una etapa anterior. Los que no se pueden (un
   // producto que no calza, falta la factura) quedan con su botón 📦.
   await cargar();
+  await limpiarRutas(viejas);
   let avisoBod = '';
   const mueven = elegidos.filter(p => (r[checkedAntes.indexOf(String(p.id))] || {}).status === 'fulfilled' &&
-    !nadaQueDescontar(p) && (nuevoEstado ? yaSalio(nuevoEstado) || yaSalio(p.estado) : cambiaQuien(p) && yaSalio(p.estado)));
+    !nadaQueDescontar(p) && (nuevoEstado ? yaSalio(nuevoEstado) || yaSalio(p.estado) : cambiaBodega(p) && yaSalio(p.estado)));
   if (mueven.length) {
     let salen = 0, vuelven = 0; const pendientes = [];
     for (const p of mueven) {
       try {
-        const d = await stockPedido(p, cambiaQuien(p) ? { rehacer: true } : {});
+        const d = await stockPedido(p, cambiaBodega(p) ? { rehacer: true } : {});
         if (!d.ok) pendientes.push(`${p.emp} (${d.motivo})`);
         else if (d.hechas) salen++; else if (d.vueltas) vuelven++;
       } catch (e) { pendientes.push(`${p.emp} (${e.message})`); }
@@ -4494,7 +4608,7 @@ function bodDe(p) {
 const bodPropuesta = (pid, p) => bodDe(p) || bodMejor(pid);
 
 // v73 · la bodega de cada producto del pedido se decide ANTES de subir el
-// camión, en «Por despachar». Se guarda en el pedido, columna
+// camión, en «Por asignar» o «Asignados». Se guarda en el pedido, columna
 // `salida_bodegas`: { "balde acai nativo (3,6 l)": 1 }. Lo que no aparece
 // ahí sale de la bodega del camión. La llave es la línea sin la cantidad.
 const claveLinea = txt => normTxt(String(txt || '').replace(/\s*\[muestra\]\s*$/i, '')
@@ -4674,7 +4788,7 @@ function bodPreparar(p) {
     if (!prod) prod = bodVigentes().find(calza(alias));
 
     if (!prod || cant === null || !(cant > 0)) { fuera.push(it); return; }
-    // La que quedó definida en «Por despachar»; si no, la propuesta.
+    // La que quedó definida antes de salir; si no, la propuesta.
     const b = bodPropuesta(prod.id, p);
     const elegida = bodegaSalidaDe(p, it);
     lineas.push({ producto_id: prod.id, bodega_id: elegida || (b ? b.id : ''), cantidad: cant,
@@ -5670,13 +5784,13 @@ function abrir(id) {
   document.getElementById('mfact').value     = p.factura_num   || '';
   document.getElementById('mguia').value     = p.guia_num      || '';
   document.getElementById('msinguia').checked = !!p.sin_guia;
-  document.getElementById('mquien-box').hidden = !tieneReparto(p) || !otrosRepartos().length;
-  document.getElementById('mquien').innerHTML = `<option value="">🚚 Nosotros</option>${opQuien(quienTiene(p))}`;
+  document.getElementById('mquien-box').hidden = ret || !repartosOK;
+  pintarChoferFicha(null, p);
   document.getElementById('mfecha').value    = p.fecha         || '';
   document.getElementById('mcontacto').value = p.contacto      || '';
   document.getElementById('mtel').value      = p.telefono      || '';
   setTimeout(pintarDespachoModal, 0);
-  document.getElementById('mfentrega-dia').value  = diaEntrega(p);
+  document.getElementById('mfentrega-dia').value  = diaDe(p);
   document.getElementById('mfentrega-hora').value = horaEntrega(p);
   // Si había algo escrito que no es una fecha —"la próxima semana"—, se
   // muestra tal cual. Después de la migración eso vive en el respaldo
@@ -5912,9 +6026,9 @@ function pintarSeguimientoModal(p) {
   if (p.devuelto_tipo) partes.push(`<span class="mal">↩️ ${hesc(p.devuelto_motivo || 'Devuelto')}</span>`);
   // v79 · por dónde entró y quién lo reparte
   if (p.link_nombre) partes.push(`🔗 Entró por ${hesc(origenLink(p))}`);
-  const rp = repartoDe(p), mr = marcaReparto(p);
+  const rp = p.ruta_id ? null : repartoDe(p), mr = marcaReparto(p);
   if (mr) partes.push(`🛵 Lo marcó ${hesc(mr.quien)} ${hesc(cuandoMarca(mr.en))}`);
-  else if (rp) partes.push(`🛵 Lo reparte ${hesc(rp.encargado)}`);
+  else if (rp) partes.push(`🛵 Lo lleva ${hesc(rp.encargado)}`);
   const cr = String(p.created_at || '').slice(0, 10);
   if (cr) partes.push('Creado el ' + cr.split('-').reverse().join('-'));
   document.getElementById('mp-seg').innerHTML = partes.join(' · ');
@@ -5962,7 +6076,7 @@ async function documentarFila(id, inp) {
     await sbPatch(id, cambio);
     Object.assign(p, cambio);
     render();
-    toast(`${p.emp}: ${guia ? 'guía' : 'factura'} N° ${n}. ` + (p.estado === 'entregado' ? 'Pasó a Entregados.' : 'Pasó a Por despachar.'));
+    toast(`${p.emp}: ${guia ? 'guía' : 'factura'} N° ${n}. ` + (p.estado === 'entregado' ? 'Pasó a Entregados.' : dondeQueda(p)));
     // Ya se había entregado sin factura: con la factura queda entregado y se
     // descuenta la bodega sola.
     if (yaSalio(p.estado)) { await stockPedidoYAvisar(p); render(); }
@@ -5980,7 +6094,7 @@ async function noLlevaGuia(id) {
     await sbPatch(id, { sin_guia: true });
     p.sin_guia = true;
     render();
-    toast(`${p.emp}: no lleva guía. Pasó a Por despachar.`);
+    toast(`${p.emp}: no lleva guía. ${dondeQueda(p)}`);
   } catch (e) { toastRojo('No se pudo guardar: ' + e.message); }
 }
 
@@ -6008,7 +6122,7 @@ function cerrar() {
 function marcarAbierto(id) {
   pedAbierto = id;
   document.body.classList.toggle('panel-abierto', id != null);
-  document.querySelectorAll('#tbody tr.fila-ped').forEach(tr =>
+  document.querySelectorAll('#tbody tr.fila-ped, #vista-chofer .cl').forEach(tr =>
     tr.classList.toggle('abierto', id != null && tr.dataset.id === String(id)));
 }
 
@@ -6087,15 +6201,18 @@ async function guardar() {
     row.razon = '';
   }
 
-  // v80 · quién entrega, elegido a mano.
-  if (tieneReparto(row) && otrosRepartos().length) {
-    const q = Number(document.getElementById('mquien').value) || null;
-    if (q !== quienTiene(orig)) {
-      if (q && orig.ruta_id && !confirm(`Va en un camión nuestro.\n\n¿Sacarlo del camión y pasárselo a ${nombreReparto(q)}?`)) {
-        btn.innerHTML = 'Guardar'; btn.disabled = false; return;
-      }
-      Object.assign(row, cambioQuien(orig, q));
-    }
+  // v82 · el día y el chofer deciden en qué ruta va.
+  const mq = document.getElementById('mquien'), cambiaCh = mq.value !== mq.dataset.antes, viejas = new Set();
+  const chN = mq.value === 'actual' ? choferActual(orig) : mq.value ? choferObj(mq.value) : null;
+  if (cambiaCh && chN && !puedeLlevar(row, chN)) {
+    btn.innerHTML = 'Guardar'; btn.disabled = false;
+    return toastRojo(`${chN.nombre} no lleva traslados, producción ni mermas: elige un chofer nuestro.`);
+  }
+  if (esRetiro(row) ? orig.ruta_id : cambiaCh || (row.fecha_entrega || '') !== diaDe(orig) && !yaSalio(row.estado)) {
+    try {
+      Object.assign(row, await destinoDe({ ...orig, entrega: row.entrega }, row.fecha_entrega || '', chN, cambiaCh || !chN ? undefined : chN.camion));
+      if ('ruta_id' in row && orig.ruta_id) viejas.add(Number(orig.ruta_id));
+    } catch (e) { btn.innerHTML = 'Guardar'; btn.disabled = false; return toastRojo('No se pudo preparar la ruta: ' + faltaV82(e)); }
   }
 
   // v79 · nada sale sin documento. Se avisa y no se bloquea: si el camión ya
@@ -6111,12 +6228,13 @@ async function guardar() {
     await sbPatch(eid, row);
     await cargar();
     cerrar();
+    await limpiarRutas(viejas);
     // v81 · el stock sigue al estado. Con lo que se acaba de guardar, no con lo
     // que trajo la recarga.
     const pe = pedidos.find(x => String(x.id) === String(orig.id));
     const queda = { ...pe, ...row };
     const docNuevo = docMov(queda) !== docMov(orig);
-    const otraBodega = 'reparto_id' in row && row.reparto_id !== (orig.reparto_id == null ? null : orig.reparto_id);
+    const otraBodega = idBod(orig) !== idBod(queda);
     if (pe && !nadaQueDescontar(queda)) {
       if (yaSalio(ahora) && yaDescargo && otraBodega) await stockPedidoYAvisar(queda, { rehacer: true });
       else if (yaSalio(ahora) && yaDescargo && cambioProductos) await ajustarBodegaYAvisar(queda);
@@ -6171,7 +6289,7 @@ function bodegasDePedido(p) {
 }
 function quienEntregoPed(p) {
   if (!p.ruta_id && yaEntregado(p.estado) && marcaReparto(p)) return marcaReparto(p).quien;   // v79
-  if (quienTiene(p)) return nombreReparto(quienTiene(p));                                      // v80
+  if (!p.ruta_id && quienTiene(p)) return nombreReparto(quienTiene(p));                        // v80
   if (esRetiro(p)) return 'Retiro en oficina';
   const r = p.ruta_id ? rutasPorId.get(String(p.ruta_id)) : null;
   return r ? nombreCamion(r.camion) + (r.chofer ? ' · ' + r.chofer : '') : '';
@@ -6317,53 +6435,10 @@ function pintarPanelDia(lista) {
       ${yaEnRuta ? `<span class="pd-ok">${yaEnRuta} ya en una ruta</span>` : ''}
     </div>
 
-    ${choferesDelDia()}
-
     <div class="pd-acc">
-      <span class="pd-hint" id="pd-sel">Marca pedidos de la lista para asignarlos</span>
-      <button class="btn bmora bsm" onclick="asignarDiaCamion('camion-1')">🚚 A Camión 1</button>
-      <button class="btn bmora bsm" onclick="asignarDiaCamion('camion-2')">🚚 A Camión 2</button>
-      <button class="btn bol bsm" onclick="sacarDeCamion()">✕ Sacar del camión</button>
       <button class="btn bam2 bsm" onclick="promptDelDia()">✨ Prompt de ruta</button>
     </div>
   </div>`;
-
-  actualizarSelDia();
-}
-
-// El chofer de cada camión de ese día, editable ahí mismo.
-//
-// Antes asignar a un camión avisaba "falta ponerle chofer" y no había dónde
-// ponérselo: había que ir a la pestaña Ruta, elegir el día otra vez y buscar
-// el camión. Un aviso que no dice dónde arreglarlo es solo ruido.
-function choferesDelDia() {
-  const del = [...rutasPorId.values()].filter(r => String(r.fecha).slice(0, 10) === filtroDia);
-  if (!del.length) return '';
-  return `<div class="pd-choferes">${del.sort((a, b) => a.camion.localeCompare(b.camion))
-    .map(r => `<label>🚚 ${nombreCamion(r.camion)}
-      <input type="text" value="${hesc(r.chofer || '')}" placeholder="¿Quién maneja?"
-        onchange="guardarChoferDia(${r.id}, this.value)"
-        class="${r.chofer ? '' : 'pd-falta'}"></label>`).join('')}</div>`;
-}
-
-async function guardarChoferDia(id, v) {
-  try {
-    await sbSend(`bod_rutas?id=eq.${id}`, 'PATCH', { chofer: v.trim() });
-    await cargarRutasRecientes();
-    render();
-    toast('Chofer guardado');
-  } catch (e) { toastRojo('No se pudo guardar el chofer: ' + e.message); }
-}
-
-// Cuántos hay marcados, dicho en el panel. Sin esto hay que mirar la barra
-// flotante de abajo para saber si la acción va a hacer algo.
-function actualizarSelDia() {
-  const e = document.getElementById('pd-sel');
-  if (!e) return;
-  e.textContent = checked.length
-    ? `${checked.length} marcado(s) · listos para asignar`
-    : 'Marca pedidos de la lista para asignarlos';
-  e.className = 'pd-hint' + (checked.length ? ' pd-listo' : '');
 }
 
 async function guardarNotaDia() {
@@ -6371,110 +6446,20 @@ async function guardarNotaDia() {
   await escribirNotaDia(filtroDia, v);
 }
 
-// Asigna lo marcado al camión de ese día, creando la ruta si no existe.
-//
-// Esto es lo que antes obligaba a cambiar de pestaña: ahí había que elegir
-// día y camión de nuevo, crear la ruta a mano y volver a marcar los pedidos.
-async function asignarDiaCamion(camion) {
-  if (!filtroDia) return;
-  if (!checked.length)
-    return toastRojo('Marca primero los pedidos que van en ese camión.');
-
-  // Un pedido sin factura ni guía llega a la ruta del bodeguero y él NO puede
-  // cargarlo. Se puede hacer igual —a veces el documento se emite en el
-  // camino—, pero que sea a sabiendas.
-  const sinFact = checked.map(id => pedidos.find(p => String(p.id) === String(id)))
-                         .filter(p => p && faltaDocumento(p));
-  if (sinFact.length && !confirm(
-      `${sinFact.length} de los marcados todavía no tiene factura o guía.\n\n` +
-      'El bodeguero los va a ver en su ruta, pero no los va a poder cargar ' +
-      'hasta que tengan su documento.\n\n¿Asignarlos igual?')) return;
-
-  // La ruta nueva sale de la bodega del camión.
-  const bodDef = bodCamion() || bodBodegas.find(b => b.activa);
-
-  try {
-    // ¿Ya hay ruta para ese día y camión? Si no, se crea.
-    let rs = [];
-    try {
-      rs = await sbPagina('bod_rutas',
-        `select=*&fecha=eq.${encodeURIComponent(filtroDia)}&camion=eq.${camion}`);
-    } catch (e) {
-      return toastRojo('No se pudo leer las rutas: ' + e.message);
-    }
-    let ruta = rs[0];
-    if (!ruta) {
-      const r = await sbSend('bod_rutas', 'POST', {
-        fecha: filtroDia, camion,
-        bodega_id: bodDef ? bodDef.id : null
-      });
-      try { const d = await r.json(); ruta = Array.isArray(d) ? d[0] : d; } catch (_) {}
-      if (!ruta || !ruta.id) return toastRojo('No se pudo crear la ruta del día.');
-    }
-
-    let bien = 0; const mal = [];
-    // Cuántos ya estaban en OTRO camión: asignar también mueve, y antes no se
-    // decía, así que parecía que no se podía cambiar un pedido de camión.
-    const movidos = checked.filter(id => {
-      const p = pedidos.find(x => String(x.id) === String(id));
-      return p && p.ruta_id && String(p.ruta_id) !== String(ruta.id);
-    }).length;
-    for (const id of checked) {
-      try { await sbPatch(id, { ruta_id: ruta.id }); bien++; }
-      catch (e) { mal.push(id); }
-    }
-    checked = [];
-    await cargarRutasRecientes();
-    await cargar();
-    await cargarRutas();
-    toast(`${bien} pedido(s) al ${nombreCamion(camion)}` +
-      (movidos ? ` (${movidos} venía(n) del otro camión)` : '') +
-      (ruta.chofer ? ' · ' + ruta.chofer : ' · ponle el chofer en el panel') +
-      (mal.length ? ` · ${mal.length} fallaron` : ''));
-  } catch (e) {
-    toastRojo('No se pudo asignar: ' + e.message);
-  }
-}
-
-// Saca lo marcado de su camión: vuelve a quedar sin asignar.
-//
-// No existía: una vez asignado, un pedido no se podía sacar de un camión.
-//
-// Si alguno ya se cargó, se avisa antes: el stock ya salió de bodega, y
-// sacarlo del camión deja el producto afuera sin ruta que lo explique. La
-// oficina puede hacerlo igual —a veces un pedido se baja del camión—, pero
-// que sea a sabiendas.
-async function sacarDeCamion() {
-  if (!checked.length) return toastRojo('Marca los pedidos que quieres sacar del camión.');
-  const marcados = checked.map(id => pedidos.find(p => String(p.id) === String(id))).filter(Boolean);
-  const conRuta = marcados.filter(p => p.ruta_id);
-  if (!conRuta.length) return toastRojo('Ninguno de los marcados está en un camión.');
-  const cargados = conRuta.filter(p => p.estado === 'en-ruta');
-  if (cargados.length && !confirm(
-      `${cargados.length} de los marcados ya se cargó: el stock ya salió de bodega.\n\n` +
-      'Si al final no sale, cámbiale también el estado: al volver a Facturado, el stock vuelve a la bodega.\n\n¿Sacarlos igual?')) return;
-
-  let bien = 0, mal = 0;
-  for (const p of conRuta) {
-    try { await sbPatch(p.id, { ruta_id: null }); bien++; } catch (_) { mal++; }
-  }
-  checked = [];
-  await cargarRutasRecientes();
-  await cargar();
-  toast(`${bien} pedido(s) fuera del camión` + (mal ? ` · ${mal} fallaron` : ''));
-}
-
 // El prompt de ruta, pero del día que se está mirando: toma los pedidos
 // filtrados y no exige volver a marcarlos uno por uno.
 function promptDelDia() {
   if (!filtroDia) return;
-  const dia = filtradosTodos().filter(p => !esRetiro(p) && !quienTiene(p));
+  const dia = filtradosTodos().filter(p => !esRetiro(p) && !esAjeno(p));
   if (!dia.length) return toastRojo('Ese día no tiene despachos que rutear.');
+  promptDe(dia.map(p => p.id), filtroDia);
+}
+function promptDe(ids, dia) {
   // El día se pone ANTES de cambiar de pestaña: al abrirse, la lista se arma
   // para ese día y la selección no se pierde.
   const d = document.getElementById('ruta-dia');
-  if (d) d.value = filtroDia;
-  selRuta = dia.map(p => p.id);
+  if (d) d.value = dia || hoyISO();
+  selRuta = ids.slice();
   goTab('rutas');
   // Se espera a que la pestaña termine de dibujarse antes de generar.
   setTimeout(() => {
@@ -6514,13 +6499,18 @@ function semanaMover(a) {
 async function cargarAgenda() {
   const l = lunesDe(semanaOffset);
   const f = new Date(l); f.setDate(f.getDate() + 6);
+  // v82 · y siempre los próximos siete días, que son los que ofrece Por asignar.
+  const h = new Date(); h.setHours(0, 0, 0, 0);
+  const h7 = new Date(h); h7.setDate(h7.getDate() + 7);
+  if (h < l) l.setTime(h.getTime());
+  if (h7 > f) f.setTime(h7.getTime());
   try {
     // La llave de `agenda_dias` es la fecha, no un `id`.
     agenda = await sbPagina('agenda_dias',
       `select=*&fecha=gte.${aISO(l)}&fecha=lte.${aISO(f)}&order=fecha.asc`, x => x.fecha);
     agendaOK = true;
   } catch (e) { agenda = []; agendaOK = false; }
-  pintarAgenda();
+  pintarAgenda(); pintarAsig();
 }
 
 function pintarAgenda() {
@@ -6539,7 +6529,7 @@ function pintarAgenda() {
     const d = new Date(l); d.setDate(d.getDate() + i);
     const iso = aISO(d);
     const nota = (agenda.find(x => String(x.fecha).slice(0, 10) === iso) || {}).nota || '';
-    const cuantos = pedidos.filter(p => diaEntrega(p) === iso).length;
+    const cuantos = pedidos.filter(p => diaDe(p) === iso).length;
     // Apretar el día FILTRA la lista; el lápiz edita la nota.
     //
     // Antes el día entero abría la nota, y no había forma de ver los pedidos
@@ -6630,11 +6620,11 @@ let rutas = [], rutasOK = false;
 // saber a qué camión va CUALQUIER pedido, sea del día que sea.
 let rutasPorId = new Map();
 async function cargarRutasRecientes() {
-  const d = new Date(); d.setDate(d.getDate() - 14);
+  const d = new Date(); d.setDate(d.getDate() - 30);
   try {
     const r = await sbPagina('bod_rutas', `select=*&fecha=gte.${aISO(d)}`);
     rutasPorId = new Map(r.map(x => [String(x.id), x]));
-  } catch (_) { rutasPorId = new Map(); }
+  } catch (_) { /* sin conexión: queda lo que ya se había leído */ }
 }
 const nombreCamion = c => c === 'camion-2' ? 'Camión 2' : 'Camión 1';
 
@@ -6881,10 +6871,10 @@ function renderChecksRuta() {
   const dia = (document.getElementById('ruta-dia') || {}).value || '';
   const conSinDia = !!(document.getElementById('ruta-sindia') || {}).checked;
   const entregado = p => p.estado === 'entregado' || p.estado === 'entregado-sin-facturar';
-  const delDia = dia ? pedidos.filter(p => !p.devuelto_tipo && !entregado(p) && diaEntrega(p) === dia) : [];
+  const delDia = dia ? pedidos.filter(p => !p.devuelto_tipo && !entregado(p) && diaDe(p) === dia) : [];
   // Los sin día solo si se piden: tienen su documento y nadie los programó.
-  const sinDia = conSinDia ? pedidos.filter(p => !p.devuelto_tipo && !diaEntrega(p) &&
-    tabDe(p) === 'despachar') : [];
+  const sinDia = conSinDia ? pedidos.filter(p => !p.devuelto_tipo && !diaDe(p) &&
+    tabDe(p) === 'asignar') : [];
   const todos = [...delDia, ...sinDia];
   const f = todos.filter(p => !esRetiro(p));
   const nret = todos.length - f.length;
@@ -6909,7 +6899,7 @@ function renderChecksRuta() {
     return;
   }
   // v79 · lo que entrega otra persona se ve, pero aparte.
-  const ajenos = f.filter(p => !p.ruta_id && repartoDe(p));
+  const ajenos = f.filter(esAjeno);
   ajenos.forEach(p => f.splice(f.indexOf(p), 1));
   const salieron = f.filter(p => p.estado === 'en-ruta');
   const listos   = f.filter(p => p.estado !== 'en-ruta' && !faltaDocumento(p));
@@ -6920,7 +6910,7 @@ function renderChecksRuta() {
     ${lista.map(tarjetaCheckRuta).join('')}` : '';
   el.innerHTML =
     grupo('🚚 Ya salió en el camión', salieron, '') +
-    grupo('📦 Por despachar', listos, '') +
+    grupo('📦 Listos para salir', listos, '') +
     grupo('🧾 Sin documento todavía', sinFact, '· no sale hasta tener su factura o guía') +
     grupo('🛵 Los entrega otra persona', ajenos, '· ' + [...new Set(ajenos.map(p => hesc(repartoDe(p).encargado)))].join(', '));
 }
@@ -9297,9 +9287,10 @@ const ptOcultarAjenos = () => ptEnBloque(s => !s.enBodega, 'oculto',
 //    reparto          quién ENTREGA. Lo abre quien reparte, con un link
 //                     privado, y ve los pedidos que le asignaron.
 //
-//  v80 · quién entrega se elige a mano, pedido por pedido (`reparto_id`).
-//  Vacío: nosotros. La zona quedó solo para armar las rutas, y por dónde entró
-//  un pedido no decide quién lo lleva.
+//  v80 · quién entrega se elige a mano, pedido por pedido (`reparto_id`). La
+//  zona quedó solo para armar las rutas, y por dónde entró un pedido no decide
+//  quién lo lleva.
+//  v82 · todos son choferes de una misma lista. Ver «CHOFERES».
 //
 //  Viven en `portal_links` y `repartos`. Sin esas tablas (SQL de la v79 sin
 //  correr) el panel funciona igual, sin estas dos secciones.
@@ -9326,16 +9317,9 @@ const origenLink = p => p.link_nombre + (p.vendedora ? ' · ' + p.vendedora : ''
 // los camiones de Nativo (`propio`) se arma por día y camión, como siempre.
 const repartoDe = p => (p && p.reparto_id != null &&
   repartos.find(r => r.activo !== false && !r.propio && String(r.id) === String(p.reparto_id))) || null;
-const otrosRepartos = () => repartos.filter(r => r.activo !== false && !r.propio);
 const nombreReparto = id => (repartos.find(r => String(r.id) === String(id)) || { encargado: 'esa persona' }).encargado;
 // Lo interno (traslados, producción, mermas) siempre lo movemos nosotros.
 const tieneReparto = p => !['merma', 'produccion', 'traslado'].includes(tipoDe(p));
-// Quién lo lleva hoy: el id de la persona, o null si somos nosotros. Si va en
-// un camión nuestro, manda el camión.
-const quienTiene = p => { const r = p && !p.ruta_id ? repartoDe(p) : null; return r ? Number(r.id) : null; };
-const opQuien = sel => otrosRepartos().map(r => `<option value="${Number(r.id)}"${Number(r.id) === sel ? ' selected' : ''}>🛵 ${hesc(r.encargado)}</option>`).join('');
-// Pasárselo a otra persona lo saca de nuestro camión.
-const cambioQuien = (p, id) => ({ reparto_id: id, ...(id && p.ruta_id ? { ruta_id: null, carga: null, cargado_en: null } : {}) });
 function marcaReparto(p) {
   const m = p && p.reparto_marca;
   return m && typeof m === 'object' && m.quien && m.estado === p.estado ? m : null;
@@ -9347,52 +9331,26 @@ function cuandoMarca(iso) {
 }
 
 // ── en la lista de pedidos ──
-function gruposReparto(lista) {
-  return repartos.map(r => ({ r, items: lista.filter(p => !p.ruta_id && repartoDe(p) === r) })).filter(x => x.items.length)
-    .map(({ r, items }) => ({ t: `Reparto de ${r.encargado}`, ico: '🛵', der: 'Lo marca desde su link',
-      items: items.sort((a, b) => (b.prioritario ? 1 : 0) - (a.prioritario ? 1 : 0) || String(a.created_at || '').localeCompare(String(b.created_at || ''))) }));
-}
 function pasaReparto(p) {
   if (!pedReparto) return true;
-  const r = repartoDe(p);
-  return pedReparto === 'propio' ? !r : !!r && String(r.id) === pedReparto;
+  const c = choferDe(p);
+  return pedReparto === 'sin' ? !c : !!c && String(c.id) === pedReparto;
 }
 function selRepartoHtml() {
-  const otros = repartos.filter(r => r.activo !== false && !r.propio);
-  if (!otros.length) return '';
+  if (!choferes().length) return '';
   const o = (v, t) => `<option value="${hesc(v)}"${pedReparto === v ? ' selected' : ''}>${hesc(t)}</option>`;
-  return `<select class="chip-sel${pedReparto ? ' on' : ''}" aria-label="Quién entrega" onchange="pedReparto=this.value;render()">
-    ${o('', '🛵 Entrega: todos')}${o('propio', 'Entrega: nosotros')}${otros.map(r => o(String(r.id), 'Entrega: ' + r.encargado)).join('')}</select>`;
+  return `<select class="chip-sel${pedReparto ? ' on' : ''}" aria-label="Chofer" onchange="pedReparto=this.value;render()">
+    ${o('', '🛵 Chofer: todos')}${o('sin', 'Sin chofer')}${choferes().map(r => o(String(r.id), r.encargado)).join('')}</select>`;
 }
 
-// El selector de cada fila: en Por documentar y Por despachar.
+// Quién lo lleva, en la fila. En Por documentar se puede ir eligiendo.
 function quienHtml(p) {
-  if (!tieneReparto(p) || p.devuelto_tipo) return '';
-  const q = quienTiene(p);
-  if (pedTab !== 'facturar' && pedTab !== 'despachar') {
-    return pedTab === 'entregados' && q && !marcaReparto(p) ? `<div class="camion-ped rep">🛵 ${hesc(nombreReparto(q))}</div>` : '';
-  }
-  if (!otrosRepartos().length) return '';
-  return `<select class="quien-ent${q ? ' otro' : ''}" aria-label="Quién entrega ${hesc(p.emp)}" onclick="event.stopPropagation()" onchange="ponerQuien(${Number(p.id)}, this)">
-    <option value="">🚚 Nosotros</option>${opQuien(q)}</select>`;
-}
-async function ponerQuien(id, sel) {
-  const p = pedidos.find(x => String(x.id) === String(id));
-  if (!p) return;
-  const q = Number(sel.value) || null, antes = quienTiene(p);
-  if (q && p.ruta_id && !confirm(`${p.emp} va en un camión nuestro.\n\n¿Sacarlo del camión y pasárselo a ${nombreReparto(q)}?`)) { sel.value = antes || ''; return; }
-  sel.disabled = true;
-  const cambio = cambioQuien(p, q);
-  try {
-    await sbPatch(id, cambio);
-    Object.assign(p, cambio);
-    toast(`${p.emp}: ${q ? 'lo entrega ' + nombreReparto(q) + '. Ya lo ve en su link' : 'lo entregamos nosotros'}`);
-    if (yaSalio(p.estado) && bodPedidosConMov.has(String(p.id))) await stockPedidoYAvisar(p, { rehacer: true });
-    render();
-  } catch (e) {
-    sel.disabled = false; sel.value = antes || '';
-    toastRojo(/reparto_id/.test(e.message) ? 'Falta correr sql/v80-quien-entrega.sql en Supabase.' : 'No se pudo cambiar quién entrega: ' + e.message);
-  }
+  if (p.devuelto_tipo || esRetiro(p)) return '';
+  const c = choferDe(p);
+  if (pedTab !== 'facturar')
+    return pedTab === 'entregados' && c && !p.ruta_id && !marcaReparto(p) ? `<div class="camion-ped rep">🛵 ${hesc(c.nombre)}</div>` : '';
+  if (!repartosOK) return '';
+  return `<select class="quien-ent${c ? ' otro' : ''}" aria-label="Chofer de ${hesc(p.emp)}" onclick="event.stopPropagation()" onchange="ponerChofer(${Number(p.id)}, this)">${opChofer(p)}</select>`;
 }
 
 async function ponerZona(id, sel) {
@@ -9417,7 +9375,7 @@ function pintarAvisoRepartos() {
   if (!caja) return;
   const l = porDescontarRep();
   caja.innerHTML = l.length ? `<div class="alert an" style="line-height:1.6;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
-      <span style="flex:1">🛵 <b>${l.length === 1 ? 'Un pedido' : l.length + ' pedidos'} que movieron los repartos</b> no ${l.length === 1 ? 'pudo' : 'pudieron'} descontar bodega:
+      <span style="flex:1">🛵 <b>${l.length === 1 ? 'Un pedido' : l.length + ' pedidos'} que movieron los choferes</b> no ${l.length === 1 ? 'pudo' : 'pudieron'} descontar bodega:
         ${hesc(l.slice(0, 5).map(p => p.emp).join(', '))}${l.length > 5 ? ' y ' + (l.length - 5) + ' más' : ''}.</span>
       <button class="btn bam2 bsm" id="b-desc-rep" onclick="descontarRepartos()">📦 Descontar bodega</button></div>` : '';
 }
@@ -9435,6 +9393,507 @@ async function descontarRepartos() {
   render();
   if (hechos) toast(`Bodega descontada en ${hechos} pedido${hechos === 1 ? '' : 's'}`);
   if (malos.length) avisoLargo(`⚠️ Sin descontar: ${malos.join(', ')}. Hazlo con 📦 Descargar bodega en su fila.`);
+}
+
+// ══════════════════════════════════════════
+//  CHOFERES, POR ASIGNAR Y ASIGNADOS (v82)
+//
+//  Un pedido con documento queda «Por asignar» hasta que tiene día Y chofer.
+//  Con los dos pasa a «Asignados».
+//
+//  Chofer es cualquiera que lleve pedidos, y todos están en una sola lista
+//  (`repartos`):
+//    · el que sale en un camión: el pedido entra a la ruta de ese camión ese
+//      día (`bod_rutas`), que es lo que ve bodega. El chofer va en la ruta, no
+//      en el pedido: si bodega cambia el pedido de camión, cambia de chofer.
+//    · el que va en su propio vehículo o tiene su bodega (Gabriela, Jessie,
+//      Toño): va en el pedido (`reparto_id`).
+//
+//  Un retiro en oficina no lleva chofer: solo necesita el día.
+// ══════════════════════════════════════════
+// Primero los que salen de nuestra bodega.
+const choferes = () => repartos.filter(r => r.activo !== false && !r.propio).sort((a, b) =>
+  (a.bodega_id ? 1 : 0) - (b.bodega_id ? 1 : 0) || (a.camion || '9').localeCompare(b.camion || '9') || Number(a.id) - Number(b.id));
+const choferPorId = id => repartos.find(r => String(r.id) === String(id)) || null;
+const nombreSimple = t => sinTilde(normTxt(t));
+const rutaDe = p => (p && p.ruta_id && rutasPorId.get(String(p.ruta_id))) || null;
+const faltaV82 = e => /chofer_id|camion/.test(e.message) && /PGRST204|42703|schema cache/.test(e.message) ? 'falta correr sql/v82-choferes.sql en Supabase.' : e.message;
+const opCamion = sel => [['camion-1', '🚚 Camión 1'], ['camion-2', '🚚 Camión 2'], ['', 'Su vehículo']]
+  .map(([v, t]) => `<option value="${v}"${(sel || '') === v ? ' selected' : ''}>${t}</option>`).join('');
+
+// Quién lo lleva hoy: { id, nombre, camion, ruta }, o null si nadie. `id` es
+// null cuando la ruta trae un nombre escrito a mano que no está en la lista.
+function choferDe(p) {
+  if (!p) return null;
+  if (p.ruta_id) {
+    const r = rutaDe(p), x = r && r.chofer_id != null ? choferPorId(r.chofer_id) : null;
+    return { id: x ? Number(x.id) : null, nombre: x ? x.encargado : r ? String(r.chofer || '').trim() : '', camion: r ? r.camion : '', ruta: r };
+  }
+  const x = repartoDe(p);
+  return x ? { id: Number(x.id), nombre: x.encargado, camion: '', ruta: null } : null;
+}
+const quienTiene = p => { const c = choferDe(p); return c ? c.id : null; };
+// El día en que sale: el de su ruta y, si no va en una, el suyo.
+const diaDe = p => { const r = rutaDe(p); return r ? String(r.fecha).slice(0, 10) : diaEntrega(p); };
+const estaAsignado = p => esRetiro(p) ? !!diaEntrega(p) : !!p.ruta_id || (!!diaEntrega(p) && !!choferDe(p));
+// Lo entrega alguien con bodega propia: no se arma desde la nuestra.
+const esAjeno = p => { const r = p.ruta_id ? null : repartoDe(p); return !!(r && r.bodega_id); };
+const idBod = p => String((bodDe(p) || {}).id || '');
+// Lo interno lo llevan solo los choferes que salen de nuestra bodega.
+const puedeLlevar = (p, ch) => tieneReparto(p) || !(choferPorId(ch.id) || {}).bodega_id;
+const choferObj = id => { const r = choferPorId(id); return r ? { id: Number(r.id), nombre: r.encargado, camion: r.camion || '' } : null; };
+// El de ahora, para cambiarle solo el día sin perder el camión en que iba.
+function choferActual(p) {
+  const c = choferDe(p);
+  if (!c) return null;
+  return { id: c.id, nombre: c.nombre, camion: c.ruta ? c.camion : diaEntrega(p) ? '' : (choferPorId(c.id) || {}).camion || '' };
+}
+const dondeQueda = p => `Pasó a ${estaAsignado(p) ? 'Asignados' : 'Por asignar'}.`;
+
+const DIA_LARGO = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const difDias = iso => { const [y, m, d] = iso.split('-').map(Number), h = new Date(); h.setHours(0, 0, 0, 0); return Math.round((new Date(y, m - 1, d) - h) / 864e5); };
+const mas = n => { const d = new Date(); d.setDate(d.getDate() + n); return aISO(d); };
+// «Hoy», «Mañana», «Martes 29 dic»
+function diaLargo(iso) {
+  const [y, m, d] = iso.split('-').map(Number), n = DIA_LARGO[new Date(y, m - 1, d).getDay()], dif = difDias(iso);
+  return dif === 0 ? 'Hoy' : dif === 1 ? 'Mañana' : dif === -1 ? 'Ayer' : `${n[0].toUpperCase() + n.slice(1)} ${d} ${MES_PED[m - 1]}`;
+}
+
+// ── poner día y chofer ──
+// La ruta de ese camión, ese día, con ese chofer. Si ya salió (o la lleva
+// otro), es un viaje aparte.
+async function rutaPara(dia, camion, ch) {
+  const rs = await sbPagina('bod_rutas', `select=*&fecha=eq.${encodeURIComponent(dia)}&camion=eq.${camion}&order=id.asc`);
+  const abiertas = rs.filter(r => r.estado === 'armada' || r.estado === 'en_bodega');
+  const suya = r => ch.id != null && r.chofer_id != null ? Number(r.chofer_id) === Number(ch.id) : nombreSimple(r.chofer) === nombreSimple(ch.nombre);
+  let r = abiertas.find(suya) || abiertas.find(x => !String(x.chofer || '').trim());
+  if (r && (!suya(r) || (ch.id != null && r.chofer_id == null))) {
+    const c = { chofer: ch.nombre, chofer_id: ch.id };
+    await sbSend(`bod_rutas?id=eq.${Number(r.id)}`, 'PATCH', c);
+    Object.assign(r, c);
+  }
+  if (!r) {
+    const bod = bodCamion() || bodBodegas.find(b => b.activa);
+    const d = await (await sbSend('bod_rutas', 'POST', { fecha: dia, camion, chofer: ch.nombre, chofer_id: ch.id, bodega_id: bod ? bod.id : null })).json();
+    r = Array.isArray(d) ? d[0] : d;
+    if (!r || !r.id) throw new Error('no se pudo crear la ruta del día');
+  }
+  rutasPorId.set(String(r.id), r);
+  return r;
+}
+// Lo que cambia en un pedido al darle ese día y ese chofer. `camion` manda
+// sobre el de siempre; '' es su propio vehículo.
+async function destinoDe(p, dia, ch, camion) {
+  const cambio = { fecha_entrega: dia || null };
+  const fuera = { ruta_id: null, carga: null, cargado_en: null };
+  if (esRetiro(p)) return p.ruta_id ? { ...cambio, ...fuera } : cambio;
+  const cam = ch ? (camion === undefined ? ch.camion || '' : camion) : '';
+  const r = dia && cam ? await rutaPara(dia, cam, ch) : null;
+  if (r && Number(r.id) !== Number(p.ruta_id)) {
+    // Lo que bodega ya cargó sirve si no cambia de camión.
+    const antes = rutaDe(p);
+    Object.assign(cambio, antes && antes.camion === r.camion ? { ruta_id: Number(r.id) } : { ...fuera, ruta_id: Number(r.id) });
+  } else if (!r && p.ruta_id) Object.assign(cambio, fuera);
+  cambio.reparto_id = r || !ch || ch.id == null ? null : ch.id;
+  return cambio;
+}
+// Una ruta que se quedó sin pedidos y todavía no sale se borra, para que
+// bodega no vea un camión vacío.
+async function limpiarRutas(ids) {
+  for (const id of ids || []) {
+    const r = rutasPorId.get(String(id));
+    if (!r || !['armada', 'en_bodega'].includes(r.estado) || pedidos.some(p => String(p.ruta_id) === String(id))) continue;
+    try {
+      if ((await sbJson(`pedidos?select=id&ruta_id=eq.${Number(id)}&limit=1`)).length) continue;
+      await sbSend(`bod_rutas?id=eq.${Number(id)}`, 'DELETE');
+      rutasPorId.delete(String(id));
+    } catch (_) { /* queda vacía: no estorba a nadie más que a la vista */ }
+  }
+}
+
+// dia: undefined = el que tiene, '' = ninguno. chofer: undefined = el que
+// tiene, null = ninguno. Devuelve { bien, mal }.
+async function asignar(ids, { dia, chofer, camion } = {}) {
+  const ps = ids.map(id => pedidos.find(p => String(p.id) === String(id))).filter(Boolean);
+  const bien = [], mal = [], viejas = new Set();
+  const cargados = ps.filter(p => Array.isArray(p.carga) && p.carga.length && !yaSalio(p.estado));
+  if (cargados.length && !confirm(`${cargados.length === 1 ? cargados[0].emp + ' ya está cargado' : cargados.length + ' ya están cargados'} en el camión.\n\n¿Cambiarlos igual? Avísale a bodega.`)) return { bien, mal, no: true };
+  for (const p of ps) {
+    if (chofer && !esRetiro(p) && !puedeLlevar(p, chofer)) { mal.push(`${p.emp} (lo interno lo lleva un chofer nuestro)`); continue; }
+    const act = choferActual(p), ch = chofer === undefined ? act : chofer;
+    const antes = { ...p }, d = dia === undefined ? diaDe(p) : dia;
+    try {
+      const c = await destinoDe(p, d, ch, chofer ? camion : act && chofer === undefined ? act.camion : undefined);
+      await sbPatch(p.id, c);
+      if ('ruta_id' in c && p.ruta_id) viejas.add(Number(p.ruta_id));
+      Object.assign(p, c);
+      bien.push(p);
+      if (yaSalio(p.estado) && bodPedidosConMov.has(String(p.id)) && idBod(antes) !== idBod(p)) await stockPedidoYAvisar(p, { rehacer: true });
+    } catch (e) { mal.push(`${p.emp} (${faltaV82(e)})`); }
+  }
+  await limpiarRutas(viejas);
+  return { bien, mal };
+}
+const varios = n => `${n} pedido${n === 1 ? '' : 's'}`;
+
+// Desde la fila
+async function ponerDia(id, inp) {
+  inp.disabled = true;
+  contarAsignado(await asignar([id], { dia: inp.value }));
+}
+async function ponerChofer(id, sel) {
+  if (sel.value === 'nuevo') { render(); return abrirChofer(async n => contarAsignado(await asignar([id], { chofer: choferObj(n) }))); }
+  sel.disabled = true;
+  contarAsignado(await asignar([id], { chofer: sel.value ? choferObj(sel.value) : null }));
+}
+function contarAsignado({ bien, mal, no }) {
+  render();
+  if (mal.length) return avisoLargo(`⚠️ No se pudo con ${mal.join(', ')}`);
+  if (no || !bien.length) return;
+  const p = bien[0], c = choferDe(p), d = diaDe(p), solo = bien.length === 1 ? p.emp : varios(bien.length);
+  const datos = [c && c.nombre, d && diaLargo(d).toLowerCase()].filter(Boolean).join(' · ');
+  toast(tabDe(p) === 'asignados' ? `${solo}: ${datos}. En Asignados.`
+    : `${solo}: ${datos ? datos + '. ' : ''}${tabDe(p) === 'asignar' ? 'Falta ' + [!d && 'el día', !c && !esRetiro(p) && 'el chofer'].filter(Boolean).join(' y ') : 'Guardado'}`);
+}
+
+// Las opciones del selector de un pedido.
+function opChofer(p) {
+  const c = choferDe(p);
+  return `<option value="">— Chofer —</option>${c && c.id == null ? `<option value="actual" selected>${hesc(c.nombre || 'Sin chofer')} · ${hesc(nombreCamion(c.camion))}</option>` : ''}${
+    choferes().filter(r => puedeLlevar(p, r)).map(r => `<option value="${Number(r.id)}"${c && c.id === Number(r.id) ? ' selected' : ''}>${hesc(r.encargado)}</option>`).join('')
+    }<option value="nuevo">＋ Nuevo chofer…</option>`;
+}
+function controlesAsig(p) {
+  const d = diaEntrega(p), c = choferDe(p);
+  return `<div class="as-ctl"><input type="date" value="${hesc(d)}" class="${d ? '' : 'falta'}" aria-label="Día de ${hesc(p.emp)}" onchange="ponerDia(${Number(p.id)}, this)">${
+    esRetiro(p) ? '<span class="badge bret" style="justify-self:start">🏢 Retiro</span>'
+      : `<select class="${c ? '' : 'falta'}" aria-label="Chofer de ${hesc(p.emp)}" onchange="ponerChofer(${Number(p.id)}, this)">${opChofer(p)}</select>`}</div>`;
+}
+function pintarChoferFicha(id, p) {
+  const sel = document.getElementById('mquien'), ped = p || pedidos.find(x => String(x.id) === String(eid)) || {};
+  const antes = p ? null : sel.dataset.antes;
+  sel.innerHTML = opChofer(ped);
+  if (p) sel.dataset.antes = sel.value; else { sel.dataset.antes = antes; if (id) sel.value = String(id); }
+}
+
+// ── de qué bodega sale cada producto ──
+let bodAbiertas = new Set();
+const eligeBodega = p => bodListo && bodVivas().length > 1 && !nadaQueDescontar(p) && !yaSalio(p.estado) && !bodPedidosConMov.has(String(p.id));
+function productosSalida(p) {
+  return `<div class="prod-fact">${lineasPedido(p.detalle).map(l => {
+    const sel = bodegaSalidaDe(p, l.txt) || (bodDe(p) || {}).id;
+    return `<div class="pf-linea">
+      <span class="pf-q">${l.cant != null ? Number(l.cant).toLocaleString('es-CL') : ''}</span>
+      <span class="pf-n">${hesc(l.nombre)}${l.muestra ? ' <span class="pf-mu">🎁 muestra</span>' : ''}</span>
+      <select class="pf-bod" title="De qué bodega sale" data-k="${hesc(claveLinea(l.txt))}"
+        onclick="event.stopPropagation()" onchange="cambiarSalida(${Number(p.id)}, this.dataset.k, this.value).then(() => render())">${
+        bodVivas().map(b => `<option value="${b.id}"${String(b.id) === String(sel) ? ' selected' : ''}>${hesc(b.nombre)}</option>`).join('')}</select>
+    </div>`; }).join('')}</div>`;
+}
+function botonSale(p) {
+  const b = [...new Set(lineasPedido(p.detalle).map(l => bodegaSalidaDe(p, l.txt) || (bodDe(p) || {}).id).filter(Boolean))].map(nombreBodegaPed);
+  const ab = bodAbiertas.has(String(p.id));
+  return b.length ? `<button type="button" class="sale-de" aria-expanded="${ab}" onclick="verBodegas(${Number(p.id)})">📦 Sale de ${hesc(b.join(' y '))} ${ab ? '▴' : '▾'}</button>` : '';
+}
+function verBodegas(id) {
+  const k = String(id);
+  if (!bodAbiertas.delete(k)) bodAbiertas.add(k);
+  render();
+}
+
+// ── el panel: qué día, quién lo lleva ──
+let asig = { dia: '', ch: null, camion: undefined };
+function marcarVarios(ids) {
+  const todos = ids.every(id => checked.includes(id));
+  checked = todos ? checked.filter(id => !ids.includes(id)) : [...new Set([...checked, ...ids])];
+  render(); updateActionBar();
+}
+function panelAsigHtml() {
+  const ya = pedsDe('asignados');
+  const lleva = (id, d) => ya.filter(p => diaDe(p) === d && quienTiene(p) === id).length;
+  const enDia = d => ya.filter(p => diaDe(p) === d).length;
+  const nota = d => (agenda.find(x => String(x.fecha).slice(0, 10) === d) || {}).nota || '';
+  const dias = [...Array(7)].map((_, i) => mas(i)), ch = asig.ch ? choferPorId(asig.ch) : null;
+  const cam = ch ? (asig.camion === undefined ? ch.camion || '' : asig.camion) : '';
+  const usados = nombresUsados();
+  return `<div class="pa"><h3>${pedTab === 'asignados' ? 'Cambiar día o chofer' : 'Asignar'}</h3>
+    <div class="pa-sub">Marca los pedidos que van juntos y elige. También se puede de a uno, en su fila.</div>
+    <div class="pa-t">Qué día sale</div>
+    <div class="pa-lista dos">${dias.map(d => { const n = enDia(d), t = diaLargo(d);
+      return `<button type="button" class="pa-op" aria-pressed="${asig.dia === d}" onclick="asigDia('${d}')"><span>${t}${nota(d) || difDias(d) < 2 ? `<small>${hesc(nota(d) || diaCortoPed(d).toLowerCase())}</small>` : ''}</span>${n ? `<i title="${varios(n)} ya asignados">${n}</i>` : ''}</button>`; }).join('')}</div>
+    <label class="pa-otro">Otro día <input type="date" value="${dias.includes(asig.dia) ? '' : asig.dia}" onchange="asigDia(this.value)"></label>
+    <div class="pa-t">Quién lo lleva</div>
+    ${repartosOK ? `<div class="pa-lista">${choferes().map(r => { const n = asig.dia ? lleva(Number(r.id), asig.dia) : 0, b = r.bodega_id && bodBodegas.find(x => String(x.id) === String(r.bodega_id));
+      return `<button type="button" class="pa-op" aria-pressed="${asig.ch === Number(r.id)}" onclick="asigChofer(${Number(r.id)})"><span>${hesc(r.encargado)}<small>${
+        r.camion ? nombreCamion(r.camion) : b ? 'Desde ' + hesc(b.nombre) : 'Su vehículo'}</small></span>${n ? `<i title="Ya lleva ${varios(n)} ese día">${n}</i>` : ''}</button>`; }).join('')}
+      <button type="button" class="pa-op nuevo" onclick="abrirChofer(id => asigChofer(id))">＋ Nuevo chofer</button></div>
+      ${usados.length && !choferes().some(r => !r.bodega_id) ? `<div class="pa-sub" style="margin:8px 0 0">Ya usaste estos nombres en rutas: créalos de una vez.</div>
+        <div class="pa-lista dos" style="margin-top:6px">${usados.map(u => `<button type="button" class="pa-op" data-n="${hesc(u.nombre)}" data-c="${hesc(u.camion)}" onclick="abrirChofer(id => asigChofer(id), this.dataset.n, this.dataset.c)"><span>＋ ${hesc(u.nombre)}</span></button>`).join('')}</div>` : ''}` : faltaV79()}
+    ${ch && !ch.bodega_id ? `<div class="pa-t">Sale en</div><div class="pa-seg">${[['camion-1', 'Camión 1'], ['camion-2', 'Camión 2'], ['', 'Su vehículo']].map(([v, t]) =>
+      `<button type="button" aria-pressed="${cam === v}" onclick="asig.camion='${v}';pintarAsig()">${t}</button>`).join('')}</div>` : ''}
+    <div class="pa-pie"><button type="button" class="btn bmora pa-ok" onclick="aplicarAsig(this)"></button></div></div>`;
+}
+// Se elige y se des-elige con el mismo botón.
+function asigDia(d) { asig.dia = asig.dia === d ? '' : d; pintarAsig(); }
+function asigChofer(id) { asig.ch = asig.ch === Number(id) ? null : Number(id); asig.camion = undefined; pintarAsig(); }
+function textoAsig() {
+  const n = checked.length, c = asig.ch ? choferPorId(asig.ch) : null, d = asig.dia ? diaLargo(asig.dia).toLowerCase() : '';
+  if (!n) return ['Marca pedidos en la lista', false];
+  if (!c && !d) return [`${varios(n)}: elige día y chofer`, false];
+  if (pedTab === 'asignados') return [`Pasar ${varios(n)} ${[c && 'a ' + c.encargado, d && (c ? '· ' + d : /^(hoy|mañana)$/.test(d) ? 'a ' + d : 'al ' + d)].filter(Boolean).join(' ')}`, true];
+  return [c && d ? `Asignar ${varios(n)} a ${c.encargado} · ${d}` : c ? `Poner solo el chofer a ${varios(n)}` : `Poner solo el día a ${varios(n)}`, true];
+}
+let asigLista = 0;
+function pintarAsig(n) {
+  if (n !== undefined) asigLista = n;
+  const lado = document.getElementById('pa-lado');
+  if (!lado) return;
+  const ver = pedTab === 'asignar' && (asigLista > 0 || filtrandoPed());
+  lado.hidden = !ver;
+  document.getElementById('ped-cuerpo').classList.toggle('con-lado', ver);
+  const alto = lado.scrollTop;
+  if (ver) { lado.innerHTML = panelAsigHtml(); lado.scrollTop = alto; }
+  if (document.getElementById('modal-asig').classList.contains('open')) document.getElementById('ma-cuerpo').innerHTML = panelAsigHtml();
+  pintarBarraAsig();
+}
+function pintarBarraAsig() {
+  const [t, si] = textoAsig(), n = checked.length, asd = pedTab === 'asignados';
+  document.querySelectorAll('.pa-ok').forEach(b => { b.textContent = t; b.disabled = !si; });
+  const bar = document.getElementById('asig-bar');
+  bar.classList.toggle('visible', n > 0 && !document.getElementById('modal-asig').classList.contains('open') && (asd || pedTab === 'asignar' && (innerWidth <= 1180 || document.body.classList.contains('panel-abierto'))));
+  document.getElementById('asb-n').textContent = `${n} marcado${n === 1 ? '' : 's'}`;
+  document.getElementById('asb-asignar').textContent = asd ? '📅 Cambiar día o chofer' : 'Elegir día y chofer';
+  document.getElementById('asb-mas').innerHTML = asd ? `<button class="btn bsm ab-cancel" onclick="moverGrupo(checked.slice(),'en-ruta')">🚚 Pasar a En ruta</button>
+    <button class="btn bsm ab-cancel" onclick="quitarAsig()">↩ Volver a Por asignar</button>` : '';
+}
+function abrirAsig(ids) {
+  if (ids) { checked = ids.slice(); render(); updateActionBar(); }
+  // En Asignados se parte del día que ya tienen, si es uno solo.
+  if (pedTab === 'asignados') {
+    const ds = new Set(checked.map(id => { const p = pedidos.find(x => x.id === id); return p ? diaDe(p) : ''; }));
+    asig = { dia: ds.size === 1 ? [...ds][0] : '', ch: null, camion: undefined };
+  }
+  document.getElementById('modal-asig').classList.add('open');
+  pintarAsig();
+}
+function cerrarAsig() { document.getElementById('modal-asig').classList.remove('open'); pintarBarraAsig(); }
+async function aplicarAsig(btn) {
+  if (!checked.length || (!asig.dia && !asig.ch)) return;
+  btn.disabled = true; btn.innerHTML = '<span class="sp"></span>Asignando…';
+  const ids = checked.slice();
+  const r = await asignar(ids, { ...(asig.dia ? { dia: asig.dia } : {}), ...(asig.ch ? { chofer: choferObj(asig.ch), camion: asig.camion } : {}) });
+  if (r.no) return pintarAsig();
+  const malos = new Set(r.bien.map(p => p.id));
+  checked = ids.filter(id => !malos.has(id));   // quedan marcados los que fallaron
+  cerrarAsig();
+  contarAsignado(r);
+  updateActionBar();
+}
+async function quitarAsig() {
+  const ids = checked.slice();
+  checked = [];
+  const r = await asignar(ids, { dia: '', chofer: null });
+  render(); updateActionBar();
+  if (r.mal.length) avisoLargo(`⚠️ No se pudo con ${r.mal.join(', ')}`);
+  else if (r.bien.length) toast(`${r.bien.length === 1 ? r.bien[0].emp : varios(r.bien.length)} de vuelta en Por asignar`);
+}
+addEventListener('resize', () => { if (pedTab === 'asignar') pintarBarraAsig(); });
+
+// ── tarjetas por día y chofer: Asignados y En ruta ──
+let clAbiertas = new Set(), chTotales = new Set();
+function lineasCarga(det) {
+  return splitDet(det).map(t => {
+    const l = leerLinea(t);
+    if (l) return { nombre: l.nombre, cant: l.cantidad, un: l.medida === 'unidad' };
+    const x = lineasPedido(t)[0];
+    return x && x.cant != null ? { nombre: x.nombre, cant: x.cant, un: false } : null;
+  }).filter(Boolean);
+}
+function txtCarga(ls) {
+  const cj = ls.filter(l => !l.un).reduce((a, l) => a + l.cant, 0), un = ls.filter(l => l.un).reduce((a, l) => a + l.cant, 0);
+  const f = n => Number(n).toLocaleString('es-CL');
+  return [cj && `${f(cj)} caja${cj === 1 ? '' : 's'}`, un && `${f(un)} un.`].filter(Boolean).join(' + ');
+}
+function gruposChofer(lista) {
+  const m = new Map();
+  lista.forEach(p => {
+    const ret = esRetiro(p), c = ret ? null : choferDe(p), d = diaDe(p);
+    const k = d + '|' + (ret ? 'retiro' : p.ruta_id ? 'r' + p.ruta_id : c ? 'p' + c.id : 'nadie');
+    if (!m.has(k)) m.set(k, { k, d, ret, c, ruta: c && c.ruta, items: [] });
+    m.get(k).items.push(p);
+  });
+  const peso = g => g.ret ? 3 : g.ruta ? 0 : g.c ? 1 : 2;
+  const orden = new Map(zonas.map((z, i) => [String(z.id), i]));
+  m.forEach(g => g.items.sort((a, b) => (b.prioritario ? 1 : 0) - (a.prioritario ? 1 : 0) ||
+    (orden.get(String(a.zona)) ?? 99) - (orden.get(String(b.zona)) ?? 99) || String(a.emp).localeCompare(String(b.emp))));
+  return [...m.values()].sort((a, b) => (a.d || '9').localeCompare(b.d || '9') || peso(a) - peso(b) ||
+    String(a.ruta ? a.ruta.camion : '').localeCompare(String(b.ruta ? b.ruta.camion : '')) || String(a.c ? a.c.nombre : '').localeCompare(String(b.c ? b.c.nombre : '')));
+}
+function tarjetasChofer(lista) {
+  const dias = new Map();
+  gruposChofer(lista).forEach(g => dias.set(g.d, [...(dias.get(g.d) || []), g]));
+  return [...dias].map(([d, gs]) => {
+    const n = gs.reduce((a, g) => a + g.items.length, 0), nota = (agenda.find(x => String(x.fecha).slice(0, 10) === d) || {}).nota || '';
+    const atras = d && pedTab === 'asignados' && difDias(d) < 0;
+    return `<section class="chd${atras ? ' atrasado' : ''}"><div class="chd-t"><b>${d ? diaLargo(d) : 'Sin día'}</b><span>${
+      [d && Math.abs(difDias(d)) < 2 ? diaCortoPed(d).toLowerCase() : '', varios(n), atras ? 'no salió ese día' : '', hesc(nota)].filter(Boolean).join(' · ')}</span></div>
+      <div class="chg">${gs.map(tarjetaChofer).join('')}</div></section>`;
+  }).join('');
+}
+function tarjetaChofer(g) {
+  const ids = g.items.map(p => Number(p.id)), js = `[${ids.join(',')}]`, enRuta = pedTab === 'ruta', r = g.ruta;
+  const todos = ids.every(id => checked.includes(id)), x = g.c && g.c.id != null ? choferPorId(g.c.id) : null;
+  const carga = lineasCarga(g.items.filter(p => !esTarea(p)).map(p => p.detalle || '').filter(Boolean).join(', '));
+  const bod = x && x.bodega_id && !r ? bodBodegas.find(b => String(b.id) === String(x.bodega_id)) : null;
+  const sub = g.ret ? 'El cliente viene a buscarlo' : r ? nombreCamion(r.camion) : g.c ? (bod ? 'Desde ' + bod.nombre : 'Su vehículo') : 'Nadie asignado';
+  // De los que salieron juntos, cuántos se entregaron ya.
+  const juntos = enRuta && !g.ret ? pedidos.filter(p => yaEntregado(p.estado) && diaDe(p) === g.d && (r ? String(p.ruta_id) === String(r.id) : !p.ruta_id && g.c && quienTiene(p) === g.c.id)).length : 0;
+  const est = enRuta ? (juntos ? `<span class="ch-e ok">${juntos} de ${juntos + ids.length} entregados</span>` : '')
+    : !r ? '' : r.estado === 'armada' ? '<span class="ch-e ojo">Bodega aún no lo ve</span>' : r.estado === 'en_bodega' ? '<span class="ch-e ok">✔ En bodega</span>' : `<span class="ch-e">${hesc((ESTADO_RUTA[r.estado] || {}).lbl || '')}</span>`;
+  const sinNombre = r && !String(r.chofer || '').trim();
+  const extra = [
+    g.ret || bod ? '' : `<button class="btn-mini" onclick="promptDe(${js},'${g.d}')">✨ Ruta con Claude</button>`,
+    x ? `<button class="btn-mini" data-url="${hesc(urlReparto(x))}" onclick="copiarUrl(this)" title="El link privado donde ${hesc(x.encargado)} ve sus pedidos">🔗 Copiar su link</button>` : '',
+    !enRuta && r && r.estado === 'en_bodega' ? `<button class="btn-mini" onclick="publicarGrupo(${Number(r.id)}, false)">Sacar de bodega</button>` : ''
+  ].join('');
+  const pie = [
+    !enRuta && r && r.estado === 'armada' ? `<button class="btn bam2 bsm" onclick="publicarGrupo(${Number(r.id)}, true)">📣 Mandar a bodega</button>` : '',
+    enRuta ? (ids.length > 1 ? `<button class="btn bol bsm" onclick="moverGrupo(${js},'entregado')">✔ Entregados todos</button>` : '')
+      : g.ret ? '' : `<button class="btn ${r && r.estado === 'armada' ? 'bol' : 'bmora'} bsm" onclick="moverGrupo(${js},'en-ruta')">🚚 Pasar a En ruta</button>`,
+    !enRuta && !g.ret ? `<button class="btn-mini" onclick="abrirAsig(${js})" aria-label="${sinNombre ? 'Elegir chofer' : 'Cambiar día o chofer'}" title="Cambiar día o chofer">${sinNombre ? '⚠️ Elegir chofer' : 'Cambiar'}</button>` : '',
+    carga.length && !enRuta ? `<button class="btn-mini" aria-expanded="${chTotales.has(g.k)}" data-k="${hesc(g.k)}" onclick="verTotal(this.dataset.k)">Total a cargar</button>` : '',
+    extra ? `<details class="ch-mas"><summary aria-label="Más opciones">Más ▾</summary>${extra}</details>` : ''
+  ].join('');
+  const tot = new Map();
+  if (!enRuta && chTotales.has(g.k)) carga.forEach(l => { const k = l.nombre + (l.un ? '|un' : ''); tot.set(k, (tot.get(k) || 0) + l.cant); });
+  return `<article class="ch"><div class="ch-c">
+      <input type="checkbox" ${todos ? 'checked' : ''} aria-label="Marcar todos los de ${hesc(g.ret ? 'retiros' : g.c ? g.c.nombre : 'este grupo')}" onchange="marcarVarios(${js})">
+      <div class="ch-n"><b>${g.ret ? '🏢 Retiros en oficina' : g.c ? hesc(g.c.nombre || 'Sin chofer') : 'Sin chofer'}</b><span>${hesc(sub)} · ${varios(ids.length)}${carga.length ? ' · ' + txtCarga(carga) : ''}${
+        enRuta && bodListo && carga.length && g.items.every(p => nadaQueDescontar(p) || bodPedidosConMov.has(String(p.id))) ? ' · ✔ stock descontado' : ''}</span></div>${est}</div>
+    <ul>${g.items.map(lineaChofer).join('')}</ul>
+    ${tot.size ? `<div class="ch-tot">${[...tot].sort((a, b) => b[1] - a[1]).map(([k, n]) => `<div><b>${Number(n).toLocaleString('es-CL')}</b>${hesc(k.replace(/\|un$/, ''))}${/\|un$/.test(k) ? ' (unidades)' : ''}</div>`).join('')}</div>` : ''}
+    ${pie ? `<div class="ch-p">${pie}</div>` : ''}</article>`;
+}
+function lineaChofer(p) {
+  const k = String(p.id), ab = clAbiertas.has(k), sel = checked.includes(p.id), enRuta = pedTab === 'ruta', c = contactoDe(p);
+  const suc = p.sucursal_id != null ? findSuc(p.sucursal_id) : null, z = p.zona && !esRetiro(p) ? (zonaPorId(p.zona) || {}).nombre || '' : '';
+  const ico = [estaBloqueado(clienteDelPedido(p)) && '<span title="Cliente bloqueado">⛔</span>', p.prioritario && '<span title="Prioritario">⚡</span>', String(p.mensaje || '').trim() && '<span title="Trae un mensaje del cliente">💬</span>',
+    String(p.comentario || '').trim() && '<span title="Tiene nota interna">🔒</span>', p.turno && (p.turno === 'manana' ? '<span title="En la mañana">☀️</span>' : '<span title="En la tarde">🌙</span>')].filter(Boolean).join(' ');
+  const tipo = noEsVenta(p) ? (tipoDe(p) === 'venta' ? '🎁 Muestra' : `${TIPOS_PEDIDO[tipoDe(p)].ico} ${TIPOS_PEDIDO[tipoDe(p)].lbl}`) : '';
+  const entrega = enRuta || esRetiro(p);
+  const falta = enRuta && bodListo && !nadaQueDescontar(p) && !bodPedidosConMov.has(k), mr = marcaReparto(p);
+  const doc = docTexto(p).replace('Factura N° ', 'F ').replace('Guía N° ', 'G ').replace('No lleva guía', 'Sin guía');
+  return `<li class="cl${entrega ? ' con-acc' : ''}${sel ? ' sel' : ''}${String(pedAbierto) === k ? ' abierto' : ''}" data-id="${Number(p.id)}">
+    <input type="checkbox" ${sel ? 'checked' : ''} aria-label="Marcar ${hesc(p.emp)}" onchange="marcarVarios([${Number(p.id)}])">
+    <button type="button" class="cl-m" onclick="abrir(${Number(p.id)})" title="Abrir la ficha"><b>${hesc(p.emp) || '(sin nombre)'} ${ico}</b>
+      <span>${[tipo, z && hesc(z), hesc(suc ? suc.nombre : p.dir || 'sin dirección')].filter(Boolean).join(' · ')}</span>${
+        enRuta && mr ? `<span class="cl-rep">🛵 Lo puso ${hesc(mr.quien)} · ${hesc(cuandoMarca(mr.en))}</span>` : ''}</button>
+    <div class="cl-d"><b>${txtCarga(lineasCarga(p.detalle || '')) || '—'}</b>${hesc(doc) || `<span style="color:var(--rd)">Falta ${noEsVenta(p) ? 'guía' : 'factura'}</span>`}</div>
+    ${entrega ? `<button type="button" class="btn-mini cl-ok" onclick="moverGrupo([${Number(p.id)}],'entregado')">✔ ${esRetiro(p) ? 'Lo retiró' : 'Entregado'}</button>` : ''}
+    <button type="button" class="cl-v" aria-expanded="${ab}" aria-label="Ver qué lleva ${hesc(p.emp)}" onclick="verLinea(${Number(p.id)})">${ab ? '▲' : '▼'}</button>
+    ${ab ? `<div class="cl-x">${eligeBodega(p) ? productosSalida(p) : `<div class="prod-ped">${lineasPedido(p.detalle).map(l => `${l.cant != null ? `<b>${Number(l.cant).toLocaleString('es-CL')}</b> × ` : ''}${hesc(l.nombre)}${l.muestra ? ' 🎁' : ''}`).join('<br>') || 'Sin productos'}</div>`}
+      <div>📍 ${hesc(p.dir || 'Sin dirección')}</div>${c.nombre || c.telefono ? `<div>📞 ${hesc([c.nombre, c.telefono].filter(Boolean).join(' · '))}</div>` : ''}
+      ${String(p.mensaje || '').trim() ? `<div class="msg-ped">💬 ${hesc(p.mensaje)}</div>` : ''}${notaCelda(p)}</div>` : ''}
+    ${falta ? `<div class="cl-a"><button class="btn-desc" onclick="abrirDescargo(${Number(p.id)},null)" title="No se pudo descontar solo">📦 Descargar bodega</button></div>` : ''}</li>`;
+}
+function verLinea(id) { const k = String(id); if (!clAbiertas.delete(k)) clAbiertas.add(k); render(); }
+function verTotal(k) { if (!chTotales.delete(k)) chTotales.add(k); render(); }
+
+// Bodega ve la ruta de un camión cuando se le manda: así se arma tranquilo.
+async function publicarGrupo(id, si) {
+  const r = rutasPorId.get(String(id));
+  if (!r) return;
+  if (si && !String(r.chofer || '').trim()) return toastRojo('Falta el chofer: bodega necesita saber a quién le entrega el camión.');
+  try {
+    await sbSend(`bod_rutas?id=eq.${Number(id)}`, 'PATCH', { estado: si ? 'en_bodega' : 'armada', cerrada: null });
+    r.estado = si ? 'en_bodega' : 'armada';
+    render();
+    toast(si ? `Bodega ya ve el ${nombreCamion(r.camion)} de ${r.chofer}` : 'Bodega dejó de verlo');
+  } catch (e) { toastRojo('No se pudo cambiar: ' + e.message); }
+}
+
+// Pasa pedidos a En ruta o a Entregado, y el stock los sigue.
+async function moverGrupo(ids, estado) {
+  const ps = ids.map(id => pedidos.find(p => String(p.id) === String(id))).filter(Boolean);
+  if (!ps.length) return;
+  const que = estado === 'en-ruta' ? 'En ruta' : 'Entregado';
+  if (ps.length > 1 && !confirm(`¿Pasar ${varios(ps.length)} a «${que}»?\n\n${ps.slice(0, 10).map(p => '· ' + p.emp).join('\n')}${ps.length > 10 ? `\n· y ${ps.length - 10} más` : ''}`)) return;
+  let n = 0; const mal = [], sinStock = [];
+  for (const p of ps) {
+    const c = { estado: estado === 'entregado' && !noEsVenta(p) && !txtDoc(p.factura_num) ? 'entregado-sin-facturar' : estado };
+    if (estado === 'entregado' && !diaEntrega(p)) c.fecha_entrega = diaDe(p) || hoyISO();
+    try { await sbPatch(p.id, c); Object.assign(p, c); n++; } catch (e) { mal.push(`${p.emp} (${e.message})`); continue; }
+    if (nadaQueDescontar(p)) continue;
+    try { const r = await stockPedido(p); if (!r.ok) sinStock.push(`${p.emp} (${r.motivo})`); } catch (e) { sinStock.push(`${p.emp} (${e.message})`); }
+  }
+  checked = checked.filter(id => !ids.includes(id));
+  render(); updateActionBar();
+  if (mal.length || sinStock.length)
+    avisoLargo('⚠️ ' + [mal.length && `No se movió: ${mal.join(', ')}.`, sinStock.length && `Sin descontar bodega: ${sinStock.join(', ')}. Hazlo con 📦 en su fila.`].filter(Boolean).join(' '));
+  else toast(`${n === 1 ? ps[0].emp : varios(n)} a ${que}. Stock al día.`);
+}
+
+// ── crear un chofer ──
+let chNuevo = { luego: null, camion: '' };
+// Los nombres escritos a mano en las rutas del último mes que no están en la
+// lista, una sola vez cada uno.
+function nombresUsados() {
+  const m = new Map(), ya = new Set(repartos.map(r => nombreSimple(r.encargado)));
+  rutasPorId.forEach(r => {
+    const t = String(r.chofer || '').trim(), k = nombreSimple(t);
+    if (!k || ya.has(k)) return;
+    const x = m.get(k) || { k, n: 0, veces: {}, camion: '' };
+    // Entre «ALVARO», «Alvaro» y «Álvaro» se prefiere el que tiene tilde.
+    const lindo = t === t.toUpperCase() || t === t.toLowerCase() ? t.toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase()) : t;
+    if (!x.nombre || (sinTilde(lindo) !== lindo && sinTilde(x.nombre) === x.nombre)) x.nombre = lindo;
+    x.n++; x.veces[r.camion] = (x.veces[r.camion] || 0) + 1;
+    x.camion = Object.entries(x.veces).sort((a, b) => b[1] - a[1])[0][0];
+    m.set(k, x);
+  });
+  return [...m.values()].sort((a, b) => b.n - a.n).slice(0, 6);
+}
+function abrirChofer(luego, nombre, camion) {
+  if (!repartosOK) return toastRojo('Falta correr sql/v79-links-y-repartos.sql en Supabase.');
+  chNuevo = { luego: luego || null, camion: camion === undefined ? 'camion-1' : camion };
+  const us = nombresUsados();
+  document.getElementById('ch-usados').innerHTML = us.length ? `<label>Ya usados en las rutas</label><div class="razones">${us.map(u =>
+    `<button type="button" data-n="${hesc(u.nombre)}" data-c="${hesc(u.camion)}" onclick="document.getElementById('ch-nombre').value=this.dataset.n;chNuevo.camion=this.dataset.c;pintarChNuevo()">${hesc(u.nombre)}</button>`).join('')}</div>` : '';
+  document.getElementById('ch-nombre').value = nombre || '';
+  document.getElementById('ch-bod').innerHTML = `<option value="">La nuestra${bodCamion() ? ' (' + hesc(bodCamion().nombre) + ')' : ''}</option>` +
+    bodVivas().map(b => `<option value="${Number(b.id)}">${hesc(b.nombre)}</option>`).join('');
+  document.getElementById('ch-alert').innerHTML = '';
+  const ok = document.getElementById('ch-ok'); ok.disabled = false; ok.textContent = 'Crear chofer';
+  pintarChNuevo();
+  document.getElementById('modal-chofer').classList.add('open');
+  if (!nombre) document.getElementById('ch-nombre').focus();
+}
+function pintarChNuevo() {
+  document.getElementById('ch-camion').innerHTML = [['camion-1', '🚚 Camión 1'], ['camion-2', '🚚 Camión 2'], ['', 'Su vehículo']]
+    .map(([v, t]) => `<button type="button" aria-pressed="${chNuevo.camion === v}" onclick="chNuevo.camion='${v}';pintarChNuevo()">${t}</button>`).join('');
+  document.getElementById('ch-bod-caja').hidden = !!chNuevo.camion;
+}
+function cerrarChofer() { document.getElementById('modal-chofer').classList.remove('open'); }
+async function guardarChofer() {
+  const nombre = document.getElementById('ch-nombre').value.trim().replace(/\s+/g, ' '), al = t => { document.getElementById('ch-alert').innerHTML = `<div class="alert ae">${t}</div>`; };
+  if (!nombre) { al('Escribe su nombre.'); return document.getElementById('ch-nombre').focus(); }
+  const ya = repartos.find(r => !r.propio && nombreSimple(r.encargado) === nombreSimple(nombre));
+  if (ya) return al(ya.activo === false ? `${hesc(ya.encargado)} ya existe, pero está desactivado. Actívalo en Choferes.` : `Ya hay un chofer que se llama ${hesc(ya.encargado)}.`);
+  const ok = document.getElementById('ch-ok'); ok.disabled = true; ok.innerHTML = '<span class="sp"></span>Creando…';
+  try {
+    const d = await (await sbSend('repartos', 'POST', { codigo: codigoReparto(), activo: true, propio: false, encargado: nombre, camion: chNuevo.camion || null,
+      bodega_id: chNuevo.camion ? null : Number(document.getElementById('ch-bod').value) || null })).json();
+    const id = Number((Array.isArray(d) ? d[0] : d).id);
+    // Sus rutas de antes, escritas a mano, pasan a ser suyas.
+    const suyas = [...rutasPorId.values()].filter(r => r.chofer_id == null && nombreSimple(r.chofer) === nombreSimple(nombre)).map(r => Number(r.id));
+    if (suyas.length) await sbSend(`bod_rutas?id=in.(${suyas.join(',')})`, 'PATCH', { chofer_id: id }).catch(() => {});
+    await Promise.all([cargarRepartos(), cargarRutasRecientes()]);
+    cerrarChofer();
+    const luego = chNuevo.luego;
+    toast(`${nombre} creado`);
+    render();
+    if (pestanaActiva() === 'repartos') pintarRepartos();
+    if (luego) await luego(id);
+  } catch (e) { al('No se pudo crear: ' + hesc(faltaV82(e))); ok.disabled = false; ok.textContent = 'Crear chofer'; }
 }
 
 // ── piezas comunes de las dos páginas ──
@@ -9572,40 +10031,40 @@ function pintarRepartos() {
   document.getElementById('rp-avisos').innerHTML = av.join('');
 
   caja.innerHTML = repartos.map(r => {
-    const ps = pedidos.filter(p => tieneReparto(p) && (r.propio ? !quienTiene(p) : quienTiene(p) === Number(r.id)));
+    const ps = pedidos.filter(p => r.propio ? tieneReparto(p) && !choferDe(p) : quienTiene(p) === Number(r.id));
     const c = { facturar: 0, despachar: 0, ruta: 0, entregados: 0 };
-    ps.forEach(p => { const t = p.devuelto_tipo ? 'despachar' : yaEntregado(p.estado) ? 'entregados' : tabDe(p);
+    ps.forEach(p => { const x = tabDe(p), t = p.devuelto_tipo || x === 'asignar' || x === 'asignados' ? 'despachar' : yaEntregado(p.estado) ? 'entregados' : x;
       if (t !== 'entregados' || fechaEntregado(p) >= isoMenosDias(30)) c[t]++; });
     const off = r.activo === false, u = urlReparto(r), bod = r.bodega_id && bodBodegas.find(b => String(b.id) === String(r.bodega_id));
     const vio = r.ultimo_acceso ? 'Lo abrió ' + cuandoMarca(r.ultimo_acceso) : 'Todavía no lo abre';
     return `<div class="lk${off ? ' off' : ''}"><div><div class="lk-n">${hesc(r.encargado)}${off ? ' <span class="chip">desactivado</span>' : ''}</div>
-      <div class="lk-s">${r.propio ? 'Todo lo que no tiene a otra persona · ' : ''}${bod ? 'Sale de ' + hesc(bod.nombre) + ' · ' : r.propio ? '' : 'Sale de la bodega del camión · '}${vio}</div></div>
+      <div class="lk-s">${r.propio ? 'Todo lo que no tiene chofer · ' : `${r.camion ? '🚚 ' + nombreCamion(r.camion) : 'Su vehículo'} · `}${bod ? 'Sale de ' + hesc(bod.nombre) + ' · ' : ''}${vio}</div></div>
       <div class="lk-acc"><button class="btn-mini" onclick="rpForm(${Number(r.id)})">Editar</button>
         <button class="btn-mini" onclick="rpCambiarLink(${Number(r.id)})">Cambiar link</button>
         <button class="btn-mini" onclick="rpActivar(${Number(r.id)}, ${off})">${off ? 'Activar' : 'Desactivar'}</button>
         <button class="btn-mini rojo" onclick="rpEliminar(${Number(r.id)})">Eliminar</button></div>
-      <div class="rp-et"><div class="${c.facturar ? 'ojo' : ''}"><b>${c.facturar}</b>Por documentar</div><div><b>${c.despachar}</b>Por despachar</div>
+      <div class="rp-et"><div class="${c.facturar ? 'ojo' : ''}"><b>${c.facturar}</b>Por documentar</div><div><b>${c.despachar}</b>Por entregar</div>
         <div><b>${c.ruta}</b>En ruta</div><div><b>${c.entregados}</b>Entregados · 30 días</div></div>
       ${off ? '' : `<div class="lk-url"><input readonly value="${hesc(u)}" onclick="this.select()" aria-label="Link privado de ${hesc(r.encargado)}">
         <button class="btn bmora bsm" data-url="${hesc(u)}" onclick="copiarUrl(this)">Copiar link</button>
         <a class="btn bol bsm lk-abrir" href="${hesc(u.replace('repartos.html#', 'repartos.html?oficina#'))}" target="_blank" rel="noopener">Ver como lo ve</a></div>`}</div>`;
-  }).join('') || '<div class="pcl-vacio">Todavía no hay repartos. Crea uno con «+ Crear reparto».</div>';
+  }).join('') || '<div class="pcl-vacio">Todavía no hay choferes. Crea uno con «+ Nuevo chofer».</div>';
 }
 
 function rpForm(cual) {
   rpEdit = cual;
   const r = cual && cual !== 'nuevo' ? repartos.find(x => String(x.id) === String(cual)) : null;
   document.getElementById('rp-form').innerHTML = !cual ? '' : `<div class="lk-form">
-    <div class="pt-nuevo-tit">${r ? 'Editar el reparto de ' + hesc(r.encargado) : 'Reparto nuevo'}</div>
+    <div class="pt-nuevo-tit">Editar a ${hesc(r ? r.encargado : '')}</div>
     <div class="g">
-      <div><label for="rp-enc">Quién reparte *</label><input type="text" id="rp-enc" maxlength="60" value="${hesc(r ? r.encargado : '')}" placeholder="Ej: Gabriela Ferrell"></div>
-      <div><label for="rp-bod">De qué bodega sale lo que entrega</label><select id="rp-bod"><option value="">La del camión${bodCamion() ? ' (' + hesc(bodCamion().nombre) + ')' : ''}</option>${
+      <div><label for="rp-enc">Nombre *</label><input type="text" id="rp-enc" maxlength="60" value="${hesc(r ? r.encargado : '')}" placeholder="Ej: Gabriela Ferrell"></div>
+      <div${r && r.propio ? ' hidden' : ''}><label for="rp-cam">Sale normalmente en</label><select id="rp-cam">${opCamion(r && r.camion)}</select>
+        <div class="lk-ayuda">Se puede cambiar cada vez que le asignes pedidos.</div></div>
+      <div><label for="rp-bod">De qué bodega sale lo que lleva</label><select id="rp-bod"><option value="">La del camión${bodCamion() ? ' (' + hesc(bodCamion().nombre) + ')' : ''}</option>${
         bodVivas().map(b => `<option value="${Number(b.id)}"${r && String(r.bodega_id) === String(b.id) ? ' selected' : ''}>${hesc(b.nombre)}</option>`).join('')}</select>
         <div class="lk-ayuda">Si tiene stock propio, elige su bodega: ahí se descuenta lo que entregue. Si no está, créala en Bodegas y productos.</div></div>
     </div>
-    <label class="cal-check" style="margin-top:12px;text-transform:none;letter-spacing:0;color:var(--text)"><input type="checkbox" id="rp-propio"${r && r.propio ? ' checked' : ''}>
-      Va en nuestros camiones: en «Por despachar» se sigue armando por día y camión</label>
-    <div class="pcl-acc" style="margin-top:0"><button class="btn bmora bsm" id="rp-guardar" onclick="rpGuardar()">${r ? 'Guardar cambios' : 'Crear reparto'}</button>
+    <div class="pcl-acc" style="margin-top:12px"><button class="btn bmora bsm" id="rp-guardar" onclick="rpGuardar()">Guardar cambios</button>
       <button class="btn-mini" onclick="rpForm(null)">Cancelar</button></div></div>`;
   pintarRepartos();
   if (cual) document.getElementById('rp-enc').focus();
@@ -9614,19 +10073,19 @@ function rpForm(cual) {
 const codigoReparto = () => azarTxt(32, '0123456789abcdef');
 async function rpGuardar() {
   const encargado = document.getElementById('rp-enc').value.trim().replace(/\s+/g, ' ');
-  if (!encargado) { document.getElementById('rp-enc').focus(); return toastRojo('Escribe quién reparte.'); }
-  const fila = { encargado, propio: document.getElementById('rp-propio').checked, bodega_id: Number(document.getElementById('rp-bod').value) || null };
+  if (!encargado) { document.getElementById('rp-enc').focus(); return toastRojo('Escribe el nombre.'); }
+  const otro = choferes().find(r => String(r.id) !== String(rpEdit) && nombreSimple(r.encargado) === nombreSimple(encargado));
+  if (otro) return toastRojo(`Ya hay un chofer que se llama ${otro.encargado}.`);
+  const fila = { encargado, bodega_id: Number(document.getElementById('rp-bod').value) || null, camion: document.getElementById('rp-cam').value || null };
   const b = document.getElementById('rp-guardar');
   b.disabled = true;
   try {
-    const nuevo = rpEdit === 'nuevo';
-    if (nuevo) await sbSend('repartos', 'POST', { codigo: codigoReparto(), activo: true, ...fila });
-    else await sbSend(`repartos?id=eq.${Number(rpEdit)}`, 'PATCH', fila);
+    await sbSend(`repartos?id=eq.${Number(rpEdit)}`, 'PATCH', fila);
     await cargarRepartos();
     ptStock = {};
     rpForm(null); render();
-    toast(nuevo ? `Reparto de ${encargado} creado. Copia su link y asígnale pedidos en su fila.` : 'Cambios guardados');
-  } catch (e) { b.disabled = false; toastRojo('No se pudo guardar: ' + e.message); }
+    toast('Cambios guardados');
+  } catch (e) { b.disabled = false; toastRojo('No se pudo guardar: ' + faltaV82(e)); }
 }
 
 async function rpCambiar(id, fila, msg) {
@@ -9640,13 +10099,13 @@ function rpCambiarLink(id) {
 }
 function rpActivar(id, activo) {
   const r = repartos.find(x => String(x.id) === String(id));
-  if (!r || (!activo && !confirm(`¿Desactivar el reparto de ${r.encargado}? Su link deja de funcionar y sus pedidos vuelven a figurar como nuestros.`))) return;
-  rpCambiar(id, { activo }, activo ? 'Reparto activado' : 'Reparto desactivado');
+  if (!r || (!activo && !confirm(`¿Desactivar a ${r.encargado}? Su link deja de funcionar y lo que lleva en su vehículo vuelve a Por asignar. Lo que ya va en un camión sigue ahí.`))) return;
+  rpCambiar(id, { activo }, activo ? 'Chofer activado' : 'Chofer desactivado');
 }
 async function rpEliminar(id) {
   const r = repartos.find(x => String(x.id) === String(id));
-  if (!r || !confirm(`¿Eliminar el reparto de ${r.encargado}? Su link deja de funcionar y sus pedidos quedan como nuestros. No se puede deshacer.`)) return;
-  try { await sbSend(`repartos?id=eq.${Number(id)}`, 'DELETE'); pedidos.forEach(p => { if (String(p.reparto_id) === String(id)) p.reparto_id = null; }); await cargarRepartos(); pintarRepartos(); render(); toast('Reparto eliminado'); }
+  if (!r || !confirm(`¿Eliminar a ${r.encargado}? Su link deja de funcionar y lo que lleva en su vehículo vuelve a Por asignar. No se puede deshacer.\n\nSi puede volver a repartir, mejor desactívalo.`)) return;
+  try { await sbSend(`repartos?id=eq.${Number(id)}`, 'DELETE'); pedidos.forEach(p => { if (String(p.reparto_id) === String(id)) p.reparto_id = null; }); await cargarRepartos(); pintarRepartos(); render(); toast('Chofer eliminado'); }
   catch (e) { toastRojo('No se pudo eliminar: ' + e.message); }
 }
 
@@ -11079,6 +11538,6 @@ window.addEventListener('hashchange', () => {
   if (TOKEN && (id !== 'pedidos')) cargar();
 })();
 </script>
-<div id="version-marca" style="position:fixed;bottom:4px;right:8px;font-size:10px;font-weight:700;color:#9b8ab0;opacity:.7;z-index:5;pointer-events:none;font-family:sans-serif">v81</div>
+<div id="version-marca" style="position:fixed;bottom:4px;right:8px;font-size:10px;font-weight:700;color:#9b8ab0;opacity:.7;z-index:5;pointer-events:none;font-family:sans-serif">v82</div>
 </body>
 </html>

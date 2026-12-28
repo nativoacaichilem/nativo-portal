@@ -3,7 +3,7 @@ const HOY = new Date();
 export const iso = (dias, h = 10, m = 0) => { const d = new Date(HOY); d.setDate(d.getDate() + dias); d.setHours(h, m, 0, 0); return d.toISOString(); };
 export const dia = n => { const d = new Date(HOY); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
-export const COD = { gabriela: 'a'.repeat(31) + '1', jessie: 'b'.repeat(31) + '2', tono: 'c'.repeat(31) + '3', nosotros: 'd'.repeat(31) + '4' };
+export const COD = { gabriela: 'a'.repeat(31) + '1', jessie: 'b'.repeat(31) + '2', tono: 'c'.repeat(31) + '3', nosotros: 'd'.repeat(31) + '4', alvaro: 'e'.repeat(31) + '5', michael: 'f'.repeat(31) + '6' };
 
 const ACAI = 'Balde Açaí Nativo 3,6 L (3,6 L)', BM = 'Balde Açaí Blue Monkey 5 L (5 L)', PIT = 'Balde Pitaya Blue Monkey 3,6 L (3,6 L)',
       GRA = 'Granola Zero 1 kg (1 kg)', PAC = 'Paçoquita 100 un (100 un)', VASO = 'Vaso PET Nativo 12 oz (Classic) (50 un)';
@@ -52,7 +52,10 @@ export function datosBase() {
       { id: 1, codigo: COD.nosotros, encargado: 'Nosotros', zonas: [], propio: true, bodega_id: null, activo: true, ultimo_acceso: null, creado: iso(-30) },
       { id: 2, codigo: COD.gabriela, encargado: 'Gabriela Ferrell', zonas: [], propio: false, bodega_id: 4, activo: true, ultimo_acceso: iso(-1, 19, 5), creado: iso(-30) },
       { id: 3, codigo: COD.jessie, encargado: 'Jessie', zonas: [], propio: false, bodega_id: 3, activo: true, ultimo_acceso: iso(0, 9, 30), creado: iso(-30) },
-      { id: 4, codigo: COD.tono, encargado: 'Toño', zonas: [], propio: false, bodega_id: 5, activo: true, ultimo_acceso: null, creado: iso(-30) }
+      { id: 4, codigo: COD.tono, encargado: 'Toño', zonas: [], propio: false, bodega_id: 5, activo: true, ultimo_acceso: null, creado: iso(-30) },
+      // v82 · los que salen en nuestros camiones
+      { id: 5, codigo: COD.alvaro, encargado: 'Álvaro', zonas: [], propio: false, bodega_id: null, camion: 'camion-1', activo: true, ultimo_acceso: null, creado: iso(-5) },
+      { id: 6, codigo: COD.michael, encargado: 'Michael', zonas: [], propio: false, bodega_id: null, camion: 'camion-2', activo: true, ultimo_acceso: null, creado: iso(-5) }
     ],
     zonas: [
       { id: 'santiago-oriente', nombre: 'Santiago Oriente', color: '#6b35b8', orden: 1, activa: true },

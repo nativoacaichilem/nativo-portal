@@ -1357,7 +1357,21 @@ const PASOS_REPARTO = {
 
 // La oficina subió a un camión de Nativo un pedido asignado a otra persona: quien
 // reparte lo ve, para que sepa que va, pero no lo sale a entregar.
-const vaEnCamion = (p, rep) => !!p.ruta_id && !rep.propio;
+// v82 · si el camión lo lleva él, el pedido es suyo como cualquier otro.
+const vaEnCamion = (p, rep) => !!p.ruta_id && !rep.propio && !(rep.rutas || []).includes(Number(p.ruta_id));
+
+// v82 · las rutas de camión que lleva un chofer: las de hace tres semanas en
+// adelante, que es lo que su ventana muestra. Sin la columna (SQL de la v82 sin
+// correr), ninguna.
+async function rutasDeChofer(leer, rep) {
+  if (rep.propio) return [];
+  const desde = new Date(Date.now() - 21 * 86400_000).toISOString().slice(0, 10);
+  const filas = await leer(`bod_rutas?select=id&chofer_id=eq.${Number(rep.id)}&fecha=gte.${desde}&limit=200`).catch(() => []);
+  return filas.map(r => Number(r.id));
+}
+// Lo interno (traslados, producción, mermas) lo mueven solo los choferes de
+// Nativo. Quien tiene bodega propia (Gabriela, Jessie, Toño) no lo ve.
+const loVe = (p, rep) => REP_TIPOS.has(String(p.tipo || 'venta')) || (!rep.propio && !rep.bodega_id);
 
 function pedidoReparto(p, rep) {
   const marca = (p.reparto_marca && typeof p.reparto_marca === 'object') ? p.reparto_marca : null;
@@ -1391,7 +1405,10 @@ async function rutaReparto(cuerpo, SB_URL, SB_KEY) {
   if (!rep || rep.activo === false) return noSirve;
   // v80 · los suyos son los que la oficina le asignó. El de Nativo ve además
   // todo lo que no tiene a nadie.
-  const suyos = rep.propio ? `or=(reparto_id.is.null,reparto_id.eq.${Number(rep.id)})` : `reparto_id=eq.${Number(rep.id)}`;
+  // v82 · y los que van en un camión que lleva él.
+  rep.rutas = await rutasDeChofer(leer, rep);
+  const suyos = rep.propio ? `or=(reparto_id.is.null,reparto_id.eq.${Number(rep.id)})`
+    : rep.rutas.length ? `or=(reparto_id.eq.${Number(rep.id)},ruta_id.in.(${rep.rutas.join(',')}))` : `reparto_id=eq.${Number(rep.id)}`;
 
   // ── ver ──
   if (cuerpo.accion === 'ver') {
@@ -1405,7 +1422,7 @@ async function rutaReparto(cuerpo, SB_URL, SB_KEY) {
       // entregar: puede que ya lo lleve encima.
       leer(`pedidos?select=id,folio,emp,tipo,anulado_en,anulado_desde&${suyos}&estado=eq.anulado&anulado_en=gte.${desdeAnul}&order=anulado_en.desc&limit=20`).catch(() => [])
     ]);
-    const lista = [...abiertos, ...entregados].filter(p => REP_TIPOS.has(String(p.tipo || 'venta')));
+    const lista = [...abiertos, ...entregados].filter(p => loVe(p, rep));
     const usadas = new Set(lista.map(p => String(p.zona || '')).filter(Boolean));
     // Cuándo miró su lista por última vez: la oficina lo ve en el panel. Se
     // anota a lo más cada diez minutos, y si falla no importa.
@@ -1426,7 +1443,7 @@ async function rutaReparto(cuerpo, SB_URL, SB_KEY) {
     const id = String(cuerpo.id || ''), a = String(cuerpo.a || '');
     if (!/^\d+$/.test(id)) return { status: 400, datos: { error: 'Falta indicar cuál pedido.' } };
     const [p] = await leer(`pedidos?select=${REP_COLUMNAS}&id=eq.${id}&${suyos}&limit=1`);
-    if (!p || !REP_TIPOS.has(String(p.tipo || 'venta')))
+    if (!p || !loVe(p, rep))
       return { status: 409, datos: { cambio: true, error: 'Ese pedido ya no está en tu lista. La oficina se lo pasó a otra persona.' } };
     if (p.devuelto_tipo)
       return { status: 409, datos: { cambio: true, error: 'La oficina está revisando este pedido. Escríbeles antes de moverlo.' } };
@@ -1533,7 +1550,7 @@ export default {
       return json({
         // Qué versión está desplegada. Varias veces el problema fue que lo
         // que corría no era lo que se creía: con esto se ve de un vistazo.
-        version: 'v81 · anular con razón, y el stock sale solo',
+        version: 'v82 · choferes, por asignar y asignados',
         ok: !!key && !!env.ADMIN_TOKEN,
         supabase_url: !!(env.SUPABASE_URL || env.SB_URL || env.SUPABASE_PROJECT_URL) ? 'configurada' : 'por omisión',
         supabase_key: key ? 'configurada' : 'FALTA',

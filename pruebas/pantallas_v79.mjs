@@ -1,4 +1,4 @@
-// v79 a v81 · Las pantallas en un navegador de verdad, contra el Worker y una base
+// v79 a v82 · Las pantallas en un navegador de verdad, contra el Worker y una base
 // de mentira. Requiere Playwright y Chrome:  node pruebas/pantallas_v79.mjs
 // Con FOTOS=carpeta guarda capturas.
 import { readFileSync, existsSync, mkdirSync } from 'node:fs';
@@ -183,51 +183,55 @@ await p.locator('.fila-ped', { hasText: 'Local sin zona' }).locator('select.zona
 await p.waitForFunction(() => /Local sin zona: San Vicente/.test(document.body.innerText));
 ok('y queda guardada, sin decidir quién entrega', ped('Local sin zona').zona === 'san-vicente' && ped('Local sin zona').reparto_id === null);
 const quien = e => p.locator('.fila-ped', { hasText: e }).locator('select.quien-ent');
-ok('cada pedido dice quién lo entrega', await quien('Local sin zona').inputValue() === '' && await quien('Café Ola Norte').inputValue() === '3' && await quien('Traslado · Almafrigo').count() === 0);
+ok('cada pedido dice quién lo entrega', await quien('Local sin zona').inputValue() === '' && await quien('Café Ola Norte').inputValue() === '3');
+ok('un traslado solo lo lleva un chofer nuestro', (await quien('Traslado · Almafrigo').locator('option').allTextContents()).join('|') === '— Chofer —|Álvaro|Michael|＋ Nuevo chofer…', await quien('Traslado · Almafrigo').locator('option').allTextContents());
 await quien('Local sin zona').selectOption('2');
-await p.waitForFunction(() => /lo entrega Gabriela Ferrell\. Ya lo ve en su link/.test(document.body.innerText));
+await p.waitForFunction(() => /Local sin zona: Gabriela Ferrell\. Guardado/.test(document.body.innerText));
 ok('se asigna a mano desde la fila', ped('Local sin zona').reparto_id === 2);
 await quien('Local sin zona').selectOption('');
-await p.waitForFunction(() => /Local sin zona: lo entregamos nosotros/.test(document.body.innerText));
+await p.waitForFunction(() => /Local sin zona: Guardado/.test(document.body.innerText));
 ok('y se devuelve igual', ped('Local sin zona').reparto_id === null);
-await p.click('.ptab:has-text("Por despachar")');
+await p.click('.ptab:has-text("Por asignar")');
 const grupos = await p.$$eval('#tbody tr.grupo', x => x.map(e => e.textContent.trim().replace(/\s+/g, ' ')));
-ok('Por despachar separa lo de cada reparto', grupos.some(g => /Reparto de Jessie3/.test(g)) && grupos.some(g => /Reparto de Gabriela Ferrell1/.test(g)) && grupos.some(g => /Reparto de Toño1/.test(g)), grupos);
-ok('y lo nuestro sigue por día y camión', grupos.some(g => /sin camión|Sin día/.test(g)));
-await foto(p, '11-panel-por-despachar', { fullPage: true });
-await p.selectOption('#sel-reparto select', 'propio');
-ok('filtra solo lo nuestro', !(await p.textContent('#tbody')).includes('Hostal Punta de Lobos') && (await p.textContent('#tbody')).includes('Mercado Verde'));
+ok('Por asignar se ordena por zona, los retiros al final', grupos.map(g => g.replace(/\d.*/, '')).join('|') === '📍 Santiago Oriente|📍 Litoral|📍 San Vicente|📍 Pichilemu|📍 Sur de Chile|🏢 Retiros en oficina', grupos);
+await foto(p, '11-panel-por-asignar', { fullPage: true });
+await p.selectOption('#sel-reparto select', 'sin');
+ok('filtra lo que no tiene chofer', !(await p.textContent('#tbody')).includes('Hostal Punta de Lobos') && (await p.textContent('#tbody')).includes('Mercado Verde'));
+await p.selectOption('#sel-reparto select', '3');
+ok('o lo de uno', (await p.textContent('#tbody')).includes('Hostal Punta de Lobos') && !(await p.textContent('#tbody')).includes('Mercado Verde'));
 await p.selectOption('#sel-reparto select', '');
 await p.click('.ptab:has-text("En ruta")');
-ok('dice quién lo puso en ruta', /🛵 Jessie · hoy/.test(await p.textContent('#tbody')), await p.textContent('#tbody'));
+ok('dice quién lo puso en ruta', /🛵 Lo puso Jessie · hoy/.test(await p.textContent('#vista-chofer')), await p.textContent('#vista-chofer'));
 await p.click('.ptab:has-text("Entregados")');
 ok('lo que ya descontó no avisa', !(await p.textContent('#aviso-rep')).trim());
 db.tablas.bod_movimientos = []; await p.evaluate(() => cargarBodega(true).then(render));   // como si no hubieran podido
-ok('avisa lo entregado sin descontar bodega', /2 pedidos que movieron los repartos no pudieron descontar bodega/.test((await p.textContent('#aviso-rep')).replace(/\s+/g, ' ')), await p.textContent('#aviso-rep'));
+ok('avisa lo entregado sin descontar bodega', /2 pedidos que movieron los choferes no pudieron descontar bodega/.test((await p.textContent('#aviso-rep')).replace(/\s+/g, ' ')), await p.textContent('#aviso-rep'));
 await foto(p, '12-panel-entregados');
 await p.click('#b-desc-rep');
 await p.waitForFunction(() => /Bodega descontada en 2 pedidos/.test(document.body.innerText));
 const mv = db.tablas.bod_movimientos;
 ok('descuenta de la bodega de ese reparto', mv.length === 2 && mv.every(m => m.bodega_id === 3 && m.producto_id === 4) && mv.some(m => m.cantidad === 4 && m.doc === '3680'), mv);
 ok('y el aviso se va', !(await p.textContent('#aviso-rep')).trim());
-// guardar la tarjeta de un retiro de un reparto no le borra la zona
-await p.click('.ptab:has-text("Por despachar")');
+// guardar la tarjeta de un retiro no le borra la zona, y con el día queda asignado
+await p.click('.ptab:has-text("Por asignar")');
 await p.locator('.fila-ped', { hasText: 'Muestra Hotel Las Dunas' }).locator('.cli-ped b').first().click();
 await p.waitForSelector('#modal.open');
-ok('la tarjeta dice quién lo reparte', /Lo reparte Jessie/.test(await p.textContent('#mp-seg')) && await p.inputValue('#mquien') === '3');
-await p.selectOption('#mquien', '4');
+ok('un retiro no pide chofer', !(await p.isVisible('#mquien')));
+await p.fill('#mfentrega-dia', dia(2));
 await p.click('#bguardar'); await p.waitForSelector('#modal.open', { state: 'hidden' });
-ok('guardar un retiro conserva su zona, y la tarjeta también asigna', ped('Muestra Hotel Las Dunas').zona === 'pichilemu' && ped('Muestra Hotel Las Dunas').reparto_id === 4);
-ped('Muestra Hotel Las Dunas').reparto_id = 3; await p.evaluate(() => cargar()); await p.waitForTimeout(500);
-// en lote, y con uno que va en un camión nuestro
-await p.click('.ptab:has-text("Por despachar")');
-ped('Mercado Verde').ruta_id = 77; await p.evaluate(() => cargar()); await p.waitForTimeout(500);
-for (const e of ['Mercado Verde', 'Kiosko Caleta']) await p.locator('.fila-ped', { hasText: e }).locator('.td-check input').check();
-ok('la barra de seleccionados ofrece quién entrega', (await p.$$eval('#ab-quien option', o => o.map(x => x.textContent).join('|'))) === '— Quién entrega —|🚚 Nosotros|🛵 Gabriela Ferrell|🛵 Jessie|🛵 Toño', await p.$$eval('#ab-quien option', o => o.map(x => x.textContent)));
-await p.selectOption('#ab-quien', '4'); const nd0 = p.dialogos.length;
+ok('guardar un retiro conserva su zona', ped('Muestra Hotel Las Dunas').zona === 'pichilemu' && ped('Muestra Hotel Las Dunas').fecha_entrega === dia(2));
+ped('Muestra Hotel Las Dunas').fecha_entrega = null; await p.evaluate(() => cargar()); await p.waitForTimeout(500);
+// en lote, desde Por documentar
+await p.click('.ptab:has-text("Por documentar")');
+for (const e of ['Local sin zona', 'Bowl Lab']) await p.locator('.fila-ped', { hasText: e }).locator('.td-check input').check();
+ok('la barra de seleccionados ofrece los choferes', (await p.$$eval('#ab-quien option', o => o.map(x => x.textContent).join('|'))) === '— Chofer —|Álvaro|Michael|Gabriela Ferrell|Jessie|Toño', await p.$$eval('#ab-quien option', o => o.map(x => x.textContent)));
+await p.selectOption('#ab-quien', '4');
 await p.click('#ab-btn'); await p.waitForTimeout(900);
-ok('asigna varios de una vez y los saca de nuestro camión, preguntando', ped('Mercado Verde').reparto_id === 4 && ped('Mercado Verde').ruta_id === null && ped('Kiosko Caleta').reparto_id === 4 && p.dialogos.slice(nd0).some(d => /camión nuestro/.test(d)), p.dialogos.slice(nd0));
-ped('Mercado Verde').reparto_id = null; ped('Kiosko Caleta').reparto_id = null; await p.evaluate(() => { deselTabla(); return cargar(); }); await p.waitForTimeout(400);
+ok('asigna varios de una vez', ped('Local sin zona').reparto_id === 4 && ped('Bowl Lab').reparto_id === 4);
+await p.locator('.fila-ped', { hasText: 'Traslado · Almafrigo' }).locator('.td-check input').check(); const nd0 = p.dialogos.length;
+await p.selectOption('#ab-quien', '4'); await p.click('#ab-btn'); await p.waitForTimeout(300);
+ok('un traslado no se le pasa a quien tiene su bodega', p.dialogos.slice(nd0).some(d => /Toño no los lleva/.test(d)) && !ped('Traslado · Almafrigo → Bodega Pichilemu').reparto_id, p.dialogos.slice(nd0));
+ped('Local sin zona').reparto_id = null; ped('Bowl Lab').reparto_id = null; await p.evaluate(() => { deselTabla(); return cargar(); }); await p.waitForTimeout(400);
 
 console.log('Panel · links de compra');
 await p.click('.lat-item:has-text("Portal de clientes")');
@@ -269,32 +273,34 @@ await p.locator('.lk', { hasText: 'Pichilemu' }).getByRole('button', { name: 'El
 await p.waitForFunction(() => /Link eliminado/.test(document.body.innerText));
 ok('eliminar un link no toca sus pedidos', db.tablas.portal_links.length === 2 && ped('Café Ola Norte').link_nombre === 'Pichilemu' && ped('Café Ola Norte').link_id === null);
 
-console.log('Panel · repartos');
+console.log('Panel · choferes');
 await p.click('.lat-item[data-sec=repartos]');
 await p.waitForSelector('#rp-lista .lk');
 await p.waitForTimeout(400);
 const jes = p.locator('#rp-lista .lk', { hasText: 'Jessie' });
-ok('cada reparto con sus cuentas', /1Por documentar.*3Por despachar.*1En ruta.*1Entregados/.test((await jes.textContent()).replace(/\s+/g, ' ')), await jes.textContent());
+ok('cada reparto con sus cuentas', /1Por documentar.*3Por entregar.*1En ruta.*1Entregados/.test((await jes.textContent()).replace(/\s+/g, ' ')), await jes.textContent());
 ok('y cuándo lo abrió', /Lo abrió hoy/.test(await jes.textContent()));
 ok('cada uno sale de su bodega', /Sale de Bodega Pichilemu/.test(await jes.textContent()) && /Sale de Bodega San Vicente/.test(await p.locator('#rp-lista .lk', { hasText: 'Gabriela' }).textContent()));
 ok('avisa a quién le falta el stock de partida', /Bodega Sur de Chile \(Toño\)/.test(await p.textContent('#rp-avisos')) && !/Bodega San Vicente \(/.test(await p.textContent('#rp-avisos')), await p.textContent('#rp-avisos'));
 ok('sin avisos de zonas: se elige a mano', !/zona/i.test(await p.textContent('#rp-avisos')) && !/zona/i.test(await p.textContent('#rp-lista')), await p.textContent('#rp-avisos'));
-ok('lo nuestro es todo lo que no tiene a otra persona', /Todo lo que no tiene a otra persona/.test(await p.locator('#rp-lista .lk', { hasText: 'Nosotros' }).textContent()));
+ok('«Nosotros» junta lo que no tiene chofer', /Todo lo que no tiene chofer/.test(await p.locator('#rp-lista .lk', { hasText: 'Nosotros' }).textContent()));
 await foto(p, '16-panel-repartos', { fullPage: true });
-await p.click('#rp-crear');
-ok('crear un reparto no pide zonas', !(await p.$('.rp-zonas')));
-await foto(p, '17-panel-crear-reparto');
-await p.click('.lk-form >> text=Cancelar');
+ok('cada chofer dice en qué sale', /🚚 Camión 1/.test(await p.locator('#rp-lista .lk', { hasText: 'Álvaro' }).textContent()) && /Su vehículo/.test(await jes.textContent()));
+await p.locator('#rp-lista .lk', { hasText: 'Michael' }).getByRole('button', { name: 'Editar' }).click();
+await p.fill('#rp-enc', 'álvaro '); await p.click('#rp-guardar'); await p.waitForTimeout(200);
+ok('no deja dos con el mismo nombre', db.tablas.repartos[5].encargado === 'Michael' && /Ya hay un chofer que se llama Álvaro/.test(await p.textContent('#toast-admin')));
+await p.fill('#rp-enc', 'Michael'); await p.selectOption('#rp-cam', 'camion-1'); await foto(p, '17-panel-editar-chofer'); await p.click('#rp-guardar'); await p.waitForTimeout(500);
+ok('se cambia su camión', db.tablas.repartos[5].camion === 'camion-1'); db.tablas.repartos[5].camion = 'camion-2';
 const cod = db.tablas.repartos[2].codigo;
 await jes.getByRole('button', { name: 'Cambiar link' }).click();
 await p.waitForFunction(() => /Link cambiado/.test(document.body.innerText));
 ok('cambiar el link', db.tablas.repartos[2].codigo !== cod && /^[0-9a-f]{32}$/.test(db.tablas.repartos[2].codigo));
 await jes.getByRole('button', { name: 'Desactivar' }).click();
-await p.waitForFunction(() => /Reparto desactivado/.test(document.body.innerText));
+await p.waitForFunction(() => /Chofer desactivado/.test(document.body.innerText));
 await p.click('.lat-item:has-text("Pedidos")'); await p.waitForSelector('.fila-ped');
 await p.waitForTimeout(500);
-await p.click('.ptab:has-text("Por despachar")');
-ok('desactivado, sus pedidos vuelven a la lista normal', !/Reparto de Jessie/.test(await p.textContent('#tbody')) && /Hostal Punta de Lobos/.test(await p.textContent('#tbody')));
+await p.click('.ptab:has-text("Por asignar")');
+ok('desactivado, sus pedidos vuelven a Por asignar', /Hostal Punta de Lobos/.test(await p.textContent('#tbody')) && /Surf Bowls Infiernillo/.test(await p.textContent('#tbody')));
 ok('la ruta sigue abriendo', await (async () => { await p.click('.lat-item:has-text("Rutas")'); await p.waitForTimeout(300); return p.isVisible('#page-rutas'); })());
 ok('zonas sigue abriendo, con San Vicente en las comunas', await (async () => { await p.click('#lat-mas'); await p.click('.lat-item:has-text("Zonas y comunas")'); await p.waitForTimeout(300); return /san vicente/.test(await p.textContent('#zn-comunas')); })());
 ok('sin errores', !p.errores.length, p.errores);
@@ -304,7 +310,7 @@ p = await pagina(390, 844, true);
 await p.goto(SITIO + 'admin.html#repartos'); await p.waitForTimeout(500);
 ok('sin haber entrado no dice que la sesión expiró', !/expiró/.test(await p.textContent('#lerr')) && await p.isVisible('#login'));
 await entrar('#repartos'); await p.waitForSelector('#rp-lista .lk'); await p.waitForTimeout(600);
-ok('al entrar, Repartos trae sus cuentas', /[1-9]\d*Por despachar/.test((await p.locator('#rp-lista .lk', { hasText: 'Toño' }).textContent()).replace(/\s+/g, ' ')), await p.locator('#rp-lista .lk', { hasText: 'Toño' }).textContent());
+ok('al entrar, Repartos trae sus cuentas', /[1-9]\d*Por entregar/.test((await p.locator('#rp-lista .lk', { hasText: 'Toño' }).textContent()).replace(/\s+/g, ' ')), await p.locator('#rp-lista .lk', { hasText: 'Toño' }).textContent());
 ok('repartos en el celular no se desborda', await sinDesborde(p));
 await foto(p, '18-panel-repartos-celular');
 await p.context().close();
@@ -316,22 +322,22 @@ p = await pagina(1360, 900);
 await entrar('#pedidos');
 const filaDe = e => p.locator('.fila-ped', { hasText: e });
 const tabs = async () => (await p.$$eval('#ped-tabs button', x => x.map(b => b.textContent.replace(/\s+/g, ' ').trim()))).join('|');
-ok('ventas, muestras, traslados y tareas esperan juntos', await tabs() === 'Por documentar7|Por despachar7|En ruta1|Devueltos0|Entregados1|Anulados0', await tabs());
+ok('ventas, muestras, traslados y tareas esperan juntos', await tabs() === 'Por documentar7|Por asignar6|Asignados1|En ruta1|Devueltos0|Entregados1|Anulados0', await tabs());
 ok('por orden de llegada', (await p.$$eval('.fila-ped .cli-ped > b', x => x.map(b => b.textContent))).slice(0, 3).join('|') === 'Degustación Feria Vitacura|Gimnasio Tagua|Café Ola Norte');
 ok('a la venta le pide factura y al resto guía', await filaDe('Gimnasio Tagua').getByPlaceholder('N° factura').count() === 1 && await filaDe('Degustación').getByPlaceholder('N° guía').count() === 1 &&
   await filaDe('Traslado · Almafrigo').getByPlaceholder('N° guía').count() === 1);
 ok('«No lleva guía» solo en la tarea', await p.getByRole('button', { name: 'No lleva guía' }).count() === 1 && await filaDe('Buscar etiquetas').getByRole('button', { name: 'No lleva guía' }).count() === 1);
 await filaDe('Degustación').getByPlaceholder('N° guía').fill('90'); await p.keyboard.press('Enter');
-await p.waitForFunction(() => /guía N° 90\. Pasó a Por despachar/.test(document.body.innerText));
+await p.waitForFunction(() => /guía N° 90\. Pasó a Por asignar/.test(document.body.innerText));
 ok('la guía se guarda en su columna y no toca la factura', ped('Degustación Feria Vitacura').guia_num === '90' && ped('Degustación Feria Vitacura').factura_num === '' && ped('Degustación Feria Vitacura').estado === 'pendiente');
 await filaDe('Gimnasio Tagua').getByPlaceholder('N° factura').fill('3710'); await filaDe('Gimnasio Tagua').getByTitle('Poner factura').click();
-await p.waitForFunction(() => /factura N° 3710\. Pasó a Por despachar/.test(document.body.innerText));
+await p.waitForFunction(() => /factura N° 3710\. Pasó a Por asignar/.test(document.body.innerText));
 ok('la factura sigue como siempre', ped('Gimnasio Tagua').factura_num === '3710' && ped('Gimnasio Tagua').estado === 'facturado');
 await filaDe('Buscar etiquetas').getByRole('button', { name: 'No lleva guía' }).click();
 await p.waitForFunction(() => /no lleva guía/.test(document.body.innerText));
-ok('la tarea pasa sin guía', ped('Buscar etiquetas en la imprenta').sin_guia === true && await tabs() === 'Por documentar4|Por despachar10|En ruta1|Devueltos0|Entregados1|Anulados0', await tabs());
+ok('la tarea pasa sin guía', ped('Buscar etiquetas en la imprenta').sin_guia === true && await tabs() === 'Por documentar4|Por asignar9|Asignados1|En ruta1|Devueltos0|Entregados1|Anulados0', await tabs());
 await p.fill('#buscar', '90'); await p.waitForTimeout(150);
-ok('se busca por N° de guía', /También en: ?Por despachar/.test(await p.textContent('#ped-otras')), await p.textContent('#ped-otras'));
+ok('se busca por N° de guía', /También en: ?Por asignar/.test(await p.textContent('#ped-otras')), await p.textContent('#ped-otras'));
 await p.fill('#buscar', '');
 // sacarlo a la calle sin guía: avisa
 await filaDe('Traslado · Almafrigo').locator('.cli-ped b').first().click();
@@ -343,11 +349,10 @@ const nd = p.dialogos.length;
 await p.click('#bguardar'); await p.waitForSelector('#modal.open', { state: 'hidden' });
 ok('si sale sin guía, lo advierte', p.dialogos.slice(nd).some(d => /no tiene guía de despacho/.test(d)), p.dialogos.slice(nd));
 await p.click('.ptab:has-text("En ruta")');
-ok('y en ruta queda en rojo', /Falta guía/.test(await filaDe('Traslado · Almafrigo').textContent()));
+ok('y en ruta queda en rojo', /Falta guía/.test(await p.locator('.cl', { hasText: 'Traslado · Almafrigo' }).textContent()));
 // al entregar, la guía queda en el libro de bodega
-await p.click('.ptab:has-text("Por despachar")');
-ok('la semana se abre en Por despachar', await p.isVisible('#card-semana'));
-await foto(p, '21-panel-despachar');
+await p.click('.ptab:has-text("Por asignar")');
+ok('en Por asignar no está la semana: el día se elige al lado', !(await p.isVisible('#b-semana')) && await p.isVisible('#pa-lado'));
 await filaDe('Degustación').locator('.cli-ped b').first().click(); await p.waitForSelector('#modal.open');
 await p.evaluate(() => elegirEstadoModal('entregado')); await p.click('#bguardar');
 await p.waitForSelector('#modal.open', { state: 'hidden' }); await p.waitForTimeout(500);
@@ -459,7 +464,7 @@ for (const f of ['bodega', 'compras', 'kpi', 'maquinas', 'planner']) {
   p = await pagina(1360, 900);
   await p.addInitScript(() => { try { sessionStorage.setItem('nativo_token', 'clave'); } catch (_) {} });
   await p.goto(SITIO + f + '.html'); await p.waitForTimeout(900);
-  ok(f + ': la barra lateral trae Repartos', await p.locator('.lat-item[data-sec=repartos]').textContent().then(t => /Repartos$/.test(t.trim())));
+  ok(f + ': la barra lateral trae Choferes', await p.locator('.lat-item[data-sec=repartos]').textContent().then(t => /Choferes$/.test(t.trim())));
   if (f === 'bodega') {
     await p.evaluate(() => { const m = document.getElementById('mod-quien'); if (m) m.classList.remove('open'); });
     await p.click('#lat-mas'); await p.click('.lat-item:has-text("Bodegas y productos")'); await p.waitForTimeout(400);
@@ -476,32 +481,34 @@ nueva();
 p = await pagina(1360, 900);
 await entrar('#pedidos');
 const tab = t => p.click(`.ptab:has-text("${t}")`);
-const fila = e => p.locator('.fila-ped', { hasText: e });
+const fila = e => p.locator('.fila-ped, .cl', { hasText: e });
 const movsDe = e => db.tablas.bod_movimientos.filter(m => m.pedido_id === ped(e).id);
 const netoDe = e => { const n = {}; movsDe(e).forEach(m => { const k = m.bodega_id + '/' + m.producto_id; n[k] = (n[k] || 0) + (m.tipo === 'salida' ? 1 : -1) * m.cantidad; }); return JSON.stringify(Object.fromEntries(Object.entries(n).filter(([, v]) => v))); };
 const espera = re => p.waitForFunction(x => new RegExp(x).test(document.body.innerText), re.source);
-const abrirFicha = async e => { await fila(e).locator('.cli-ped b').first().click(); await p.waitForSelector('#modal.open'); };
+const abrirFicha = async e => { await fila(e).locator('.cli-ped b, .cl-m b').first().click(); await p.waitForSelector('#modal.open'); };
 
 // la ficha: En ruta descuenta; volver atrás devuelve
-await tab('Por despachar'); await abrirFicha('Mercado Verde');
+await tab('Por asignar'); await abrirFicha('Mercado Verde');
 await p.click('#mp-estados button:has-text("En ruta")'); await p.click('#bguardar');
 await espera(/Mercado Verde: bodega descontada/);
 ok('al guardar «En ruta» descuenta solo', netoDe('Mercado Verde') === '{"1/6":6}', netoDe('Mercado Verde'));
 await tab('En ruta');
-ok('la fila lo dice', /Bodega descargada/.test(await fila('Mercado Verde').textContent()));
+ok('la tarjeta lo dice', /✔ stock descontado/.test(await p.locator('.ch', { hasText: 'Mercado Verde' }).textContent()));
 await abrirFicha('Mercado Verde'); await p.click('#mp-estados button:has-text("Facturado")'); await p.click('#bguardar');
 await espera(/Mercado Verde: el stock volvió a la bodega/);
 ok('si vuelve a Facturado, el stock vuelve', netoDe('Mercado Verde') === '{}' && movsDe('Mercado Verde').length === 2);
-await tab('Por despachar');
+await tab('Por asignar'); await fila('Mercado Verde').locator('.sale-de').click();
 ok('y se puede elegir la bodega de nuevo', await fila('Mercado Verde').locator('.pf-bod').count() === 1);
 await fila('Mercado Verde').locator('.pf-bod').selectOption('2'); await espera(/Sale de Almafrigo/);
 
 // varios a la vez
-await fila('Mercado Verde').locator('.td-check input').check(); await fila('Cafetería Los Castaños').locator('.td-check input').check(); await fila('Cafetería Volcán').locator('.td-check input').check();
 ped('Cafetería Volcán').detalle = 'Producto Raro (1 kg) x2';
-await p.selectOption('#ab-estado', 'en-ruta'); p.dialogos.length = 0; await p.click('#ab-btn');
-await p.waitForFunction(() => document.getElementById('ab-btn').textContent === 'Aplicar'); await p.waitForTimeout(300);
-ok('varios a la vez: descuenta los que puede y dice cuál no', p.dialogos.some(d => /Bodega descontada en 2 pedidos/.test(d) && /Cafetería Volcán \(no calza con bodega: Producto Raro/.test(d)), p.dialogos);
+Object.assign(ped('Mercado Verde'), { reparto_id: 5, fecha_entrega: dia(0) }); ped('Cafetería Los Castaños').fecha_entrega = dia(0); ped('Cafetería Volcán').fecha_entrega = dia(0);
+await p.evaluate(() => cargar()); await tab('Asignados'); await p.waitForTimeout(500);
+for (const e of ['Mercado Verde', 'Cafetería Los Castaños', 'Cafetería Volcán']) await fila(e).locator('> input').check();
+p.dialogos.length = 0; await p.click('#asb-mas button:has-text("Pasar a En ruta")');
+await espera(/Sin descontar bodega: Cafetería Volcán \(no calza con bodega: Producto Raro/);
+ok('varios a la vez: pregunta, descuenta los que puede y dice cuál no', p.dialogos.length === 1 && /¿Pasar 3 pedidos a «En ruta»\?/.test(p.dialogos[0]), p.dialogos);
 ok('cada uno de su bodega', netoDe('Mercado Verde') === '{"2/6":6}' && netoDe('Cafetería Los Castaños') === '{"4/4":8}', [netoDe('Mercado Verde'), netoDe('Cafetería Los Castaños')]);
 await tab('En ruta');
 ok('el que no pudo queda con su botón', await fila('Cafetería Volcán').locator('.btn-desc').count() === 1);
@@ -577,16 +584,16 @@ ok('al llegar la factura de algo entregado, descuenta', netoDe('Gimnasio Tagua')
 // lo que mueve otra persona se ve al actualizar, sin recargar la página
 await llamarWorker('/reparto', { codigo: COD.jessie, accion: 'mover', id: ped('Surf Bowls Infiernillo').id, a: 'ruta' });
 await p.evaluate(() => cargar()); await tab('En ruta'); await p.waitForTimeout(700);
-ok('lo que descontó un reparto se ve al actualizar', /Bodega descargada/.test(await fila('Surf Bowls Infiernillo').textContent()) && await fila('Surf Bowls Infiernillo').locator('.btn-desc').count() === 0, await fila('Surf Bowls Infiernillo').textContent());
+ok('lo que descontó un reparto se ve al actualizar', await fila('Surf Bowls Infiernillo').locator('.btn-desc').count() === 0, await fila('Surf Bowls Infiernillo').textContent());
 await llamarWorker('/reparto', { codigo: COD.jessie, accion: 'mover', id: ped('Surf Bowls Infiernillo').id, a: 'despachar' });
-await p.evaluate(() => cargar()); await tab('Por despachar'); await p.waitForTimeout(700);
+await p.evaluate(() => cargar()); await tab('Asignados'); await p.waitForTimeout(700); await fila('Surf Bowls Infiernillo').locator('.cl-v').click();
 ok('y lo que devolvió también', await fila('Surf Bowls Infiernillo').locator('.pf-bod').count() === 2 && netoDe('Surf Bowls Infiernillo') === '{}');
 
 // devueltos
 Object.assign(ped('Mercado Verde'), { devuelto_tipo: 'no-entregado', devuelto_motivo: 'Local cerrado' }); await p.evaluate(() => cargar()); await p.waitForTimeout(700);
 await tab('Devueltos'); await fila('Mercado Verde').locator('button:has-text("Reprogramar")').click(); await p.click('#dev-ok'); await espera(/Reingreso a bodega aprobado/);
 ok('un devuelto reprogramado devuelve el stock', netoDe('Mercado Verde') === '{}' && ped('Mercado Verde').estado === 'facturado', netoDe('Mercado Verde'));
-await p.waitForTimeout(500); await tab('Por despachar'); await abrirFicha('Mercado Verde'); await p.click('#mp-estados button:text-is("Entregado")'); await p.click('#bguardar'); await espera(/Mercado Verde: bodega descontada/);
+await p.waitForTimeout(500); await tab('Por asignar'); await abrirFicha('Mercado Verde'); await p.click('#mp-estados button:text-is("Entregado")'); await p.click('#bguardar'); await espera(/Mercado Verde: bodega descontada/);
 ok('y al salir de nuevo, descuenta de nuevo', netoDe('Mercado Verde') === '{"2/6":6}', netoDe('Mercado Verde'));
 // cambiar lo pedido con el stock afuera
 await tab('Entregados'); await p.waitForTimeout(300); await abrirFicha('Mercado Verde');
@@ -629,6 +636,113 @@ await p.evaluate(() => { localStorage.setItem('nativo_bod_vuelta_1', JSON.string
 await p.click('#hoja-ok'); await p.waitForTimeout(900);
 ok('bodega: al cerrar la ruta no descuenta de nuevo', ped('Mercado Verde').estado === 'entregado' && movsDe('Mercado Verde').length === 1 && ped('Cafetería Volcán').devuelto_tipo === 'no-entregado', [ped('Mercado Verde').estado, movsDe('Mercado Verde').length]);
 ok('bodega: sin errores', !p.errores.length, p.errores);
+await p.context().close();
+
+// ══ v82 · por asignar, asignados y choferes ══
+console.log('Por asignar y Asignados');
+nueva(); let R = db.tablas.bod_rutas;
+R.push({ id: 90, fecha: dia(-4), camion: 'camion-2', chofer: 'MARTIN', estado: 'cerrada', chofer_id: null }, { id: 91, fecha: dia(-3), camion: 'camion-2', chofer: 'Martín', estado: 'cerrada', chofer_id: null },
+  { id: 92, fecha: dia(-3), camion: 'camion-1', chofer: 'alvaro', estado: 'cerrada', chofer_id: null });
+db.tablas.agenda_dias.push({ fecha: dia(1), nota: 'Oriente y centro' });
+p = await pagina(1360, 900); await entrar('#pedidos'); await tab('Por asignar');
+const lado = t => p.locator('#pa-lado .pa-op', { hasText: t }), okA = p.locator('#pa-lado .pa-ok'), marca = e => fila(e).locator('.td-check input').check();
+const chof = n => p.locator('#vista-chofer .ch', { has: p.locator('.ch-n b', { hasText: n }) });
+const rutaDe = e => R.find(r => r.id === ped(e).ruta_id);
+ok('sin marcar nada, el botón dice qué hacer', await okA.textContent() === 'Marca pedidos en la lista' && await okA.isDisabled());
+ok('el día muestra su nota', /Oriente y centro/.test(await lado('Mañana').textContent()));
+await marca('Mercado Verde'); await marca('Kiosko Caleta');
+ok('con pedidos marcados pide día y chofer', await okA.textContent() === '2 pedidos: elige día y chofer' && await okA.isDisabled());
+await lado('Mañana').click(); await lado('Álvaro').click();
+ok('y dice exactamente qué va a hacer', await okA.textContent() === 'Asignar 2 pedidos a Álvaro · mañana' && await okA.isEnabled());
+ok('el botón Asignar se ve sin bajar', await okA.evaluate(e => { const b = e.getBoundingClientRect(); return b.bottom <= innerHeight && b.top > 0; }));
+await foto(p, '40-por-asignar'); await okA.click(); await espera(/2 pedidos: Álvaro · mañana\. En Asignados/);
+ok('los dos van en una sola ruta de su camión, ese día', ped('Mercado Verde').ruta_id === ped('Kiosko Caleta').ruta_id && rutaDe('Mercado Verde').camion === 'camion-1' && rutaDe('Mercado Verde').fecha === dia(1) && rutaDe('Mercado Verde').chofer === 'Álvaro' && rutaDe('Mercado Verde').chofer_id === 5 && rutaDe('Mercado Verde').bodega_id === 1 && ped('Kiosko Caleta').fecha_entrega === dia(1), R);
+ok('salen de Por asignar', await fila('Mercado Verde').count() === 0 && /Asignados3/.test((await p.textContent('#ped-tabs')).replace(/\s+/g, '')));
+// de a uno, en la fila: no pasa hasta que tiene los dos
+await fila('Cafetería Volcán').locator('.as-ctl select').selectOption('6'); await espera(/Cafetería Volcán: Michael\. Falta el día/);
+ok('solo con chofer sigue en Por asignar', await fila('Cafetería Volcán').count() === 1 && ped('Cafetería Volcán').reparto_id === 6 && !ped('Cafetería Volcán').ruta_id);
+await fila('Cafetería Volcán').locator('.as-ctl input').fill(dia(1)); await espera(/Cafetería Volcán: Michael · mañana\. En Asignados/);
+ok('con el día entra a la ruta de su camión', rutaDe('Cafetería Volcán').camion === 'camion-2' && ped('Cafetería Volcán').reparto_id === null);
+await fila('Hostal Punta de Lobos').locator('.as-ctl input').fill(dia(1)); await espera(/Hostal Punta de Lobos: Jessie · mañana/);
+ok('quien va por su cuenta no usa camión', ped('Hostal Punta de Lobos').reparto_id === 3 && !ped('Hostal Punta de Lobos').ruta_id && R.length === 5, R.length);
+// crear un chofer ahí mismo
+await marca('Cafetería Los Castaños'); await lado('Nuevo chofer').click(); await p.waitForSelector('#modal-chofer.open');
+ok('ofrece los nombres ya usados, una vez cada uno y sin los que ya existen', (await p.$$eval('#ch-usados button', x => x.map(b => b.textContent))).join() === 'Martín', await p.$$eval('#ch-usados button', x => x.map(b => b.textContent)));
+await p.fill('#ch-nombre', 'ALVARO'); await p.click('#ch-ok'); ok('no crea a «ALVARO» si ya está Álvaro', /Ya hay un chofer que se llama Álvaro/.test(await p.textContent('#ch-alert')) && db.tablas.repartos.length === 6);
+await p.click('#ch-usados button'); await foto(p, '41-nuevo-chofer');
+ok('propone el camión en que más salió', await p.locator('#ch-camion button', { hasText: 'Camión 2' }).getAttribute('aria-pressed') === 'true');
+await p.click('#ch-ok'); await p.waitForSelector('#modal-chofer.open', { state: 'hidden' });
+const martin = db.tablas.repartos.find(r => r.encargado === 'Martín');
+ok('queda creado, con su link, y sus rutas de antes pasan a ser suyas', martin && martin.camion === 'camion-2' && /^[0-9a-f]{32}$/.test(martin.codigo) && R[0].chofer_id === martin.id && R[1].chofer_id === martin.id && R[2].chofer_id === null, [martin, R.slice(0, 3)]);
+ok('y elegido para asignar', await okA.textContent() === 'Asignar 1 pedido a Martín · mañana', await okA.textContent());
+// otro camión solo por hoy; el camión 1 ya lo lleva Álvaro
+await p.click('#pa-lado .pa-seg button:has-text("Camión 1")'); await okA.click(); await espera(/Cafetería Los Castaños: Martín · mañana/);
+ok('dos choferes en el mismo camión son dos viajes', rutaDe('Cafetería Los Castaños').camion === 'camion-1' && rutaDe('Cafetería Los Castaños').id !== rutaDe('Mercado Verde').id && rutaDe('Mercado Verde').chofer === 'Álvaro');
+
+// asignados
+await tab('Asignados'); await p.waitForTimeout(300); await foto(p, '42-asignados', { fullPage: true });
+ok('por día', (await p.$$eval('.chd-t b', x => x.map(e => e.textContent))).join() === 'Hoy,Mañana');
+ok('y por chofer, primero los camiones', (await p.$$eval('.chd:nth-child(2) .ch-n b', x => x.map(e => e.textContent))).join() === 'Álvaro,Martín,Michael,Jessie', await p.$$eval('.chd:nth-child(2) .ch-n b', x => x.map(e => e.textContent)));
+ok('cada tarjeta suma sus cajas', /Camión 1 · 2 pedidos · 11 cajas/.test(await chof('Álvaro').textContent()), await chof('Álvaro').textContent());
+await chof('Álvaro').getByRole('button', { name: 'Total a cargar' }).click();
+ok('y el total por producto', /6Balde Açaí Blue Monkey 5 L5Balde Açaí Nativo 3,6 L/.test((await chof('Álvaro').locator('.ch-tot').textContent()).replace(/\s+/g, ' ')), await chof('Álvaro').locator('.ch-tot').textContent());
+await chof('Álvaro').getByRole('button', { name: 'Mandar a bodega' }).click(); await espera(/Bodega ya ve el Camión 1 de Álvaro/);
+ok('se manda a bodega desde la tarjeta', rutaDe('Mercado Verde').estado === 'en_bodega' && /✔ En bodega/.test(await chof('Álvaro').textContent()));
+// mover a otro día: ruta nueva, la vacía desaparece
+const rMichael = ped('Cafetería Volcán').ruta_id;
+await chof('Michael').getByRole('button', { name: 'Cambiar día o chofer' }).click(); await p.waitForSelector('#modal-asig.open');
+await p.locator('#ma-cuerpo .pa-op').nth(2).click(); ok('dice a qué día los pasa', /^Pasar 1 pedido al /.test(await p.textContent('#ma-cuerpo .pa-ok')), await p.textContent('#ma-cuerpo .pa-ok')); await foto(p, '43-cambiar'); await p.click('#ma-cuerpo .pa-ok'); await p.waitForSelector('#modal-asig.open', { state: 'hidden' }); await p.waitForTimeout(400);
+R = db.tablas.bod_rutas;
+ok('cambiar solo el día conserva chofer y camión', rutaDe('Cafetería Volcán').fecha === dia(2) && rutaDe('Cafetería Volcán').chofer === 'Michael' && ped('Cafetería Volcán').fecha_entrega === dia(2), rutaDe('Cafetería Volcán'));
+ok('y la ruta que quedó vacía se borra', !R.some(r => r.id === rMichael));
+// ya cargado: pregunta
+ped('Kiosko Caleta').carga = [{ producto_id: 4, cantidad: 5, medida: 'caja' }]; await p.evaluate(() => cargar()); await p.waitForTimeout(600);
+await fila('Kiosko Caleta').locator('> input').check(); p.dialogos.length = 0; await p.click('#asb-mas button:has-text("Volver a Por asignar")'); await espera(/Kiosko Caleta de vuelta en Por asignar/);
+ok('si bodega ya lo cargó, pregunta antes', /ya está cargado en el camión/.test(p.dialogos[0] || ''), p.dialogos);
+ok('vuelve sin día, chofer ni carga', !ped('Kiosko Caleta').ruta_id && !ped('Kiosko Caleta').fecha_entrega && !ped('Kiosko Caleta').carga && rutaDe('Mercado Verde').estado === 'en_bodega');
+// la ficha
+await abrirFicha('Mercado Verde'); ok('la ficha dice chofer y día', await p.inputValue('#mquien') === '5' && await p.inputValue('#mfentrega-dia') === dia(1));
+const rAlv = ped('Mercado Verde').ruta_id; await p.fill('#mcom', 'ok'); await p.click('#bguardar'); await p.waitForSelector('#modal.open', { state: 'hidden' }); await p.waitForTimeout(300);
+ok('guardar otra cosa no lo mueve de ruta', ped('Mercado Verde').ruta_id === rAlv && ped('Mercado Verde').reparto_id === null);
+await abrirFicha('Mercado Verde'); await p.selectOption('#mquien', '3'); await p.click('#bguardar'); await p.waitForSelector('#modal.open', { state: 'hidden' }); await p.waitForTimeout(500); R = db.tablas.bod_rutas;
+ok('cambiar el chofer en la ficha lo saca del camión', ped('Mercado Verde').reparto_id === 3 && ped('Mercado Verde').ruta_id === null && ped('Mercado Verde').fecha_entrega === dia(1) && !R.some(r => r.id === rAlv));
+await abrirFicha('Mercado Verde'); await p.selectOption('#mquien', '5'); await p.fill('#mfentrega-dia', dia(0)); await p.click('#bguardar'); await p.waitForSelector('#modal.open', { state: 'hidden' }); await p.waitForTimeout(500);
+ok('y de vuelta, con otro día', rutaDe('Mercado Verde').fecha === dia(0) && rutaDe('Mercado Verde').chofer_id === 5);
+// en ruta
+await chof('Álvaro').getByRole('button', { name: 'Pasar a En ruta' }).click(); await espera(/Mercado Verde a En ruta\. Stock al día/);
+ok('uno solo no pregunta, y descuenta', netoDe('Mercado Verde') === '{"1/6":6}');
+await tab('Por asignar'); await marca('Kiosko Caleta'); await p.evaluate(d => { asig = { dia: d, ch: 5, camion: undefined }; pintarAsig(); }, dia(0)); rutaDe('Mercado Verde').estado = 'cargada'; await okA.click(); await espera(/Kiosko Caleta: Álvaro · hoy/);
+ok('si su camión ya salió, es un segundo viaje', rutaDe('Kiosko Caleta').id !== rutaDe('Mercado Verde').id && rutaDe('Kiosko Caleta').estado === 'armada');
+await tab('En ruta'); await p.waitForTimeout(300); await foto(p, '44-en-ruta', { fullPage: true });
+await fila('Mercado Verde').getByRole('button', { name: 'Entregado' }).click(); await espera(/Mercado Verde a Entregado/);
+ok('Entregado con un clic, sin descontar de nuevo', ped('Mercado Verde').estado === 'entregado' && movsDe('Mercado Verde').length === 1);
+await tab('Entregados'); ok('lo entregado, día por día', (await p.$$eval('#tbody tr.grupo', x => x.map(e => e.textContent.trim().replace(/\s+/g, ' ')))).some(t => /^✅ Hoy ?1/.test(t)), await p.$$eval('#tbody tr.grupo', x => x.map(e => e.textContent.trim())));
+// una ruta de antes: nombre a mano y sin día en el pedido
+R = db.tablas.bod_rutas; R.push({ id: 300, fecha: dia(1), camion: 'camion-2', chofer: 'JAÑA', estado: 'en_bodega', chofer_id: null, bodega_id: 1 });
+Object.assign(ped('Cafetería Los Castaños'), { ruta_id: 300, fecha_entrega: null }); await p.evaluate(() => cargar()); await tab('Asignados'); await p.waitForTimeout(600);
+ok('las rutas armadas antes siguen en su día', /Camión 2 · 1 pedido/.test(await chof('JAÑA').textContent()));
+await abrirFicha('Cafetería Los Castaños'); ok('con el chofer escrito a mano', await p.inputValue('#mquien') === 'actual' && await p.inputValue('#mfentrega-dia') === dia(1)); await p.click('#bguardar'); await p.waitForSelector('#modal.open', { state: 'hidden' });
+ok('y guardar no lo cambia', ped('Cafetería Los Castaños').ruta_id === 300 && R.find(r => r.id === 300).chofer === 'JAÑA');
+// atrasado
+R.find(r => r.id === 300).fecha = dia(-1); await p.evaluate(() => cargar()); await p.waitForTimeout(600);
+ok('lo que no salió su día se ve atrasado', /Ayer.*no salió ese día/.test((await p.textContent('.chd.atrasado')).replace(/\s+/g, ' ')));
+await chof('JAÑA').locator('summary').click(); await chof('JAÑA').getByRole('button', { name: 'Ruta con Claude' }).click(); await p.waitForTimeout(400);
+ok('la ruta para Claude sale de la tarjeta', /Cafetería Los Castaños/.test(await p.textContent('#pout')) && await p.isVisible('#page-rutas'));
+ok('sin errores', !p.errores.length, p.errores); await p.context().close();
+
+for (const [an, al, mv2] of [[390, 844, true], [950, 800, false]]) {
+  p = await pagina(an, al, mv2); await entrar('#pedidos');
+  for (const t of ['Por asignar', 'Asignados', 'En ruta']) { await tab(t); await p.waitForTimeout(250); ok(`${t} a ${an}: no se desborda`, await sinDesborde(p)); }
+  await tab('Por asignar'); await fila('Hostal').or(fila('Muestra Hotel')).first().locator('.td-check input').check(); await p.click('#asb-asignar'); await p.waitForSelector('#modal-asig.open'); await p.waitForTimeout(200);
+  ok(`asignar a ${an}: se abre en una ventana`, await sinDesborde(p) && await p.isVisible('#ma-cuerpo .pa-ok')); await foto(p, `45-asignar-${an}`); ok('sin errores', !p.errores.length, p.errores); await p.context().close();
+}
+// la ventana del chofer
+nueva(); db.tablas.bod_rutas.push({ id: 7, fecha: dia(0), camion: 'camion-1', chofer: 'Álvaro', chofer_id: 5, estado: 'en_bodega', bodega_id: 1 });
+Object.assign(ped('Mercado Verde'), { ruta_id: 7 }); Object.assign(ped('Traslado · Almafrigo → Bodega Pichilemu'), { ruta_id: 7, guia_num: '50' });
+p = await pagina(390, 844, true); await p.goto(SITIO + 'repartos.html#' + COD.alvaro); await p.waitForSelector('.tj');
+ok('el chofer ve en su link lo que va en su camión', /2 pedidos por entregar/.test(await p.textContent('#saludo')) && /Mercado Verde/.test(await p.textContent('#lista')) && /Traslado/.test(await p.textContent('#lista')), await p.textContent('#lista'));
+await foto(p, '46-chofer-link'); await p.locator('.tj', { hasText: 'Mercado Verde' }).getByRole('button', { name: 'Poner en ruta' }).click(); await p.waitForTimeout(500);
+ok('y lo mueve, descontando de la bodega del camión', ped('Mercado Verde').estado === 'en-ruta' && netoDe('Mercado Verde') === '{"1/6":6}'); ok('sin errores', !p.errores.length, p.errores);
 await p.context().close();
 
 await nav.close();
