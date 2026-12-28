@@ -419,7 +419,7 @@ body.con-accion .tabs-abajo{display:none}
       <select id="ms-destino"></select>
     </div>
     <div id="ms-box-doc" style="margin-bottom:14px">
-      <label>Guía o factura</label>
+      <label id="ms-lbl-doc" for="ms-doc">Guía o factura</label>
       <input id="ms-doc" type="text" placeholder="Número del documento">
     </div>
     <div id="ms-box-motivo" style="margin-bottom:14px">
@@ -592,15 +592,30 @@ function saldoDe(prodId) {
 //
 // No es "facturado = administrable". Es por origen:
 //
-//   pedido de cliente FACTURADO     lo administra
-//   pedido de cliente SIN facturar  solo lo ve
-//   pedido de PRODUCCIÓN            lo administra, y va primero
+//   venta CON factura                    la administra
+//   lo que no es venta, CON guía         lo administra (producción va primero)
+//   cualquiera sin su documento          solo lo ve
 //
-// Los de producción nunca se facturan —son internos, de la sala— y son los
-// que más urgen. Atarlos a la factura los dejaría fuera justo a ellos.
+// v79 · nada sale sin documento. La venta lleva factura; muestras, traslados,
+// producción y mermas llevan guía de despacho. Los pone la oficina, en «Por
+// documentar». Una tarea no lleva producto, así que no espera nada.
 const ESTADOS_FACT = ['facturado', 'en-ruta', 'entregado', 'entregado-sin-facturar'];
 const esProduccion = p => (p.tipo || '') === 'produccion';
-const sePuedeTocar = p => esProduccion(p) || ESTADOS_FACT.includes(p.estado);
+const conGuiaB = p => !!String(p.guia_num || '').trim() || !!String(p.factura_num || '').trim() ||
+  (!!p.sin_guia && ['tarea', 'merma'].includes(p.tipo));
+const sePuedeTocar = p => p.tipo === 'tarea' ||
+  (esVentaB(p) ? ESTADOS_FACT.includes(p.estado)
+    : conGuiaB(p) || ['en-ruta', 'entregado', 'entregado-sin-facturar'].includes(p.estado));
+// La línea que dice con qué papel viaja cada parada.
+function docB(p) {
+  const f = String(p.factura_num || '').trim(), g = String(p.guia_num || '').trim();
+  const que = esProduccion(p) ? '🏭 Producción' : esTraslado(p) ? '🔁 Traslado entre bodegas'
+    : p.tipo === 'tarea' ? '🔧 Tarea' : p.tipo === 'merma' ? '🗑️ Merma' : esVentaB(p) ? '' : '🎁 Muestra';
+  const papel = f ? '🧾 Factura ' + esc(f) + (g ? ' · Guía ' + esc(g) : '') : g ? '🧾 Guía ' + esc(g)
+    : p.tipo === 'tarea' || (p.sin_guia && p.tipo === 'merma') ? ''
+    : `<b style="color:var(--naranjo)">🧾 Falta ${esVentaB(p) ? 'la factura' : 'la guía de despacho'}</b>`;
+  return [que, papel].filter(Boolean).join(' · ');
+}
 
 async function entrar() {
   const nombre = document.getElementById('in-nombre').value.trim().slice(0, 40);
@@ -843,7 +858,7 @@ function verDia(iso) { diaSel = iso; cargarTodo(); }
 
 // Lo de producción va arriba de todo y aparte.
 //
-// No se factura y es lo que más urge: si se mezcla con los veinte pedidos de
+// Es lo que más urge: si se mezcla con los veinte pedidos de
 // clientes, se pierde. Por eso tiene su propio bloque y no una etiqueta.
 function pintarUrgente() {
   const cont = document.getElementById('urgente');
@@ -855,7 +870,7 @@ function pintarUrgente() {
   cont.innerHTML = `<div class="tarj" style="border:3px solid var(--am)">
     <h2>🏭 Producción · lo primero del día</h2>
     <div class="gris" style="margin-bottom:10px">
-      Estos no llevan factura y son la prioridad.
+      Son la prioridad. Viajan con guía de despacho, no con factura.
     </div>
     ${lot.map(l => `<div class="fila">
       <div class="fila-n">📥 Retirar ${esc(nombreProd(l.producto_id))}
@@ -950,11 +965,7 @@ function tarjetaParada(p, n) {
         <div class="gris">📍 ${esc(p.dir || 'sin dirección')}</div>
         ${p.contacto || p.telefono ? `<div class="gris">👤 ${esc(p.contacto || '')}${
           p.telefono ? ' · <a href="tel:' + esc(p.telefono) + '">' + esc(p.telefono) + '</a>' : ''}</div>` : ''}
-        <div class="gris">${p.factura_num
-          ? '🧾 Factura ' + esc(p.factura_num)
-          : esProduccion(p) ? '🏭 Producción · sin factura'
-          : esTraslado(p) ? '🔁 Traslado entre bodegas · sin factura'
-          : '<b style="color:var(--naranjo)">🧾 Sin número de factura</b>'}</div>
+        <div class="gris">${docB(p)}</div>
       </div>
     </div>
 
@@ -1062,7 +1073,7 @@ async function marcar(id, estado) {
   if (!p) return;
   if (!sePuedeTocar(p))
     return av('aviso-global',
-      'Ese pedido todavía no está facturado. La oficina lo factura y ahí lo puedes mover.',
+      `Ese pedido todavía no tiene su ${esVentaB(p) ? 'factura' : 'guía de despacho'}. La oficina la pone y ahí lo puedes mover.`,
       'naranjo');
   try {
     await actualizar(`pedidos?id=eq.${id}`, { estado });
@@ -1233,8 +1244,8 @@ function prepararLineas(p) {
 function abrirCarga(id) {
   const p = pedidos.find(x => String(x.id) === String(id));
   if (!p) return;
-  if (!sePuedeTocar(p) && esVentaB(p))
-    return av('aviso-global', 'Ese pedido todavía no está facturado.', 'naranjo');
+  if (!sePuedeTocar(p))
+    return av('aviso-global', `Ese pedido todavía no tiene su ${esVentaB(p) ? 'factura' : 'guía de despacho'}.`, 'naranjo');
 
   const r = prepararLineas(p);
   cgPed = p; cgLineas = r.out;
@@ -1250,7 +1261,7 @@ function abrirCarga(id) {
   document.getElementById('cg-alert').innerHTML = '';
   document.getElementById('cg-ficha').innerHTML =
     `${esc(p.dir || 'sin dirección')}` +
-    (p.factura_num ? `<br>🧾 Factura ${esc(p.factura_num)}` : '') +
+    (docB(p) ? '<br>' + docB(p) : '') +
     (r.fuera.length
       ? `<br><b>Ojo:</b> ${r.fuera.length} línea(s) que no reconozco. Súbelas ` +
         'igual y avisa a la oficina.'
@@ -1419,10 +1430,11 @@ const entregadoYa = p => p.estado === 'entregado' || p.estado === 'entregado-sin
 const descontado  = p => conMov.has(String(p.id)) || p.estado === 'en-ruta';
 // v71 · un traslado entre bodegas viaja en el camión pero no se carga ni se
 // descuenta acá: el stock lo registra la oficina al recibirlo, como traslado.
-// Para la salida cuenta como cargado, así no queda marcado «no subió».
+// Para la salida cuenta como cargado, así no queda marcado «no subió»: pero
+// solo si ya tiene su guía. Una tarea no lleva nada que cargar.
 const esTraslado  = p => (p.tipo || '') === 'traslado';
-const cargado     = p => esTraslado(p) || descontado(p) || (Array.isArray(p.carga) && p.carga.length > 0);
-// v75 · un pedido de venta con SOLO muestras no se factura: al entregarse
+const cargado     = p => p.tipo === 'tarea' || (esTraslado(p) && sePuedeTocar(p)) || descontado(p) || (Array.isArray(p.carga) && p.carga.length > 0);
+// v75 · un pedido de venta con SOLO muestras lleva guía, no factura: al entregarse
 // queda entregado, no «entregado sin facturar».
 const soloMuestrasB = p => {
   const ls = String(p.detalle || '').split(/,\s*(?=[A-ZÁÉÍÓÚÑ])/).map(x => x.trim()).filter(Boolean);
@@ -1527,23 +1539,22 @@ function renderCargar(cont) {
   }).join('')}</div>`;
   h += `<div class="seccion-t">Paradas en orden · ${listos} de ${ps.length} cargadas</div>`;
   h += ps.map((p, i) => {
-    const puede = sePuedeTocar(p) || !esVentaB(p), ok = cargado(p);
+    const puede = sePuedeTocar(p), ok = cargado(p);
     let pie;
-    if (esTraslado(p)) pie = '<div class="res-linea ok"><span>🔁 Traslado: súbelo al camión. El stock lo registra la oficina.</span></div>';
+    if (p.tipo === 'tarea') pie = '<div class="res-linea ok"><span>🔧 Tarea: no lleva producto que cargar.</span></div>';
+    else if (esTraslado(p) && puede) pie = '<div class="res-linea ok"><span>🔁 Traslado: súbelo al camión. El stock lo registra la oficina.</span></div>';
     else if (descontado(p)) pie = '<div class="res-linea ok"><span>✔ Ya cargado · stock descontado</span></div>';
     else if (ok) pie = `<div class="res-linea ok"><span>✔ Subió</span><span>
         <button class="enlace" onclick="abrirCarga(${p.id})">Cambiar</button>
         <button class="enlace" style="color:var(--rojo)" onclick="quitarCarga(${p.id})">No sube</button></span></div>`;
-    else if (!puede) pie = '<div class="res-linea" style="color:var(--naranjo)">🧾 Esperando factura: no se puede cargar todavía</div>';
+    else if (!puede) pie = '<div class="res-linea" style="color:var(--naranjo)">🧾 Esperando ' + (esVentaB(p) ? 'factura' : 'guía de despacho') + ': no se puede cargar todavía</div>';
     else pie = `<button class="b b-mora b-chico" style="margin-top:11px" onclick="abrirCarga(${p.id})">📦 Cargar</button>`;
     return `<div class="parada ${ok ? 'cargada' : ''} ${!puede ? 'bloq' : ''} ${esProduccion(p) ? 'urge' : ''}">
       <div style="display:flex;gap:4px;align-items:flex-start"><div class="parada-n">${i + 1}</div>
         <div style="flex:1;min-width:0">
           <div style="font-weight:900;font-size:17px;line-height:1.25">${esc(p.emp)}</div>
           <div class="gris">📍 ${esc(p.dir || 'sin dirección')}</div>
-          <div class="gris">${p.factura_num ? '🧾 Factura ' + esc(p.factura_num)
-            : esProduccion(p) ? '🏭 Producción · sin factura'
-            : esTraslado(p) ? '🔁 Traslado entre bodegas' : (esVentaB(p) ? '' : '🎁 Sin cobro')}</div>
+          <div class="gris">${docB(p)}</div>
         </div></div>
       <div class="ped-items" style="margin-top:10px">${lineasTxt(p)}</div>
       ${pie}
@@ -1758,7 +1769,7 @@ async function confirmarCerrarRuta(id) {
     try {
       if (x.res === 'entregado') {
         // Una venta que salió sin factura queda «entregado sin facturar»:
-        // así la oficina la ve arriba de Por facturar.
+        // así la oficina la ve arriba de Por documentar.
         await actualizar(`pedidos?id=eq.${p.id}`, {
           estado: esVentaB(p) && !esProduccion(p) && !String(p.factura_num || '').trim() ? 'entregado-sin-facturar' : 'entregado' });
         ent++;
@@ -1927,7 +1938,7 @@ const TIPOS_MOV = {
               verbo: 'se perdieron',
               nota: '¿Qué le pasó? Se cayó, estaba vencido, se cortó el frío' },
   traslado: { lbl: 'Traslado', mov: 'traslado', signo: -1,
-              doc: false, motivo: null, destino: true, razon: false,
+              doc: true, guia: true, motivo: null, destino: true, razon: false,
               verbo: 'mandaste',
               nota: '¿Por qué se movió?' }
 };
@@ -1963,6 +1974,7 @@ function msTipoCambio() {
   const t = TIPOS_MOV[document.getElementById('ms-tipo').value];
   if (!t || !prodMov) return;
   document.getElementById('ms-box-doc').style.display     = t.doc ? 'block' : 'none';
+  document.getElementById('ms-lbl-doc').textContent = t.guia ? 'N° de guía de despacho *' : 'Guía o factura';
   document.getElementById('ms-box-motivo').style.display  = t.motivo ? 'block' : 'none';
   document.getElementById('ms-box-destino').style.display = t.destino ? 'block' : 'none';
   // La pregunta dice SIEMPRE la unidad. En un producto que viene de a 12,
@@ -2029,6 +2041,13 @@ async function guardarMov() {
     return;
   }
 
+  // v79 · nada cambia de bodega sin su guía de despacho.
+  if (t.guia && !document.getElementById('ms-doc').value.trim()) {
+    av('ms-alert', 'Falta el N° de la guía de despacho. Si no la tienes, pídesela a la oficina.', 'rojo');
+    document.getElementById('ms-doc').focus();
+    return;
+  }
+
   const hay = saldoDe(prodMov.id);
   const base = aBase(prodMov.id, Math.abs(c), 'caja');
   const dif = base - hay;
@@ -2049,7 +2068,8 @@ async function guardarMov() {
       ? `Conteo · contó ${num(base)}, el sistema tenía ${num(hay)} · ${nota}`
       : [t.lbl, nota].filter(Boolean).join(' · ')
   };
-  if (t.doc) fila.doc = document.getElementById('ms-doc').value.trim() || null;
+  const doc = document.getElementById('ms-doc').value.trim();
+  if (t.doc) fila.doc = !doc ? null : t.guia && /^\d+$/.test(doc) ? 'Guía ' + doc : doc;
   if (t.motivo) {
     const m = document.getElementById('ms-motivo').value;
     if (!m) return av('ms-alert', 'Elige el motivo.', 'rojo');

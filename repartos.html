@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#4a1f7a">
+<title>nativo – Reparto</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<!-- ══════════════════════════════════════════════════════════════
+     VENTANA DE REPARTOS (v79)
+
+     Una por persona que reparte. Se abre con su link privado:
+       repartos.html#<código>
+     El código va después del # a propósito: el navegador no lo manda a
+     GitHub ni queda en ningún registro. Se crea, se cambia y se desactiva en
+     el panel › Repartos.
+
+     Muestra los pedidos de sus zonas en cuatro etapas y deja moverlos entre
+     «por despachar», «en ruta» y «entregado». Quien decide qué se puede es el
+     Worker (ruta /reparto), no esta página.
+     ══════════════════════════════════════════════════════════════ -->
+<style>
+[hidden]{display:none!important}
+:root{
+  --mora:#6b35b8;--mora-d:#4a1f7a;--mora-l:#9b6fd4;--mora-xl:#f0e6ff;
+  --am:#f5c842;--am-l:#fef9c3;--fondo:#f0eaf8;--blanco:#fff;
+  --tinta:#1e1226;--medio:#5a4a6b;--borde:#e4daf0;--borde-f:#cfc0e3;
+  --verde:#047857;--verde-l:#d1fae5;--verde-d:#065f46;
+  --azul:#1d4ed8;--azul-l:#dbeafe;--azul-d:#1e40af;
+  --rojo-l:#fee2e2;--rojo-d:#991b1b;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{font-family:'Nunito',system-ui,sans-serif;background:var(--fondo);color:var(--tinta);min-height:100vh;line-height:1.4}
+button,input{font-family:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--am);outline-offset:2px}
+main :focus-visible{outline-color:var(--mora)}
+
+/* ── cabecera ── */
+.cab{background:var(--mora-d);color:#fff;padding:14px 16px 6px}
+.cab-in,.rec-in,main{max-width:1040px;margin:0 auto}
+.cab-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.logo{font-family:'DM Serif Display',Georgia,serif;font-size:22px;color:var(--am);letter-spacing:1px}
+.act{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,255,255,.28);
+  background:transparent;color:#fff;font-size:12.5px;font-weight:800}
+.act:hover{background:rgba(255,255,255,.1)}
+.act .pto{width:8px;height:8px;border-radius:50%;background:#34d399}
+.act.mal .pto{background:#f87171}
+.act.va .pto{animation:late 1s ease-in-out infinite}
+@keyframes late{50%{opacity:.25}}
+.cab h1{font-family:'DM Serif Display',Georgia,serif;font-weight:400;font-size:27px;line-height:1.15;margin-top:12px;text-wrap:balance}
+.cab p{font-size:13.5px;font-weight:700;color:#e2d5f5;margin-top:3px}
+
+/* ── el recorrido: las cuatro etapas de un pedido, en orden ── */
+.rec{background:var(--mora-d);position:sticky;top:0;z-index:20;padding:12px 8px 12px;box-shadow:0 6px 18px rgba(74,31,122,.28)}
+.rec-in{display:grid;grid-template-columns:repeat(4,1fr);position:relative}
+.rec-in::before{content:'';position:absolute;left:12.5%;right:12.5%;top:21px;height:2px;background:rgba(255,255,255,.28)}
+.est{position:relative;border:0;background:none;color:#fff;display:flex;flex-direction:column;align-items:center;gap:6px;padding:0 2px;min-width:0}
+.est .n{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:#6b3fa0;border:2px solid #8f68c4;
+  font-size:18px;font-weight:900;font-variant-numeric:tabular-nums}
+.est.cero .n{background:#5a2f8c;border-color:#74509f;color:#d9c9ee}
+.est .t{font-size:11.5px;font-weight:800;line-height:1.2;text-align:center;color:#e2d5f5}
+.est[aria-selected=true] .n{background:var(--am);border-color:var(--am);color:var(--mora-d)}
+.est[aria-selected=true] .t{color:#fff;font-weight:900;box-shadow:0 5px 0 -2px var(--am)}
+
+main{padding:16px 14px calc(96px + env(safe-area-inset-bottom))}
+.aviso{border-radius:12px;padding:12px 14px;font-size:14px;font-weight:700;margin-bottom:12px;background:var(--mora-xl);color:var(--mora-d)}
+.aviso.mal{background:var(--rojo-l);color:var(--rojo-d)}
+.carga{background:var(--blanco);border:1px solid var(--borde);border-radius:14px;margin-bottom:12px}
+.carga summary{padding:13px 16px;font-size:14px;font-weight:900;color:var(--mora-d);cursor:pointer}
+.carga .lin{padding:0 16px 14px}
+
+/* ── tarjetas ── */
+.lista{display:grid;gap:12px;align-items:start}
+@media(min-width:860px){.lista{grid-template-columns:1fr 1fr}.cab h1{font-size:32px}}
+.tj{background:var(--blanco);border:1px solid var(--borde);border-radius:16px;padding:15px 16px 16px}
+.tj.prio{border-color:#e0b62d;box-shadow:inset 0 4px 0 var(--am)}
+.marcas{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.m{font-size:12px;font-weight:900;border-radius:999px;padding:3px 10px;background:#ece4f6;color:var(--medio)}
+.m.am{background:var(--am-l);color:#713f12}.m.hoy{background:var(--mora-xl);color:var(--mora-d)}
+.m.tarde{background:var(--rojo-l);color:var(--rojo-d)}.m.ok{background:var(--verde-l);color:var(--verde-d)}
+.tj h2{font-size:18.5px;font-weight:900;line-height:1.2;overflow-wrap:anywhere}
+.dir{font-size:14.5px;font-weight:600;color:var(--medio);margin-top:3px;overflow-wrap:anywhere}
+.lin{list-style:none;display:grid;gap:5px}
+.tj .lin{margin-top:12px;padding:10px 12px;background:#faf7fd;border-radius:11px}
+.lin li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;font-size:14.5px;font-weight:700;align-items:baseline}
+.lin b{font-size:17px;font-weight:900;color:var(--mora-d);text-align:right;font-variant-numeric:tabular-nums}
+.lin small{font-size:12px;font-weight:800;color:#9a3412}
+.msj{margin-top:10px;font-size:14px;font-weight:700;color:#1e3a5f;background:#eff6ff;border-radius:11px;padding:9px 12px;overflow-wrap:anywhere}
+.quien{margin-top:12px;font-size:14px;font-weight:700;color:var(--medio)}
+.quien b{color:var(--tinta)}
+.ir{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:9px}
+.ir a{display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;border:1px solid var(--borde-f);border-radius:11px;
+  color:var(--mora-d);text-decoration:none;font-size:13.5px;font-weight:800;background:#fff}
+.ir a:hover{background:#faf6ff;border-color:var(--mora-l)}
+.ir svg{width:17px;height:17px;flex:none}
+.pie{font-size:12.5px;font-weight:700;color:var(--medio);margin-top:12px}
+.acc{display:grid;gap:8px;margin-top:12px}
+.acc.dos{grid-template-columns:1fr 1fr}
+.b{min-height:50px;border-radius:12px;border:1px solid transparent;font-size:15px;font-weight:900;padding:8px 12px}
+.b:disabled{opacity:.55;cursor:wait}
+.b-ruta{background:var(--azul);color:#fff}.b-ruta:hover{background:var(--azul-d)}
+.b-ent{background:var(--verde);color:#fff}.b-ent:hover{background:var(--verde-d)}
+.b-lin{background:#fff;border-color:var(--borde-f);color:var(--mora-d)}.b-lin:hover{background:#faf6ff}
+.b-chi{min-height:44px;font-size:13.5px;font-weight:800}
+.espera{margin-top:12px;font-size:13.5px;font-weight:800;color:#713f12;background:var(--am-l);border-radius:11px;padding:10px 12px}
+.conf{margin-top:12px;border:1.5px solid var(--verde);border-radius:13px;padding:12px;background:#f3fdf8}
+.conf label{display:block;font-size:14px;font-weight:900;margin-bottom:6px}
+.conf label span{font-weight:700;color:var(--medio)}
+.conf input{width:100%;min-height:46px;border:1.5px solid var(--borde-f);border-radius:10px;padding:0 12px;font-size:16px;font-weight:700;background:#fff;color:var(--tinta)}
+.conf .acc{grid-template-columns:1fr 1.6fr;margin-top:9px}
+
+.vacio{text-align:center;padding:44px 20px;background:var(--blanco);border:1px dashed var(--borde-f);border-radius:16px;grid-column:1/-1}
+.vacio b{display:block;font-size:17px;font-weight:900;color:var(--mora-d)}
+.vacio span{display:block;font-size:14px;font-weight:700;color:var(--medio);margin:4px auto 0;max-width:40ch}
+.dia{grid-column:1/-1;font-size:13.5px;font-weight:900;color:var(--mora-d);margin:8px 2px -2px}
+
+.toast{position:fixed;left:14px;right:14px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:40;max-width:560px;margin:0 auto;
+  background:var(--tinta);color:#fff;border-radius:14px;padding:8px 8px 8px 16px;display:flex;align-items:center;gap:10px;font-size:14px;font-weight:800;
+  min-height:52px;box-shadow:0 12px 32px rgba(30,18,38,.35)}
+.toast span{flex:1;overflow-wrap:anywhere}
+.toast.mal{background:var(--rojo-d)}
+.toast button{border:0;border-radius:10px;min-height:40px;padding:0 14px;font-weight:900;font-size:14px;background:var(--am);color:var(--mora-d)}
+
+.puerta{max-width:440px;margin:12vh auto 0;padding:0 20px;text-align:center}
+.puerta .logo{font-size:44px;color:var(--mora)}
+.puerta p{font-size:16px;font-weight:700;margin:14px 0 18px;text-wrap:balance}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+
+<div class="puerta" id="puerta" hidden>
+  <div class="logo">nativo</div>
+  <p id="puerta-txt"></p>
+  <button class="b b-lin" id="puerta-btn" type="button">Volver a intentar</button>
+</div>
+
+<div id="app" hidden>
+  <header class="cab"><div class="cab-in">
+    <div class="cab-top">
+      <div class="logo">nativo</div>
+      <button class="act" id="act" type="button"><span class="pto" aria-hidden="true"></span><span id="act-txt">Actualizar</span></button>
+    </div>
+    <h1 id="saludo"></h1>
+    <p id="zonas"></p>
+  </div></header>
+  <div class="rec"><div class="rec-in" id="rec" role="tablist" aria-label="Etapas de los pedidos"></div></div>
+  <main>
+    <div id="aviso"></div>
+    <div id="carga"></div>
+    <div class="lista" id="lista" role="tabpanel"></div>
+  </main>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script>
+const PROXY = 'https://nativo-proxy.mkitzing.workers.dev';
+const LLAVE = 'nativo_reparto';   // recuerda el link en este celular
+const ETAPAS = [['facturar', 'Por documentar'], ['despachar', 'Por despachar'], ['ruta', 'En ruta'], ['entregado', 'Entregados']];
+// La oficina la abre desde el panel con ?oficina: no cuenta como visita de
+// quien reparte, no queda recordada y sus cambios se anotan como «Oficina».
+const OFICINA = new URLSearchParams(location.search).has('oficina');
+const NOMBRE = { despachar: 'por despachar', ruta: 'en ruta', entregado: 'entregado' };
+
+let codigo = '', datos = null, etapa = '', confirmando = null, moviendo = null, leyendo = false, ultima = null, relojToast = null;
+
+const $ = id => document.getElementById(id);
+const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const guardado = {
+  leer() { try { return localStorage.getItem(LLAVE) || ''; } catch (_) { return ''; } },
+  poner(v) { if (!OFICINA) try { v ? localStorage.setItem(LLAVE, v) : localStorage.removeItem(LLAVE); } catch (_) {} }
+};
+
+// ── conversación con el Worker ──
+async function pedir(accion, mas = {}) {
+  let r;
+  try {
+    r = await fetch(`${PROXY}/reparto`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ codigo, accion, ...(OFICINA ? { oficina: true } : {}), ...mas }) });
+  } catch (_) { throw Object.assign(new Error('Sin conexión. Revisa tu internet y vuelve a intentar.'), { red: true }); }
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(d.error || 'No se pudo completar. Intenta de nuevo.'), { status: r.status, cambio: !!d.cambio });
+  return d;
+}
+
+async function cargar(manual) {
+  if (leyendo) return;
+  leyendo = true;
+  $('act').classList.add('va');
+  try {
+    datos = await pedir('ver');
+    ultima = new Date();
+    guardado.poner(codigo);
+    $('act').classList.remove('mal');
+    $('aviso').innerHTML = '';
+    if (!etapa) etapa = cuantos('despachar') ? 'despachar' : cuantos('ruta') ? 'ruta' : cuantos('facturar') ? 'facturar' : 'despachar';
+    $('puerta').hidden = true; $('app').hidden = false;
+    pintar();
+  } catch (e) {
+    if (e.status === 404) { guardado.poner(''); datos = null; puerta(e.message); }
+    else if (!datos) puerta(e.message, true);
+    else {
+      // Lo que ya se veía se queda en pantalla: en la calle se corta la señal.
+      $('act').classList.add('mal');
+      $('aviso').innerHTML = `<div class="aviso mal">${esc(e.message)} Estás viendo la lista de las ${hora(ultima)}.</div>`;
+    }
+  }
+  $('act').classList.remove('va');
+  $('act-txt').textContent = ultima ? `Actualizado ${hora(ultima)}` : 'Actualizar';
+  leyendo = false;
+}
+
+function puerta(txt, reintentar) {
+  $('app').hidden = true; $('puerta').hidden = false;
+  $('puerta-txt').textContent = txt;
+  $('puerta-btn').hidden = !reintentar;
+}
+
+// ── fechas ──
+const hora = d => d ? new Date(d).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
+const DIAS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'], MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const aDia = iso => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d); };
+const difDias = f => { const h = new Date(); h.setHours(0, 0, 0, 0); const x = new Date(f); x.setHours(0, 0, 0, 0); return Math.round((x - h) / 864e5); };
+function diaTxt(f) {
+  const n = difDias(f);
+  if (n === 0) return 'hoy'; if (n === 1) return 'mañana'; if (n === -1) return 'ayer';
+  return `${DIAS[f.getDay()]} ${f.getDate()} ${MESES[f.getMonth()]}`;
+}
+
+// ── dibujo ──
+const de = e => datos.pedidos.filter(p => p.etapa === e);
+const cuantos = e => de(e).length;
+const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+
+function pintar() {
+  const falta = datos.pedidos.filter(p => (p.etapa === 'despachar' || p.etapa === 'ruta') && !p.camion && !p.revision).length;
+  $('saludo').textContent = falta ? `Tienes ${plural(falta, 'pedido', 'pedidos')} por entregar` : 'No tienes pedidos por entregar';
+  $('zonas').textContent = `${datos.encargado} · ${datos.zonas.map(z => z.nombre).join(', ') || 'sin zonas asignadas'}`;
+  document.title = `${falta ? `(${falta}) ` : ''}Reparto · nativo`;
+
+  $('rec').innerHTML = ETAPAS.map(([e, t]) => {
+    const n = cuantos(e);
+    return `<button class="est${n ? '' : ' cero'}" role="tab" type="button" aria-selected="${etapa === e}" data-etapa="${e}"><span class="n">${n}</span><span class="t">${t}</span></button>`;
+  }).join('');
+
+  const ps = de(etapa).sort(orden);
+  pintarCarga(ps);
+  if (!ps.length) { $('lista').innerHTML = vacio(); return; }
+  if (etapa !== 'entregado') { $('lista').innerHTML = ps.map(tarjeta).join(''); return; }
+  let antes = '';
+  $('lista').innerHTML = ps.map(p => {
+    const f = fechaEntrega(p), t = f ? diaTxt(f) : 'Sin fecha';
+    const cab = t !== antes ? `<div class="dia">${t[0].toUpperCase() + t.slice(1)}</div>` : '';
+    antes = t;
+    return cab + tarjeta(p);
+  }).join('');
+}
+
+const fechaEntrega = p => p.dia ? aDia(p.dia) : p.movido ? new Date(p.movido) : p.llego ? new Date(p.llego) : null;
+function orden(a, b) {
+  if (etapa === 'entregado') return (fechaEntrega(b) || 0) - (fechaEntrega(a) || 0) || b.id - a.id;
+  return (b.prioritario - a.prioritario) || String(a.dia || '9').localeCompare(String(b.dia || '9')) ||
+    String(a.llego || '').localeCompare(String(b.llego || ''));
+}
+
+function vacio() {
+  const t = {
+    facturar:  ['Nada esperando documento', 'Cuando entre un pedido de tu zona, lo verás aquí primero, hasta que tenga su factura o su guía.'],
+    despachar: ['Nada por despachar', 'Los pedidos aparecen aquí cuando la oficina les pone su factura o su guía.'],
+    ruta:      ['Ningún pedido en ruta', 'Cuando salgas a entregar, marca el pedido «En ruta» y quedará aquí.'],
+    entregado: ['Sin entregas recientes', 'Aquí quedan los pedidos entregados de los últimos 45 días.']
+  }[etapa];
+  return `<div class="vacio"><b>${t[0]}</b><span>${t[1]}</span></div>`;
+}
+
+// Todo lo que hay que subir, sumado: sirve para preparar la carga de una vez.
+function pintarCarga(ps) {
+  const abierta = !!document.querySelector('.carga[open]');
+  const suma = new Map();
+  if (etapa === 'despachar' || etapa === 'ruta')
+    ps.filter(p => !p.revision && !p.camion).forEach(p => p.lineas.forEach(l => {
+      if (l.cant == null) return;
+      const k = l.nombre + (l.un ? ' · por unidad' : '');
+      suma.set(k, (suma.get(k) || 0) + l.cant);
+    }));
+  $('carga').innerHTML = ps.length > 1 && suma.size
+    ? `<details class="carga"${abierta ? ' open' : ''}><summary>${etapa === 'ruta' ? 'Lo que llevas' : 'Todo lo que hay que cargar'}, sumado</summary>
+        <ul class="lin">${[...suma].sort((a, b) => b[1] - a[1]).map(([n, c]) => `<li><b>${num(c)}</b><span>${esc(n)}</span></li>`).join('')}</ul></details>` : '';
+}
+const num = n => Number(n).toLocaleString('es-CL');
+
+const ICO = {
+  mapa: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></svg>',
+  tel:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.500 1.500a11 11 0 0 0 5 5L15 13l5 2v4a1.500 1.500 0 0 1-1.600 1.500A16 16 0 0 1 3.500 5.600 1.500 1.500 0 0 1 5 4z"/></svg>',
+  msj:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.500a8 8 0 0 1-11.700 7.100L4 20l1.400-4.300A8 8 0 1 1 20 11.500z"/></svg>'
+};
+// «9 5555 0101», «+56 9 5555 0101» y «55550101» son el mismo celular.
+function telefono(t) {
+  let d = String(t || '').replace(/\D/g, '');
+  if (d.length === 8) d = '569' + d; else if (d.length === 9) d = '56' + d;
+  return d.length >= 11 ? d : '';
+}
+
+function tarjeta(p) {
+  const marcas = [];
+  if (p.prioritario && p.etapa !== 'entregado') marcas.push('<span class="m am">Prioritario</span>');
+  if (p.dia && p.etapa !== 'entregado') {
+    const f = aDia(p.dia), n = difDias(f);
+    marcas.push(n < 0 ? `<span class="m tarde">Era para ${diaTxt(f)}</span>`
+                      : `<span class="m${n === 0 ? ' hoy' : ''}">Para ${diaTxt(f)}${p.hora ? ', ' + esc(p.hora) : ''}</span>`);
+  }
+  if (p.turno && p.etapa !== 'entregado') marcas.push(`<span class="m">${p.turno === 'manana' ? 'En la mañana' : 'En la tarde'}</span>`);
+  if (p.retiro) marcas.push('<span class="m">Lo retira el cliente</span>');
+  if (p.tarea) marcas.push('<span class="m">Tarea</span>');
+  if (datos.zonas.length > 1) { const z = datos.zonas.find(x => x.id === p.zona); if (z) marcas.push(`<span class="m">${esc(z.nombre)}</span>`); }
+  if (p.etapa === 'entregado' && p.recibe) marcas.push(`<span class="m ok">Recibió ${esc(p.recibe)}</span>`);
+
+  const tel = telefono(p.telefono), viva = p.etapa !== 'entregado';
+  const ir = [];
+  if (p.dir && !p.retiro) ir.push(`<a href="https://www.google.com/maps/dir/?api=1&amp;travelmode=driving&amp;destination=${encodeURIComponent(p.dir + ', Chile')}" target="_blank" rel="noopener">${ICO.mapa}Mapa</a>`);
+  if (tel) ir.push(`<a href="tel:+${tel}">${ICO.tel}Llamar</a>`, `<a href="https://wa.me/${tel}" target="_blank" rel="noopener">${ICO.msj}WhatsApp</a>`);
+
+  const pie = [p.factura ? `Factura ${esc(p.factura)}` : '', p.guia ? `Guía ${esc(p.guia)}` : '', p.sinCobro ? 'Sin cobro' : '', esc(p.folio || '#' + p.id)];
+  if (viva && p.llego) pie.push(`pedido ${diaTxt(new Date(p.llego))}`);
+  if (!viva && p.movido) pie.push(`marcado ${diaTxt(new Date(p.movido))} a las ${hora(p.movido)}`);
+
+  return `<article class="tj${p.prioritario && viva ? ' prio' : ''}" data-id="${p.id}">
+    ${marcas.length ? `<div class="marcas">${marcas.join('')}</div>` : ''}
+    <h2>${esc(p.cliente) || 'Sin nombre'}</h2>
+    ${p.dir ? `<div class="dir">${esc(p.dir)}</div>` : ''}
+    ${p.lineas.length ? `<ul class="lin">${p.lineas.map(l => `<li><b>${l.cant == null ? '' : num(l.cant)}</b><span>${esc(l.nombre)}${l.un ? ', por unidad' : ''}${l.muestra ? ' <small>(muestra)</small>' : ''}</span></li>`).join('')}</ul>` : ''}
+    ${p.mensaje && viva ? `<div class="msj">${esc(p.mensaje)}</div>` : ''}
+    ${viva && (p.contacto || tel) ? `<div class="quien">${p.contacto ? `Recibe <b>${esc(p.contacto)}</b>` : ''}${p.contacto && p.telefono ? ' · ' : ''}${esc(p.telefono)}</div>` : ''}
+    ${viva && ir.length ? `<div class="ir">${ir.join('')}</div>` : ''}
+    <div class="pie">${pie.filter(Boolean).join(' · ')}</div>
+    ${acciones(p)}
+  </article>`;
+}
+
+function acciones(p) {
+  const off = moviendo === p.id ? ' disabled' : '';
+  if (p.revision) return '<div class="espera">La oficina está revisando este pedido. Escríbeles antes de moverlo.</div>';
+  if (p.camion && p.etapa !== 'entregado') return '<div class="espera">Va en un camión de Nativo: lo entrega y lo marca la oficina.</div>';
+  if (p.camion) return '';
+  if (p.etapa === 'facturar') return `<div class="espera">Esperando su ${p.sinCobro ? 'guía de despacho' : 'factura'}. Cuando la oficina la ponga pasa solo a «Por despachar».</div>`;
+  if (confirmando === p.id) return `<form class="conf" data-id="${p.id}">
+      <label for="recibe-${p.id}">¿Quién recibió? <span>(opcional)</span></label>
+      <input id="recibe-${p.id}" name="recibe" maxlength="80" autocomplete="off" placeholder="Nombre de quien recibió">
+      <div class="acc"><button class="b b-lin b-chi" type="button" data-cancelar>Cancelar</button><button class="b b-ent" type="submit"${off}>Confirmar entrega</button></div>
+    </form>`;
+  const b = (a, txt, cls) => `<button class="b ${cls}" type="button" data-a="${a}"${off}>${txt}</button>`;
+  if (p.etapa === 'despachar') return `<div class="acc">${b('ruta', 'Poner en ruta', 'b-ruta')}${b('entregado', 'Marcar entregado', 'b-lin b-chi')}</div>`;
+  if (p.etapa === 'ruta') return `<div class="acc">${b('entregado', 'Marcar entregado', 'b-ent')}${b('despachar', 'Volver a por despachar', 'b-lin b-chi')}</div>`;
+  return `<div class="acc dos">${b('ruta', 'Volver a en ruta', 'b-lin b-chi')}${b('despachar', 'Volver a por despachar', 'b-lin b-chi')}</div>`;
+}
+
+// ── mover un pedido ──
+async function mover(id, a, recibe, esDeshacer) {
+  const p = datos.pedidos.find(x => x.id === id);
+  if (!p || moviendo) return;
+  const desde = p.etapa;
+  moviendo = id;
+  document.querySelectorAll(`[data-id="${id}"] button`).forEach(b => { b.disabled = true; });
+  try {
+    const d = await pedir('mover', { id, de: desde, a, ...(recibe ? { recibe } : {}) });
+    datos.pedidos = datos.pedidos.map(x => x.id === id ? d.pedido : x);
+    confirmando = null;
+    avisar(`${p.cliente}: ${NOMBRE[d.pedido.etapa] || 'por documentar'}`, esDeshacer || !NOMBRE[desde] ? null : () => mover(id, desde, '', true));
+  } catch (e) {
+    avisar(e.message, null, true);
+    if (e.cambio) { moviendo = null; confirmando = null; await cargar(); return; }
+    if (e.status === 404) { moviendo = null; await cargar(); return; }
+  }
+  moviendo = null;
+  pintar();
+}
+
+function avisar(txt, deshacer, mal) {
+  const t = $('toast');
+  clearTimeout(relojToast);
+  t.className = 'toast' + (mal ? ' mal' : '');
+  t.innerHTML = `<span>${esc(txt)}</span>${deshacer ? '<button type="button">Deshacer</button>' : ''}`;
+  t.hidden = false;
+  if (deshacer) t.querySelector('button').onclick = () => { t.hidden = true; deshacer(); };
+  relojToast = setTimeout(() => { t.hidden = true; }, deshacer ? 8000 : 5000);
+}
+
+// ── eventos ──
+$('rec').addEventListener('click', e => {
+  const b = e.target.closest('[data-etapa]'); if (!b) return;
+  etapa = b.dataset.etapa; confirmando = null; pintar();
+  document.querySelector(`[data-etapa="${etapa}"]`).focus({ preventScroll: true });
+  if (window.scrollY > $('rec').parentElement.offsetTop) window.scrollTo({ top: $('rec').parentElement.offsetTop });
+});
+$('lista').addEventListener('click', e => {
+  const c = e.target.closest('[data-id]'); if (!c) return;
+  const id = Number(c.dataset.id);
+  if (e.target.closest('[data-cancelar]')) { confirmando = null; pintar(); return; }
+  const b = e.target.closest('[data-a]'); if (!b) return;
+  // Entregar pide confirmar: es el paso que la oficina toma como definitivo.
+  if (b.dataset.a === 'entregado') { confirmando = id; pintar(); const i = $('recibe-' + id); if (i) i.focus(); return; }
+  mover(id, b.dataset.a);
+});
+$('lista').addEventListener('submit', e => {
+  e.preventDefault();
+  mover(Number(e.target.dataset.id), 'entregado', e.target.elements.recibe.value.trim());
+});
+$('act').addEventListener('click', () => cargar(true));
+$('puerta-btn').addEventListener('click', () => cargar(true));
+
+// Se actualiza sola una vez por minuto mientras está a la vista, y al volver a
+// ella. No mientras se escribe quién recibió, para no borrar lo escrito.
+setInterval(() => { if (!document.hidden && datos && !confirmando && !moviendo) cargar(); }, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && datos && !confirmando && !moviendo) cargar(); });
+
+function partir() {
+  codigo = decodeURIComponent(location.hash.slice(1)).trim() || guardado.leer();
+  datos = null; etapa = ''; ultima = null; confirmando = null;
+  $('toast').hidden = true;
+  if (!codigo) return puerta('Abre esta página con el link que te mandó la oficina de Nativo.');
+  puerta('Cargando tus pedidos…');
+  cargar();
+}
+window.addEventListener('hashchange', partir);
+partir();
+</script>
+</body>
+</html>

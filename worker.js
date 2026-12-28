@@ -63,7 +63,11 @@ const TABLAS = new Set([
   'maq_modelos', 'maq_unidades', 'maq_colocaciones', 'maq_precios',
   // v66 · lo que crean los clientes en el portal: sus datos de facturación y
   // sus direcciones de despacho. Aparte de `clientes` y `sucursales`.
-  'portal_clientes', 'portal_direcciones'
+  'portal_clientes', 'portal_direcciones',
+  // v79 · los links de compra con su catálogo y quién reparte cada zona. Solo
+  // con la clave de admin: `repartos` trae el código del link privado de cada
+  // repartidor. La ventana de repartos no lee estas tablas: usa /reparto.
+  'portal_links', 'repartos'
 ]);
 
 const ORIGENES = [
@@ -83,11 +87,13 @@ const CAMPOS_PUBLICOS = {
   folio:    40,     // lo genera el portal; la base tiene índice único sobre él
   entrega:  20,     // 'despacho' o 'retiro'; se normaliza más abajo
   mensaje:  500,    // lo escribe el cliente. NO es `comentario`, que es interno
-  // v65 · el código del link de una vendedora de Pichilemu. NO es una columna:
-  // el Worker lo cambia por `canal` y `vendedora` antes de guardar, buscando
+  // v65 · el código del link de compra. NO es una columna: el Worker lo cambia
+  // por el nombre del link y `vendedora` antes de guardar, buscando
   // el código en la lista que mantiene la oficina. Así un cliente no puede
   // escribir el nombre de una vendedora a mano y asignarle una venta.
   pichilemu: 60,
+  // v79 · lo mismo, con el nombre nuevo: el código de cualquier link de compra.
+  link: 60,
   // v66 · el RUT del perfil y la dirección elegida. Tampoco son columnas: el
   // Worker los cambia por los datos guardados del cliente (empresa, RUT,
   // dirección, contacto), así que lo que escriba el navegador no manda.
@@ -105,7 +111,7 @@ const ENTREGAS = new Set(['despacho', 'retiro']);
 // rechazar el pedido. En `emp` o `detalle` un tipo inesperado significa que la
 // petición está mal armada y conviene rechazarla; en estos, no vale perder una
 // venta por un dato accesorio.
-const CAMPOS_OPCIONALES = new Set(['folio', 'entrega', 'mensaje', 'pichilemu', 'portal_rut', 'portal_direccion', 'portal_pin']);
+const CAMPOS_OPCIONALES = new Set(['folio', 'entrega', 'mensaje', 'pichilemu', 'link', 'portal_rut', 'portal_direccion', 'portal_pin']);
 
 // Lo que el portal público NO decide, pase lo que pase.
 //
@@ -170,6 +176,9 @@ const frenoLocal = ip => frenoEn(VISTOS, TOPE_POR_MINUTO, ip);
 const TOPE_PERFIL_POR_MINUTO   = 30;
 const TOPE_CAMBIOS_POR_MINUTO  = 12;
 const VISTOS_PERFIL  = new Map();
+// v79 · la ventana de repartos se actualiza sola una vez por minuto.
+const TOPE_REPARTO_POR_MINUTO = 90;
+const VISTOS_REPARTO = new Map();
 const VISTOS_CAMBIOS = new Map();
 
 // ── helpers ───────────────────────────────────────────────────
@@ -330,12 +339,12 @@ function puedeProduccion(metodo, tabla, cuerpo, search) {
 //
 // LA REGLA, que no es "facturado = administrable":
 //
-//   pedido de cliente FACTURADO    lo administra
-//   pedido de cliente SIN facturar solo lo ve
-//   pedido de PRODUCCIÓN           lo administra, y va primero
+//   venta CON factura                la administra
+//   lo que no es venta, CON guía     lo administra (producción va primero)
+//   cualquiera sin su documento      solo lo ve
 //
-// Los de producción nunca se facturan —son internos— y son los que más
-// urgen. Atarlos a la factura los dejaría fuera justo a ellos.
+// Eso lo cuida la pantalla (v79). Acá se exige lo que no tiene vuelta: un
+// traslado directo no se anota sin su guía de despacho.
 
 // Lo que el bodeguero puede LEER.
 //
@@ -374,6 +383,8 @@ function movimientoBodegaOk(f) {
   // nadie, y es justo el dato que permite saber dónde se pierde producto.
   if (f.tipo === 'ajuste' && !String(f.nota || '').trim())
     return 'Un ajuste de conteo necesita una explicación.';
+  if (f.tipo === 'traslado' && !String(f.doc || '').trim())
+    return 'Un traslado necesita el número de su guía de despacho.';
   return null;
 }
 
@@ -550,14 +561,16 @@ async function leerSB(SB_URL, SB_KEY, ruta) {
 //  DISPONIBILIDAD EN EL PORTAL DE CLIENTES (v65)
 //
 //  Qué se puede pedir lo decide la oficina, no un cálculo. Cada producto, en
-//  cada portal (el general y los links de Pichilemu), está:
+//  cada portal (el general y cada link de compra), está:
 //
 //    disponible  se pide normal (lo que no está anotado)
 //    agotado     se ve, apagado, con «No disponible por ahora»
 //    oculto      no aparece en ese portal
 //
-//  Se guarda en bod_config, clave `portal_disponibilidad`, como texto JSON:
-//    {"general":{"granola zero":"agotado"},"pichilemu":{"miel":"oculto"}}
+//  El portal general y los pedidos a mano se guardan en bod_config, clave
+//  `portal_disponibilidad`, como texto JSON:
+//    {"general":{"granola zero":"agotado"},"panel":{"miel":"oculto"}}
+//  v79 · cada link guarda la suya en su fila de `portal_links` (`catalogo`).
 //  La llave de cada producto es su nombre en el catálogo, en minúsculas.
 //
 //  Así el cliente nunca choca con un tope a mitad del pedido: lo que ve al
@@ -656,27 +669,27 @@ function vendedoraPorSlug(valor, slug) {
 }
 
 async function leerConfigPortal(leer) {
-  const filas = await leer('bod_config?select=clave,valor&clave=in.(bodega_clientes,bodega_pichilemu,vendedoras_pichilemu,portal_disponibilidad,portal_calendario,portal_precios,productos_extra,productos_sku)')
+  const filas = await leer('bod_config?select=clave,valor&clave=in.(bodega_clientes,vendedoras_pichilemu,portal_disponibilidad,portal_calendario,portal_precios,productos_extra,productos_sku)')
     .catch(() => []);
   const conf = {};
   filas.forEach(f => { conf[f.clave] = f.valor == null ? '' : String(f.valor); });
   return conf;
 }
 
-// Los pedidos que todavía no salen de bodega y ya comprometen producto.
-async function pedidosQueReservan(leer, canal) {
-  const base = 'pedidos?select=id,detalle,tipo,emp&estado=in.(pendiente,facturado)&limit=2000';
-  // `canal` es una columna nueva de la v65. Si el SQL no se ha corrido, la
-  // consulta con filtro falla: el portal general cuenta entonces todos los
-  // pedidos (es lo conservador) y Pichilemu no cuenta ninguno, porque sin la
-  // columna no hay forma de saber cuáles son suyos.
-  const filtro = canal === 'pichilemu' ? '&canal=eq.pichilemu' : '&or=(canal.is.null,canal.neq.pichilemu)';
+// v79 · quién reparte cada zona. Sin la tabla (SQL de la v79 sin correr), nadie.
+const leerRepartos = leer => leer('repartos?select=id,encargado,zonas,propio,bodega_id,activo').catch(() => []);
+const tieneZona = (r, zona) => !!zona && r.activo !== false && Array.isArray(r.zonas) && r.zonas.includes(zona);
+
+// Los pedidos que todavía no salen de bodega y ya comprometen producto de la
+// bodega `bodId`. v79 · cada pedido sale de la bodega del reparto de su zona;
+// si el reparto no tiene una propia o el pedido va en un camión de Nativo, de
+// la del camión.
+async function pedidosQueReservan(leer, bodId, bodCamion, repartos) {
   let filas;
-  try { filas = await leer(base + filtro); }
-  catch (_) {
-    if (canal === 'pichilemu') return [];
-    try { filas = await leer(base); } catch (_) { return []; }
-  }
+  try { filas = await leer('pedidos?select=id,detalle,tipo,emp,zona,ruta_id&estado=in.(pendiente,facturado)&limit=2000'); }
+  catch (_) { return []; }
+  const bodegaDe = p => { const r = p.ruta_id ? null : repartos.find(x => x.bodega_id && tieneZona(x, p.zona)); return r ? r.bodega_id : bodCamion; };
+  filas = filas.filter(p => String(bodegaDe(p)) === String(bodId));
   // Reservan las ventas, las muestras y la materia prima que se lleva a la
   // sala: todo eso sale de bodega. No reservan las tareas (no llevan
   // producto), el retiro de un lote (trae producto en vez de llevárselo) ni
@@ -752,44 +765,99 @@ function extrasVisibles(valor, estados) {
   })).filter(e => e.n && e.cat && estados[normTxt(e.n)] !== 'oculto');
 }
 
-// Lo que ve el portal al abrir: canal, vendedora y qué productos están
+// ══════════════════════════════════════════════════════════════
+//  LINKS DE COMPRA (v79)
+//
+//  La oficina crea y elimina links en el panel (Portal de clientes › Links de
+//  compra). Cada uno tiene su nombre, quién atiende, su catálogo (qué está
+//  agotado u oculto) y, si se quiere, la zona donde cae todo lo que entra por
+//  él. Viven en `portal_links`.
+//
+//  Los links de Pichilemu de antes (?pichilemu=<código>) se copiaron ahí con
+//  el mismo código, así que siguen funcionando.
+// ══════════════════════════════════════════════════════════════
+const sinTabla = e => /HTTP 404|42P01|PGRST205/i.test(String(e && e.message));
+
+// Devuelve el link, o null si no existe o está desactivado. Si la base no
+// responde, lanza: no es lo mismo «no existe» que «no se pudo leer».
+async function linkPorSlug(leer, slug) {
+  if (!slug) return null;
+  try {
+    const [l] = await leer(`portal_links?select=*&slug=eq.${encodeURIComponent(slug)}&limit=1`);
+    return l && l.activo !== false ? l : null;
+  } catch (e) {
+    if (!sinTabla(e)) throw e;
+    // El SQL de la v79 todavía no se corre: la lista de antes.
+    const conf = await leerConfigPortal(leer);
+    const v = vendedoraPorSlug(conf.vendedoras_pichilemu, slug);
+    if (!v) return null;
+    let todo = {};
+    try { todo = JSON.parse(conf.portal_disponibilidad || '{}') || {}; } catch (_) { todo = {}; }
+    return { id: null, nombre: 'Pichilemu', atiende: String(v.nombre || ''), zona: '', catalogo: todo.pichilemu || {} };
+  }
+}
+
+// Lo que ve el portal al abrir: de quién es el link y qué productos están
 // agotados u ocultos. Nada de cantidades: el stock no se le muestra al público.
 async function disponibilidadPortal(SB_URL, SB_KEY, slug) {
-  const conf = await leerConfigPortal(ruta => leerSB(SB_URL, SB_KEY, ruta));
-  let canal = 'general', vendedora = '';
-  if (slug) {
-    const v = vendedoraPorSlug(conf.vendedoras_pichilemu, slug);
-    if (!v) return { error: 'Este link de pedidos ya no está activo. Pídele a tu vendedora el link actualizado.' };
-    canal = 'pichilemu';
-    vendedora = String(v.nombre || '');
-  }
+  const leer = ruta => leerSB(SB_URL, SB_KEY, ruta);
+  const [conf, link] = await Promise.all([leerConfigPortal(leer), linkPorSlug(leer, slug)]);
+  if (slug && !link)
+    return { error: 'Este link de pedidos ya no está activo. Pídele el link actualizado a quien te lo envió.' };
   let todo = {};
   try { todo = JSON.parse(conf.portal_disponibilidad || '{}') || {}; } catch (_) { todo = {}; }
-  const crudo = (todo && typeof todo[canal] === 'object' && todo[canal]) || {};
+  const origen = link ? link.catalogo : (todo && todo.general);
+  const crudo = (origen && typeof origen === 'object' && !Array.isArray(origen)) ? origen : {};
   // Solo los dos estados conocidos; cualquier otra cosa cuenta como disponible.
   const estados = {};
   for (const [k, v] of Object.entries(crudo))
     if (v === 'agotado' || v === 'oculto') estados[String(k).slice(0, 120)] = v;
-  // Los links de Pichilemu no llevan calendario: ahí entrega la vendedora.
-  // El precio es el mismo en el portal general y en los links de Pichilemu.
-  return { canal, vendedora, estados,
+  // Los links no llevan el calendario de reparto: ahí entrega quien atiende.
+  // El precio es el mismo en el portal general y en todos los links.
+  //
+  // `canal: 'pichilemu'` es para un portal anterior a la v79 que haya quedado
+  // en caché: así reconoce que entró por un link.
+  return { canal: link ? 'pichilemu' : 'general', vendedora: link ? String(link.atiende || '') : '',
+           link: link ? { nombre: String(link.nombre || ''), atiende: String(link.atiende || '') } : null,
+           estados,
            extra: extrasVisibles(conf.productos_extra, crudo),
            precios: preciosLimpios(conf.portal_precios),
-           calendario: canal === 'pichilemu' ? null : calendarioLimpio(conf.portal_calendario) };
+           calendario: link ? null : calendarioLimpio(conf.portal_calendario) };
 }
 
-// El stock de referencia para la oficina: saldo de la bodega del portal menos
-// lo comprometido, en lo que vende el portal (cajas o unidades).
-async function stockBodega(SB_URL, SB_KEY, canal) {
+// v79 · la zona que le corresponde a una comuna, según Zonas y comunas. El
+// cliente la escribe a mano: se busca exacta y, si no está, la comuna más
+// larga que aparezca adentro («San Vicente de Tagua Tagua» → san vicente).
+const sinTilde = t => String(t == null ? '' : t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  .replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+async function zonaDeComuna(leer, comuna) {
+  const c = sinTilde(comuna);
+  if (!c) return '';
+  const filas = await leer('zona_comunas?select=comuna,zona_id&limit=1000');
+  const exacta = filas.find(f => sinTilde(f.comuna) === c);
+  if (exacta) return String(exacta.zona_id || '');
+  const dentro = filas.filter(f => f.comuna && ` ${c} `.includes(` ${sinTilde(f.comuna)} `))
+    .sort((a, b) => String(b.comuna).length - String(a.comuna).length)[0];
+  return dentro ? String(dentro.zona_id || '') : '';
+}
+
+// El stock de referencia para la oficina: saldo de la bodega de donde sale lo
+// de ese portal menos lo comprometido, en lo que vende el portal (cajas o
+// unidades). v79 · un link con zona usa la bodega del reparto de esa zona, si
+// tiene una propia; el resto, la del camión.
+async function stockBodega(SB_URL, SB_KEY, linkId) {
   const leer = ruta => leerSB(SB_URL, SB_KEY, ruta);
-  const [conf, bodegas] = await Promise.all([
+  const [conf, bodegas, repartos, links] = await Promise.all([
     leerConfigPortal(leer),
-    leer('bod_bodegas?select=id,nombre,activa')
+    leer('bod_bodegas?select=id,nombre,activa'),
+    leerRepartos(leer),
+    linkId ? leer(`portal_links?select=id,zona&id=eq.${linkId}`).catch(() => []) : []
   ]);
-  const elegida = conf[canal === 'pichilemu' ? 'bodega_pichilemu' : 'bodega_clientes'];
-  const pista = canal === 'pichilemu' ? 'pichilemu' : 'oficina';
-  const bod = bodegas.find(b => elegida && String(b.id) === String(elegida)) ||
-              bodegas.find(b => b.activa !== false && normTxt(b.nombre).includes(pista));
+  const camion = bodegas.find(b => conf.bodega_clientes && String(b.id) === String(conf.bodega_clientes)) ||
+                 bodegas.find(b => b.activa !== false && normTxt(b.nombre).includes('oficina'));
+  const rep = links[0] ? repartos.find(r => r.bodega_id && tieneZona(r, links[0].zona)) : null;
+  const bod = (rep && bodegas.find(b => String(b.id) === String(rep.bodega_id))) || camion;
+  const canal = linkId ? 'link' : 'general';
   if (!bod) return { canal, bodega: '', productos: [], aviso: 'No hay bodega elegida para este portal.' };
 
   const [saldos, productos, pendientes] = await Promise.all([
@@ -797,7 +865,7 @@ async function stockBodega(SB_URL, SB_KEY, canal) {
     // `select=*` y no la lista de columnas: así, si el SQL de la v78 (la
     // columna `sku`) todavía no se corrió, esto sigue funcionando por nombre.
     leer('bod_productos?select=*'),
-    pedidosQueReservan(leer, canal)
+    pedidosQueReservan(leer, bod.id, camion && camion.id, repartos)
   ]);
 
   const vivos = productos.filter(p => p.activo !== false);
@@ -827,11 +895,11 @@ async function stockBodega(SB_URL, SB_KEY, canal) {
       formato: p.formato || '',
       disponible: Math.max(0, Math.floor((neto + 1e-9) / f)),
       // Si el producto alguna vez pasó por esta bodega: sirve para ocultar de
-      // un viaje, en Pichilemu, lo que esa bodega nunca ha tenido.
+      // un viaje, en un link, lo que su bodega nunca ha tenido.
       enBodega: !!s
     };
   });
-  return { canal, bodega: bod.nombre, productos: lista, actualizado: new Date().toISOString() };
+  return { canal, bodega: bod.nombre, propia: !!(rep && camion && String(bod.id) !== String(camion.id)), productos: lista, actualizado: new Date().toISOString() };
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -1062,8 +1130,181 @@ async function datosPedidoPerfil(SB_URL, SB_KEY, rutTxt, dirId, pin) {
     telefono: cli.encargado_telefono,
     portal_cliente_id: cli.id,
     portal_direccion_id: dir.id,
-    primer_pedido: !antes.length
+    primer_pedido: !antes.length,
+    // v79 · no es una columna: sirve para deducir la zona y se borra después.
+    _comuna: dir.comuna || ''
   };
+}
+
+// ══════════════════════════════════════════════════════════════
+//  REPARTOS POR ZONA (v79)
+//
+//  Cada persona que reparte (Gabriela, Jessie, Toño…) tiene un link privado,
+//  repartos.html#<código>, con los pedidos de sus zonas. Ve en qué van y los
+//  mueve entre «por despachar», «en ruta» y «entregado», hacia adelante o de
+//  vuelta. Nada más: no ve otras zonas, ni el RUT, ni montos, ni la nota
+//  interna, y no puede cambiar ningún otro dato del pedido.
+//
+//  LA REGLA DEL DOCUMENTO. Una venta sin factura, o cualquier otra entrega sin
+//  su guía de despacho, se ve pero no se mueve: al sacarla de «pendiente»
+//  desaparecería de «Por documentar» y quedaría sin su papel. Si la oficina lo mandó a ruta sin factura y se entrega, queda
+//  «entregado sin facturar», que es lo primero que se ve al facturar.
+//
+//  El código es la llave. Tiene 32 caracteres al azar, así que no se adivina;
+//  si se filtra, se cambia en el panel y el anterior deja de servir.
+// ══════════════════════════════════════════════════════════════
+const RE_CODIGO = /^[a-zA-Z0-9]{24,64}$/;
+const REP_COLUMNAS = 'id,folio,emp,dir,contacto,telefono,detalle,estado,tipo,entrega,zona,fecha_entrega,' +
+  'hora_entrega,turno,prioritario,factura_num,guia_num,sin_guia,mensaje,recibe,created_at,devuelto_tipo,ruta_id,reparto_marca';
+// Lo interno de la operación (producción, traslados, mermas) no es del reparto.
+const REP_TIPOS = new Set(['venta', 'muestra', 'cortesia', 'tarea']);
+const REP_DIAS_ENTREGADOS = 45;
+
+// Las líneas del pedido, para mostrarlas: cantidad, nombre y si es muestra.
+function lineasReparto(detalle) {
+  return separarDetalle(detalle).map(t => {
+    const muestra = /\[muestra\]\s*$/i.test(t);
+    const base = t.replace(/\s*\[muestra\]\s*$/i, '');
+    const m = base.match(/^(.*?)\s*[x×]\s*(\d+(?:[.,]\d+)?)\s*(cajas?|un\.?|unidades?)?\s*$/i);
+    // «Balde Açaí Nativo 3,6 L (3,6 L)»: si el nombre ya trae el formato, no se
+    // repite.
+    if (m) m[1] = m[1].trim().replace(/^(.*\S)\s*\(([^()]*)\)$/, (t, n, f) => normTxt(n).includes(normTxt(f)) ? n : t);
+    return m ? { nombre: m[1].trim(), cant: Number(m[2].replace(',', '.')), un: /^un/i.test(m[3] || ''), muestra }
+             : { nombre: base, cant: null, un: false, muestra };
+  }).filter(l => l.nombre);
+}
+
+// Lo que no se cobra lleva guía de despacho y no factura, igual que en el
+// panel: los tipos que no son venta y las ventas cuyas líneas son todas muestras.
+function sinCobro(p) {
+  if (String(p.tipo || 'venta') !== 'venta') return true;
+  const ls = lineasReparto(p.detalle);
+  return ls.length > 0 && ls.every(l => l.muestra);
+}
+const conFactura = p => !!String(p.factura_num || '').trim();
+// v79 · solo una tarea o una merma puede no llevar guía (`sin_guia`).
+const conGuia = p => !!String(p.guia_num || '').trim() || conFactura(p) ||
+  (p.sin_guia === true && ['tarea', 'merma'].includes(String(p.tipo || '')));
+
+function etapaReparto(p) {
+  const e = p.estado || 'pendiente';
+  if (e === 'entregado' || e === 'entregado-sin-facturar') return 'entregado';
+  if (e === 'en-ruta') return 'ruta';
+  // 'facturar' es la primera etapa: «Por documentar».
+  if (sinCobro(p)) return conGuia(p) ? 'despachar' : 'facturar';
+  return e === 'facturado' ? 'despachar' : 'facturar';
+}
+
+const PASOS_REPARTO = {
+  facturar:  [],
+  despachar: ['ruta', 'entregado'],
+  ruta:      ['entregado', 'despachar'],
+  entregado: ['ruta', 'despachar']
+};
+
+// La oficina le asignó un camión de Nativo a un pedido de una zona ajena: quien
+// reparte lo ve, para que sepa que va, pero no lo sale a entregar.
+const vaEnCamion = (p, rep) => !!p.ruta_id && !rep.propio;
+
+function pedidoReparto(p, rep) {
+  const marca = (p.reparto_marca && typeof p.reparto_marca === 'object') ? p.reparto_marca : null;
+  const txt = v => String(v == null ? '' : v).trim();
+  return {
+    id: p.id, folio: txt(p.folio), cliente: txt(p.emp), dir: txt(p.dir),
+    contacto: txt(p.contacto), telefono: txt(p.telefono), lineas: lineasReparto(p.detalle),
+    etapa: etapaReparto(p), zona: txt(p.zona), tarea: p.tipo === 'tarea', sinCobro: sinCobro(p),
+    retiro: p.entrega === 'retiro', dia: txt(p.fecha_entrega).slice(0, 10), hora: txt(p.hora_entrega),
+    turno: txt(p.turno), prioritario: !!p.prioritario, factura: txt(p.factura_num), guia: txt(p.guia_num),
+    mensaje: txt(p.mensaje), recibe: txt(p.recibe), llego: p.created_at || null,
+    // Lo devuelto lo decide la oficina: se ve, pero no se mueve.
+    revision: !!p.devuelto_tipo,
+    camion: vaEnCamion(p, rep),
+    movido: marca && marca.estado === p.estado ? marca.en : null
+  };
+}
+
+const hoyChile = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago',
+  year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+
+// Atiende /reparto. Devuelve { status, datos }.
+async function rutaReparto(cuerpo, SB_URL, SB_KEY) {
+  const leer = ruta => leerSB(SB_URL, SB_KEY, ruta);
+  const escribir = (ruta, c) => escribirSB(SB_URL, SB_KEY, ruta, 'PATCH', c);
+  const noSirve = { status: 404, datos: { error: 'Este link de reparto ya no está activo. Pide el link actualizado a la oficina de Nativo.' } };
+
+  const codigo = String(cuerpo.codigo || '');
+  if (!RE_CODIGO.test(codigo)) return noSirve;
+  const [rep] = await leer(`repartos?select=*&codigo=eq.${codigo}&limit=1`);
+  if (!rep || rep.activo === false) return noSirve;
+  const zonas = (Array.isArray(rep.zonas) ? rep.zonas : []).map(String).filter(z => /^[\w-]{1,60}$/.test(z));
+  const enZonas = `zona=in.(${zonas.join(',')})`;
+
+  // ── ver ──
+  if (cuerpo.accion === 'ver') {
+    const desde = new Date(Date.now() - REP_DIAS_ENTREGADOS * 86400_000).toISOString();
+    const [filasZ, abiertos, entregados] = zonas.length ? await Promise.all([
+      leer(`zonas?select=id,nombre,color&id=in.(${zonas.join(',')})`),
+      leer(`pedidos?select=${REP_COLUMNAS}&${enZonas}&estado=in.(pendiente,facturado,en-ruta)&order=created_at.asc&limit=500`),
+      leer(`pedidos?select=${REP_COLUMNAS}&${enZonas}&estado=in.(entregado,entregado-sin-facturar)&created_at=gte.${desde}&order=created_at.desc&limit=300`)
+    ]) : [[], [], []];
+    // Cuándo miró su lista por última vez: la oficina lo ve en el panel. Se
+    // anota a lo más cada diez minutos, y si falla no importa.
+    if (cuerpo.oficina !== true && (!rep.ultimo_acceso || Date.now() - new Date(rep.ultimo_acceso).getTime() > 600_000))
+      await escribir(`repartos?id=eq.${rep.id}`, { ultimo_acceso: new Date().toISOString() }).catch(() => {});
+    return { status: 200, datos: {
+      encargado: rep.encargado,
+      zonas: zonas.map(z => { const f = filasZ.find(x => String(x.id) === z); return { id: z, nombre: f ? f.nombre : z, color: f ? f.color : '' }; }),
+      pedidos: [...abiertos, ...entregados].filter(p => REP_TIPOS.has(String(p.tipo || 'venta'))).map(p => pedidoReparto(p, rep))
+    } };
+  }
+
+  // ── mover un pedido de etapa ──
+  if (cuerpo.accion === 'mover') {
+    const id = String(cuerpo.id || ''), a = String(cuerpo.a || '');
+    if (!/^\d+$/.test(id)) return { status: 400, datos: { error: 'Falta indicar cuál pedido.' } };
+    const [p] = zonas.length ? await leer(`pedidos?select=${REP_COLUMNAS}&id=eq.${id}&${enZonas}&limit=1`) : [];
+    if (!p || !REP_TIPOS.has(String(p.tipo || 'venta')))
+      return { status: 409, datos: { cambio: true, error: 'Ese pedido ya no está en tu zona.' } };
+    if (p.devuelto_tipo)
+      return { status: 409, datos: { cambio: true, error: 'La oficina está revisando este pedido. Escríbeles antes de moverlo.' } };
+    if (vaEnCamion(p, rep))
+      return { status: 409, datos: { cambio: true, error: 'Este pedido va en un camión de Nativo. Lo marca la oficina.' } };
+    const de = etapaReparto(p);
+    if (cuerpo.de && cuerpo.de !== de)
+      return { status: 409, datos: { cambio: true, error: 'Este pedido cambió de estado hace un momento. Revisa la lista y vuelve a intentar.' } };
+    if (de === 'facturar')
+      return { status: 409, datos: { cambio: true, error: `Este pedido todavía no tiene ${sinCobro(p) ? 'guía de despacho' : 'factura'}. Cuando la oficina la ponga lo vas a poder mover.` } };
+    if (!PASOS_REPARTO[de].includes(a)) return { status: 400, datos: { error: 'Ese cambio de estado no se puede hacer.' } };
+
+    const antes = (p.reparto_marca && typeof p.reparto_marca === 'object') ? p.reparto_marca : {};
+    const marca = { quien: cuerpo.oficina === true ? 'Oficina' : String(rep.encargado).slice(0, 80), en: new Date().toISOString(),
+                    base: de === 'despachar' ? p.estado : (antes.base || '') };
+    const fila = {};
+    if (a === 'ruta') fila.estado = 'en-ruta';
+    if (a === 'entregado') {
+      fila.estado = sinCobro(p) || conFactura(p) ? 'entregado' : 'entregado-sin-facturar';
+      // El panel ordena lo entregado por su día de entrega. Si no tenía, es hoy.
+      if (!p.fecha_entrega) { fila.fecha_entrega = hoyChile(); marca.puso_fecha = true; }
+      const quien = String(cuerpo.recibe || '').trim().replace(/\s+/g, ' ').slice(0, 80);
+      if (quien) { fila.recibe = quien; marca.puso_recibe = true; }
+    }
+    if (a === 'despachar')
+      fila.estado = sinCobro(p) ? 'pendiente' : conFactura(p) ? 'facturado' : (antes.base === 'facturado' ? 'facturado' : 'pendiente');
+    if (de === 'entregado') {
+      // Al deshacer una entrega se va también lo que puso la entrega.
+      if (antes.puso_fecha)  fila.fecha_entrega = null;
+      if (antes.puso_recibe) fila.recibe = '';
+    }
+    marca.estado = fila.estado;
+    fila.reparto_marca = marca;
+
+    // El estado de antes va en el filtro: si la oficina lo cambió en este
+    // mismo instante, no se pisa.
+    const [nuevo] = await escribir(`pedidos?id=eq.${id}&estado=eq.${p.estado}&${enZonas}`, fila);
+    if (!nuevo) return { status: 409, datos: { cambio: true, error: 'Este pedido cambió de estado hace un momento. Revisa la lista y vuelve a intentar.' } };
+    return { status: 200, datos: { pedido: pedidoReparto(nuevo, rep) } };
+  }
+  return { status: 400, datos: { error: 'Acción desconocida.' } };
 }
 
 // Deja pasar solo los campos del formulario y fuerza el resto
@@ -1124,7 +1365,7 @@ export default {
       return json({
         // Qué versión está desplegada. Varias veces el problema fue que lo
         // que corría no era lo que se creía: con esto se ve de un vistazo.
-        version: 'v78 · unión con bodega por SKU de Bsale',
+        version: 'v79 · links de compra con catálogo propio y repartos por zona',
         ok: !!key && !!env.ADMIN_TOKEN,
         supabase_url: !!(env.SUPABASE_URL || env.SB_URL || env.SUPABASE_PROJECT_URL) ? 'configurada' : 'por omisión',
         supabase_key: key ? 'configurada' : 'FALTA',
@@ -1205,9 +1446,34 @@ export default {
       }
       const { url: SB_URL, key: SB_KEY } = llaves(env);
       if (!SB_KEY) return json({ error: 'Falta la variable SUPABASE_KEY en este Worker.' }, 500, origin);
-      const canal = url.searchParams.get('canal') === 'pichilemu' ? 'pichilemu' : 'general';
-      try { return json(await stockBodega(SB_URL, SB_KEY, canal), 200, origin); }
+      const link = url.searchParams.get('link') || '';
+      try { return json(await stockBodega(SB_URL, SB_KEY, /^\d+$/.test(link) ? link : ''), 200, origin); }
       catch (e) { return json({ error: 'No se pudo leer el stock.' }, 502, origin); }
+    }
+
+    // ── la ventana de repartos (v79) ──
+    // El código viaja en el cuerpo y no en la dirección, para que no quede en
+    // ningún registro de visitas.
+    if (url.pathname === '/reparto') {
+      if (metodo !== 'POST') return json({ error: 'Método no permitido.' }, 405, origin);
+      if (!origenConocido(origin)) return json({ error: 'Origen no autorizado.' }, 403, origin);
+      const ip = req.headers.get('CF-Connecting-IP') || 'sin-ip';
+      if (!frenoEn(VISTOS_REPARTO, TOPE_REPARTO_POR_MINUTO, ip))
+        return json({ error: 'Demasiadas consultas seguidas. Espera un momento.' }, 429, origin);
+      const { url: SB_URL, key: SB_KEY } = llaves(env);
+      if (!SB_KEY) return json({ error: 'Falta la variable SUPABASE_KEY en este Worker.' }, 500, origin);
+      const crudo = await req.text();
+      if (crudo.length > 2000) return json({ error: 'Datos demasiado largos.' }, 413, origin);
+      let cuerpo;
+      try { cuerpo = JSON.parse(crudo || '{}'); } catch { return json({ error: 'JSON inválido.' }, 400, origin); }
+      if (!cuerpo || typeof cuerpo !== 'object' || Array.isArray(cuerpo)) return json({ error: 'Cuerpo inválido.' }, 400, origin);
+      try {
+        const r = await rutaReparto(cuerpo, SB_URL, SB_KEY);
+        return json(r.datos, r.status, origin);
+      } catch (e) {
+        if (sinTabla(e)) return json({ error: 'La ventana de repartos se está instalando. Intenta en unos minutos.' }, 503, origin);
+        return json({ error: 'No se pudo conectar con la base de datos. Intenta de nuevo.' }, 502, origin);
+      }
     }
 
     // ── el perfil del cliente en el portal (v66) ──
@@ -1299,7 +1565,7 @@ export default {
 
     // ── cuerpo ──
     let cuerpo = null;
-    let notaPichilemu = '';   // por si hay que guardar el pedido sin las columnas nuevas
+    let notaLink = '';   // por si hay que guardar el pedido sin las columnas nuevas
     if (metodo === 'POST' || metodo === 'PATCH') {
       const crudo = await req.text();
       if (crudo.length > MAX_BODY)
@@ -1313,24 +1579,28 @@ export default {
         if (r.error) return json({ error: r.error }, 400, origin);
         cuerpo = r.fila;
 
-        // v65 · el link de una vendedora de Pichilemu. El código se cambia por
-        // el canal y el nombre, que salen de la lista de la oficina; el código
+        // v65/v79 · el link de compra. El código se cambia por el nombre del
+        // link y quién atiende, que salen de la lista de la oficina; el código
         // mismo no se guarda.
-        const slug = String(cuerpo.pichilemu || '').trim();
-        delete cuerpo.pichilemu;
+        const slug = String(cuerpo.link || cuerpo.pichilemu || '').trim();
+        delete cuerpo.link; delete cuerpo.pichilemu;
+        const leer = ruta => leerSB(SB_URL, SB_KEY, ruta);
+        let link = null;
         if (slug) {
-          let v = null;
-          try { v = vendedoraPorSlug((await leerConfigPortal(ruta => leerSB(SB_URL, SB_KEY, ruta))).vendedoras_pichilemu, slug); }
-          catch (_) { v = null; }
-          if (v) {
-            cuerpo.canal = 'pichilemu';
-            cuerpo.vendedora = String(v.nombre || '').slice(0, 120);
-            notaPichilemu = `[Pichilemu · vendedora ${cuerpo.vendedora}]`;
+          let falla = false;
+          try { link = await linkPorSlug(leer, slug); } catch (_) { falla = true; }
+          if (link) {
+            if (link.id != null) cuerpo.link_id = link.id;
+            cuerpo.link_nombre = String(link.nombre || '').slice(0, 120);
+            cuerpo.vendedora = String(link.atiende || '').slice(0, 120);
+            cuerpo.zona = String(link.zona || '');
+            notaLink = `[Link ${cuerpo.link_nombre}${cuerpo.vendedora ? ' · ' + cuerpo.vendedora : ''}]`;
           } else {
-            // El link dejó de existir mientras el cliente compraba. El pedido
-            // se guarda igual —perderlo cuesta una venta— y la oficina ve por
-            // qué llegó sin vendedora.
-            cuerpo.mensaje = `${cuerpo.mensaje ? cuerpo.mensaje + ' ' : ''}[Llegó por un link de Pichilemu que ya no está activo]`;
+            // El link se eliminó mientras el cliente compraba, o no se pudo
+            // leer. El pedido se guarda igual —perderlo cuesta una venta— y la
+            // oficina ve por dónde llegó.
+            cuerpo.mensaje = `${cuerpo.mensaje ? cuerpo.mensaje + ' ' : ''}[${falla
+              ? `Llegó por el link «${slug}», que no se pudo leer` : `Llegó por un link que ya no está activo: «${slug}»`}]`;
           }
         }
 
@@ -1347,7 +1617,16 @@ export default {
           if (datos && datos.sinClave)
             return json({ error: 'Tu clave cambió o no es correcta. Vuelve a entrar con tu RUT y tu clave.' }, 401, origin);
           if (!datos) return json({ error: 'La dirección elegida ya no está disponible. Vuelve a tu perfil y elige otra.' }, 400, origin);
+          const comuna = datos._comuna;
+          delete datos._comuna;
           Object.assign(cuerpo, datos);
+          // v79 · la zona, para que el pedido aparezca al tiro en el reparto
+          // que corresponde: la del link o, si no tiene, la de la comuna. Un
+          // retiro sin link se retira en la oficina: no es de ninguna zona. Si
+          // no se puede deducir queda vacía y la oficina la elige, como antes.
+          if (!cuerpo.zona && cuerpo.entrega === 'despacho') {
+            try { cuerpo.zona = await zonaDeComuna(leer, comuna); } catch (_) { /* queda sin zona */ }
+          }
         }
       }
     }
@@ -1415,19 +1694,22 @@ export default {
     let arriba;
     try {
       arriba = await enviar(cuerpo);
-      // v65/v66 · si el SQL de las columnas nuevas todavía no se corrió, la
-      // base rechaza el pedido. Se guarda igual, sin esas columnas (y con la
-      // vendedora escrita en el mensaje, si era de Pichilemu), para no perder
-      // la venta mientras se pone al día la base.
-      const nuevas = ['canal', 'vendedora', 'portal_cliente_id', 'portal_direccion_id', 'primer_pedido'];
-      if (publica && cuerpo && nuevas.some(k => k in cuerpo) && arriba.status === 400) {
+      // v65/v66/v79 · si el SQL de las columnas nuevas todavía no se corrió, la
+      // base rechaza el pedido. Se guarda igual, sin esas columnas (y con el
+      // link escrito en el mensaje, si vino por uno), para no perder la venta
+      // mientras se pone al día la base. Se quitan por grupos, los más nuevos
+      // primero, para no perder de más.
+      const grupos = [['link_id', 'link_nombre'],
+                      ['vendedora', 'portal_cliente_id', 'portal_direccion_id', 'primer_pedido']];
+      let sin = cuerpo;
+      for (const g of publica && cuerpo ? grupos : []) {
+        if (arriba.status !== 400 || !g.some(k => k in sin)) continue;
         const t = await arriba.clone().text();
-        if (/canal|vendedora|portal_|primer_pedido|PGRST204|42703/i.test(t)) {
-          const sin = { ...cuerpo };
-          nuevas.forEach(k => delete sin[k]);
-          if (notaPichilemu) sin.mensaje = `${sin.mensaje ? sin.mensaje + ' ' : ''}${notaPichilemu}`;
-          arriba = await enviar(sin);
-        }
+        if (!/link_|vendedora|portal_|primer_pedido|PGRST204|42703/i.test(t)) break;
+        sin = { ...sin };
+        if (notaLink && 'link_nombre' in sin) sin.mensaje = `${sin.mensaje ? sin.mensaje + ' ' : ''}${notaLink}`;
+        g.forEach(k => delete sin[k]);
+        arriba = await enviar(sin);
       }
     } catch {
       return json({ error: 'No se pudo contactar la base de datos.' }, 502, origin);

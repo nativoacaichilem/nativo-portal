@@ -391,7 +391,7 @@ body{font-family:'Nunito',sans-serif;background:var(--crema);color:var(--text);m
   <div class="brand">
     <div class="brand-logo">nativo</div>
     <div class="brand-sub">Portal de Órdenes de Compra</div>
-    <!-- v65 · solo en el link de una vendedora de Pichilemu -->
+    <!-- v65/v79 · solo cuando se entra por un link de compra -->
     <div class="pich-nota" id="pich-nota"></div>
   </div>
   <!-- v68 · los días de reparto, que la oficina edita en el panel -->
@@ -757,30 +757,33 @@ function totalNeto() {
 //  aparece. No hay topes ni alertas a mitad del pedido: lo que el cliente ve
 //  al entrar es lo que puede pedir.
 //
-//  El link de una vendedora de Pichilemu (index.html?pichilemu=<código>) usa
-//  su propia lista, que la oficina maneja aparte.
+//  v79 · cada link de compra (index.html?l=<código>) usa su propia lista, que
+//  la oficina maneja aparte. Los de Pichilemu de antes (?pichilemu=<código>)
+//  siguen funcionando con el mismo código.
 //
 //  Si no se puede leer, todo queda disponible, como antes: la oficina revisa
 //  cada pedido antes de facturarlo.
 // ══════════════════════════════════════════════════════════════
-const SLUG_PICH = (new URLSearchParams(location.search).get('pichilemu') || '').trim().slice(0, 60);
+const PARAMS_URL = new URLSearchParams(location.search);
+const SLUG_LINK = (PARAMS_URL.get('l') || PARAMS_URL.get('pichilemu') || '').trim().slice(0, 60);
 let estados = {};   // nombre del producto en minúsculas → 'agotado' | 'oculto'
-let canalPortal = SLUG_PICH ? 'pichilemu' : 'general';
-let vendedoraPortal = '', linkInvalido = '';
+let linkPortal = null;   // { nombre, atiende } si se entró por un link
+let linkInvalido = '';
 const normTxt = t => String(t == null ? '' : t).toLowerCase().trim().replace(/\s+/g, ' ');
 const estadoDe = n => estados[normTxt(n)] || '';
 
 async function cargarDisponibilidad() {
   try {
-    const r = await fetch(`${PROXY}/portal${SLUG_PICH ? '?v=' + encodeURIComponent(SLUG_PICH) : ''}`);
+    const r = await fetch(`${PROXY}/portal${SLUG_LINK ? '?v=' + encodeURIComponent(SLUG_LINK) : ''}`);
     const d = await r.json().catch(() => ({}));
-    if (r.status === 404 && SLUG_PICH) {
-      linkInvalido = d.error || 'Este link de pedidos ya no está activo. Pídele a tu vendedora el link actualizado.';
+    if (r.status === 404 && SLUG_LINK) {
+      linkInvalido = d.error || 'Este link de pedidos ya no está activo. Pídele el link actualizado a quien te lo envió.';
       return;
     }
     if (!r.ok) return;
-    canalPortal = d.canal === 'pichilemu' ? 'pichilemu' : 'general';
-    vendedoraPortal = String(d.vendedora || '');
+    if (d.link) linkPortal = { nombre: String(d.link.nombre || ''), atiende: String(d.link.atiende || '') };
+    // Un Worker anterior a la v79 solo conoce los links de Pichilemu.
+    else if (d.canal === 'pichilemu') linkPortal = { nombre: 'Pichilemu', atiende: String(d.vendedora || '') };
     estados = (d.estados && typeof d.estados === 'object') ? d.estados : {};
     precios = (d.precios && typeof d.precios === 'object' && !Array.isArray(d.precios)) ? d.precios : {};
     // v73 · los productos que creó la oficina y activó en este portal. Se
@@ -817,7 +820,7 @@ const disponibilidadLista = Promise.race([cargarDisponibilidad(), new Promise(r 
 //  clientes › Días de reparto); el Worker lo entrega con la disponibilidad.
 //
 //  Si la oficina todavía no lo guarda, o no se puede leer, se usa este de
-//  fábrica. Los links de Pichilemu no lo muestran: ahí entrega la vendedora.
+//  fábrica. Los links de compra no lo muestran: ahí entrega quien atiende.
 // ══════════════════════════════════════════════════════════════
 const CAL_FABRICA = {
   visible: true,
@@ -839,7 +842,7 @@ function pintarCalendario() {
   const caja = document.getElementById('cal-portal');
   const rec = document.getElementById('cal-rec');
   const c = calendario;
-  const ver = !!(c && c.visible !== false && Array.isArray(c.dias) && c.dias.length && canalPortal !== 'pichilemu');
+  const ver = !!(c && c.visible !== false && Array.isArray(c.dias) && c.dias.length && !SLUG_LINK);
   caja.hidden = !ver;
   rec.hidden = !ver;
   if (!ver) return;
@@ -855,30 +858,33 @@ function pintarCalendario() {
       d.comunas ? ` — ${esc(d.comunas)}` : ''}</div>`).join('')}</div></details>`;
 }
 
-// ── el link de una vendedora de Pichilemu ──
-const txtRetiro = () => canalPortal === 'pichilemu'
-  ? `🏠 Retiro coordinado con ${vendedoraPortal || 'tu vendedora'}` : '🏢 Retiro en nuestra oficina';
+// ── si se entró por un link de compra ──
+const quienAtiende = () => (linkPortal && linkPortal.atiende) || '';
+const txtRetiro = () => linkPortal
+  ? `🏠 Retiro coordinado${quienAtiende() ? ' con ' + quienAtiende() : ''}` : '🏢 Retiro en nuestra oficina';
 
-function prepararPichilemu() {
-  if (!SLUG_PICH) return;
+function prepararLink() {
+  if (!SLUG_LINK) return;
   const nota = document.getElementById('pich-nota');
-  nota.style.display = 'block';
   if (linkInvalido) {
+    nota.style.display = 'block';
     nota.textContent = linkInvalido;
     document.querySelectorAll('#ac-inicio .opcion').forEach(b => { b.disabled = true; });
     return;
   }
-  nota.textContent = vendedoraPortal
-    ? `Pedidos de Pichilemu · te atiende ${vendedoraPortal}` : 'Pedidos de Pichilemu';
+  if (!linkPortal) return;   // no se pudo leer: queda como el portal general
+  nota.style.display = 'block';
+  const q = quienAtiende();
+  nota.textContent = [linkPortal.nombre && `Pedidos ${linkPortal.nombre}`, q && `te atiende ${q}`].filter(Boolean).join(' · ');
   const chip = document.getElementById('hdr-pich');
   chip.style.display = '';
-  chip.textContent = '🏖️ Pichilemu';
+  chip.textContent = '📍 ' + linkPortal.nombre;
   document.getElementById('eopt-despacho-t').textContent = '🚚 Te lo llevamos';
   document.getElementById('eopt-despacho-s').textContent =
-    `${vendedoraPortal || 'Tu vendedora'} lo lleva a la dirección que registraste`;
+    q ? `${q} lo lleva a la dirección que registraste` : 'A la dirección que registraste';
   document.getElementById('eopt-retiro-t').textContent = '🏠 Lo retiro yo';
   document.getElementById('eopt-retiro-s').textContent =
-    `Coordinas con ${vendedoraPortal || 'tu vendedora'} dónde y cuándo`;
+    q ? `Coordinas con ${q} dónde y cuándo` : 'Coordinamos contigo dónde y cuándo';
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -1462,7 +1468,7 @@ function pintarDocumento() {
       </div>
       <div class="doc-dato"><label>${esRetiro() ? 'Dirección registrada' : 'Dirección de Despacho'}</label><p>${esc(sess.dir)}</p></div>
       <div class="doc-dato"><label>Fecha del Pedido</label><p>${esc(sess.fecha)}</p></div>
-      ${canalPortal === 'pichilemu' ? `<div class="doc-dato"><label>Vendedora</label><p>🏖️ ${esc(vendedoraPortal || 'Pichilemu')}</p></div>` : ''}
+      ${linkPortal ? `<div class="doc-dato"><label>Te atiende</label><p>📍 ${esc([linkPortal.nombre, quienAtiende()].filter(Boolean).join(' · '))}</p></div>` : ''}
       <div class="doc-dato"><label>Email</label><p>${esc(sess.email)}</p></div>
       <div class="doc-dato"><label>Nombre de Contacto</label><p>${esc(sess.contacto)}</p></div>
       <div class="doc-dato"><label>Teléfono de Contacto</label><p>${esc(sess.tel)}</p></div>
@@ -1560,8 +1566,9 @@ async function enviarPedido() {
     detalle: lineas.join(', '), fecha: sess.fecha, folio: sess.folio,
     entrega,
     mensaje: document.getElementById('mensaje').value.trim().slice(0, 500),
-    // El código del link de la vendedora. El Worker lo cambia por su nombre.
-    ...(SLUG_PICH ? { pichilemu: SLUG_PICH } : {}),
+    // El código del link de compra. El Worker lo cambia por su nombre, quién
+    // atiende y su zona.
+    ...(SLUG_LINK ? { link: SLUG_LINK } : {}),
     // El perfil y la dirección elegida. El Worker toma de ahí la empresa, el
     // RUT, la dirección y el contacto completos.
     ...(perfil && direccionSel ? { portal_rut: perfil.rut, portal_direccion: String(direccionSel.id), portal_pin: pinSesion } : {})
@@ -1621,7 +1628,7 @@ function pantallaConfirmacion(lineas, yaEstaba) {
       <div class="confirm-box-title">Datos del pedido</div>
       <div class="confirm-row"><span>Empresa</span><span>${esc(sess.emp)}</span></div>
       <div class="confirm-row"><span>Forma de entrega</span><span>${esRetiro() ? esc(txtRetiro()) : '🚚 Despacho a domicilio'}</span></div>
-      ${canalPortal === 'pichilemu' ? `<div class="confirm-row"><span>Vendedora</span><span>🏖️ ${esc(vendedoraPortal || 'Pichilemu')}</span></div>` : ''}
+      ${linkPortal ? `<div class="confirm-row"><span>Te atiende</span><span>📍 ${esc([linkPortal.nombre, quienAtiende()].filter(Boolean).join(' · '))}</span></div>` : ''}
       <div class="confirm-row"><span>${esRetiro() ? 'Dirección registrada' : 'Dirección de despacho'}</span><span>${esc(sess.dir)}</span></div>
       <div class="confirm-row"><span>Email</span><span>${esc(sess.email)}</span></div>
       <div class="confirm-row"><span>Contacto</span><span>${esc(sess.contacto)}</span></div>
@@ -1666,7 +1673,7 @@ function nuevosPedido() {
 
 // ── INIT ──
 showScreen('screen-login');
-disponibilidadLista.then(() => { prepararPichilemu(); pintarCalendario(); });
+disponibilidadLista.then(() => { prepararLink(); pintarCalendario(); });
 </script>
 </body>
 </html>
