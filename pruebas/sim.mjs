@@ -96,6 +96,34 @@ const FUNCIONES = {
       anulado_detalle: p_detalle || null, nota_credito: p_nota_credito || null, ruta_id: null, carga: null, cargado_en: null,
       devuelto_tipo: null, devuelto_motivo: null, devuelto_en: null });
     return n;
+  },
+  // v83 · lo mismo que hacen las de sql/v83-bodega-propia.sql.
+  reparto_inventario(sim, { p_reparto, p_lineas, p_quien }) {
+    const r = sim.tablas.repartos.find(x => x.id === p_reparto);
+    if (!r || !r.maneja_stock || !r.bodega_id) throw new Error('Este link no maneja el stock de una bodega.');
+    if (!p_lineas.length) throw new Error('No hay ningún producto contado.');
+    if (new Set(p_lineas.map(l => l.id)).size !== p_lineas.length || p_lineas.some(l => !(l.contado >= 0) || !sim.tablas.bod_productos.some(p => p.id === l.id)))
+      throw new Error('Hay un producto o una cantidad que no se entiende. Recarga la página y vuelve a contar.');
+    const movidos = p_lineas.filter(l => Math.abs(sim.saldo(r.bodega_id, l.id).saldo - l.visto) > 0.0005).map(l => l.id);
+    if (movidos.length) return { ok: false, movidos };
+    const t = n => String(n).replace('.', ','), con = p_lineas.filter(l => l.contado !== l.visto);
+    const doc = `Inventario ${sim.tablas.bod_bodegas.find(b => b.id === r.bodega_id).nombre} ${new Date().toLocaleString('es-CL', { timeZone: 'America/Santiago' })}`;
+    if (con.length) sim.pedir('POST', 'bod_movimientos', con.map(l => ({ fecha: new Date().toISOString().slice(0, 10), tipo: 'ajuste', producto_id: l.id, bodega_id: r.bodega_id,
+      bodega_destino_id: null, cantidad: Math.round((l.contado - l.visto) * 1000) / 1000, medida: 'unidad', motivo_id: null, doc, nota: `antes ${t(l.visto)} → contado ${t(l.contado)}`,
+      usuario: p_quien, pedido_id: null, revierte_a: null })));
+    r.inventario_en = new Date().toISOString();
+    return { ok: true, contados: p_lineas.length, cambios: con.length };
+  },
+  reparto_alertas(sim, { p_reparto, p_filas }) {
+    const r = sim.tablas.repartos.find(x => x.id === p_reparto);
+    if (!r || !r.maneja_stock || !r.bodega_id) throw new Error('Este link no maneja el stock de una bodega.');
+    const t = sim.tablas;
+    p_filas.forEach(f => {
+      t.bod_minimos = t.bod_minimos.filter(m => !(m.bodega_id === r.bodega_id && m.producto_id === f.id));
+      if (f.minimo > 0) t.bod_minimos.push({ id: sim.id('bod_minimos'), bodega_id: r.bodega_id, producto_id: f.id, minimo: f.minimo });
+      sim.saldo(r.bodega_id, f.id).minimo = f.minimo > 0 ? f.minimo : null;
+    });
+    return t.bod_minimos.filter(m => m.bodega_id === r.bodega_id).length;
   }
 };
 // v82 · la regla que mantiene iguales el nombre y el chofer de una ruta.
@@ -112,6 +140,26 @@ export class Sim {
     Object.assign(this, { tablas, columnas, unicas, bitacora: [], caida: false,
       omision: { bod_rutas: { estado: 'armada', chofer: '', chofer_id: null, notas: '', cerrada: null, resultado: null, salio_en: null }, ...omision } });
     this.sig = {};
+    // La vista de verdad cruza todas las bodegas con todos los productos: lo
+    // que nunca se ha tenido también aparece, en cero.
+    if (tablas.bod_saldos && tablas.bod_bodegas && tablas.bod_productos)
+      tablas.bod_bodegas.forEach(b => tablas.bod_productos.forEach(p => this.saldo(b.id, p.id)));
+  }
+  saldo(bod, prod) {
+    const t = this.tablas.bod_saldos, p = this.tablas.bod_productos.find(x => x.id === prod) || {};
+    let f = t.find(x => x.bodega_id === bod && x.producto_id === prod);
+    if (!f) t.push(f = { bodega_id: bod, producto_id: prod, saldo: 0, minimo: null, unidades_caja: p.unidades_caja || 1 });
+    f.producto_activo = p.activo !== false;
+    return f;
+  }
+  // Un movimiento nuevo mueve el saldo, como la vista de verdad.
+  mover(m) {
+    if (!this.tablas.bod_saldos) return;
+    const p = this.tablas.bod_productos.find(x => x.id === m.producto_id) || {}, q = Number(m.cantidad) * (m.medida === 'unidad' ? 1 : p.unidades_caja || 1);
+    const sumar = (b, n) => { const f = this.saldo(b, m.producto_id); f.saldo = Math.round((Number(f.saldo) + n) * 1000) / 1000; };
+    if (m.tipo === 'entrada') sumar(m.bodega_id, Math.abs(q));
+    else if (m.tipo === 'ajuste') sumar(m.bodega_id, q);
+    else { sumar(m.bodega_id, -Math.abs(q)); if (m.tipo === 'traslado') sumar(m.bodega_destino_id, Math.abs(q)); }
   }
   id(t) {
     this.sig[t] = Math.max(this.sig[t] || 0, ...this.tablas[t].map(f => Number(f.id) || 0)) + 1;
@@ -164,7 +212,7 @@ export class Sim {
           if (c[u] && this.tablas[tabla].some(f => f[u] === c[u])) return { status: 409, datos: { code: '23505', message: `duplicate key value violates unique constraint "${tabla}_${u}_key"` } };
       }
       const creadas = nuevas.map(c => ({ id: this.id(tabla), created_at: new Date().toISOString(), ...(this.omision[tabla] || {}), ...c }));
-      creadas.forEach((c, i) => { if (i) c.id = creadas[0].id + i; if (tabla === 'bod_rutas') choferAlDia(this.tablas, null, c); this.tablas[tabla].push(c); });
+      creadas.forEach((c, i) => { if (i) c.id = creadas[0].id + i; if (tabla === 'bod_rutas') choferAlDia(this.tablas, null, c); if (tabla === 'bod_movimientos') this.mover(c); this.tablas[tabla].push(c); });
       return { status: 201, datos: JSON.parse(JSON.stringify(creadas)) };
     }
     if (metodo === 'PATCH') {

@@ -704,6 +704,11 @@ tr.fila-anul .cli-ped>b{color:var(--texto-medio)}
 .lk-form .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
 .lk-form input[type=text],.lk-form select{background:var(--white)}
 .lk-ayuda{font-size:11.5px;font-weight:700;color:var(--texto-medio);margin-top:4px;line-height:1.45}
+.lk-form .lk-si{text-transform:none;letter-spacing:0;display:flex;gap:10px;align-items:flex-start;margin-top:12px;padding:11px 13px;background:var(--white);border:1px solid #e4daf0;border-radius:10px;cursor:pointer}
+.lk-si input{width:20px;height:20px;flex:none;margin:1px 0 0;accent-color:var(--mora)}
+.lk-si b{display:block;font-size:13.5px;font-weight:900;color:var(--mora-d)}
+.lk-si small{display:block;font-size:12px;font-weight:700;color:var(--texto-medio);line-height:1.45;margin-top:2px}
+.lk-si.off{opacity:.7;cursor:default}
 .rp-et{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;grid-column:1/-1}
 .rp-et div{background:#faf7fd;border-radius:9px;padding:7px 6px;text-align:center;font-size:11.5px;font-weight:800;color:var(--texto-medio)}
 .rp-et b{display:block;font-size:19px;font-weight:900;color:var(--mora-d);font-variant-numeric:tabular-nums;line-height:1.2}
@@ -1671,7 +1676,8 @@ body.lat-activa .action-bar{left:216px}
         <button class="btn bmora bsm" id="lk-crear" onclick="lkForm('nuevo')">+ Crear link</button></div>
       <details class="ayuda"><summary>Cómo funciona</summary><div>
         Cada link abre el portal de pedidos con <b>su propio catálogo</b>. El pedido llega a «Por documentar» diciendo por
-        cuál entró. Quién lo entrega lo eligen ustedes en su fila.
+        cuál entró. Quién lo entrega lo eligen ustedes en su fila. Un link con bodega propia puede mostrarle al cliente
+        <b>cuánto queda</b> de cada producto: se enciende en Editar datos.
       </div></details>
       <div id="lk-alert"></div>
       <div id="lk-form"></div>
@@ -1737,6 +1743,7 @@ body.lat-activa .action-bar{left:216px}
         Cada chofer tiene un <b>link privado</b> con lo que le asignaron. Desde ahí lo pasa a
         «En ruta» o «Entregado», y también de vuelta. Un pedido sin factura ni guía lo ve, pero no lo puede mover.
         No ve el RUT, los montos ni la nota interna. Usar el link es opcional: también lo puedes marcar tú.
+        Quien tiene su propia bodega puede además <b>manejar su stock</b> desde ahí: verlo, tomar inventario y fijar sus alertas. Se enciende en Editar.
       </div></details>
       <div id="rp-alert"></div>
       <div id="rp-avisos"></div>
@@ -9897,6 +9904,8 @@ async function guardarChofer() {
 }
 
 // ── piezas comunes de las dos páginas ──
+// ¿Ya se corrió sql/v83-bodega-propia.sql? Sin él, las casillas no aparecen.
+const hayV83 = () => repartos.some(r => 'maneja_stock' in r);
 const urlBase = () => `${location.origin}${location.pathname.replace(/[^/]*$/, '')}`;
 const urlLink = l => urlBase() + (l ? `?l=${encodeURIComponent(l.slug)}` : '');
 const urlReparto = r => `${urlBase()}repartos.html#${r.codigo}`;
@@ -9931,7 +9940,7 @@ function pintarLinks() {
     linksCompra.map(l => {
       const z = l.zona ? zonaPorId(l.zona) : null, n = cuantosDe(l), off = l.activo === false;
       return `<div class="lk${off ? ' off' : ''}"><div><div class="lk-n">${hesc(l.nombre)}${z ? ' ' + zbadge(l.zona) : ''}${off ? ' <span class="chip">desactivado</span>' : ''}</div>
-        <div class="lk-s">${l.atiende ? 'Atiende ' + hesc(l.atiende) + ' · ' : ''}${z ? 'zona ' + hesc(z.nombre) : 'zona según la comuna'} · ${cat(l.catalogo)} · ${n} pedido${n === 1 ? '' : 's'}</div></div>
+        <div class="lk-s">${l.atiende ? 'Atiende ' + hesc(l.atiende) + ' · ' : ''}${z ? 'zona ' + hesc(z.nombre) : 'zona según la comuna'} · ${cat(l.catalogo)}${l.stock_visible && l.bodega_id ? ' · 👁 el cliente ve el stock' : ''} · ${n} pedido${n === 1 ? '' : 's'}</div></div>
         <div class="lk-acc"><button class="btn-mini" onclick="lkCatalogo('link:${Number(l.id)}')">Editar catálogo</button>
           <button class="btn-mini" onclick="lkForm(${Number(l.id)})">Editar datos</button>
           <button class="btn-mini" onclick="lkActivar(${Number(l.id)}, ${off})">${off ? 'Activar' : 'Desactivar'}</button>
@@ -9953,33 +9962,47 @@ function lkForm(cual) {
         <div class="lk-ayuda">El cliente lee «te atiende…». Puede quedar vacío.</div></div>
       <div><label for="lk-zona">Zona</label><select id="lk-zona">${opZonas(l ? l.zona : '', 'Según la comuna del cliente')}</select>
         <div class="lk-ayuda">Solo ordena las rutas. Quién entrega se elige en cada pedido.</div></div>
-      <div><label for="lk-bod">Stock de referencia</label><select id="lk-bod"><option value="">Bodega del camión${bodCamion() ? ' (' + hesc(bodCamion().nombre) + ')' : ''}</option>${
+      <div><label for="lk-bod">Stock de referencia</label><select id="lk-bod" onchange="lkVerStock()"><option value="">Bodega del camión${bodCamion() ? ' (' + hesc(bodCamion().nombre) + ')' : ''}</option>${
         bodVivas().map(b => `<option value="${Number(b.id)}"${l && String(l.bodega_id) === String(b.id) ? ' selected' : ''}>${hesc(b.nombre)}</option>`).join('')}</select>
-        <div class="lk-ayuda">El que ves al lado de cada producto al editar su catálogo. El cliente no lo ve.</div></div>
+        <div class="lk-ayuda">El que ves al lado de cada producto al editar su catálogo.</div></div>
       ${l ? '' : `<div><label for="lk-base">Partir con el catálogo de</label><select id="lk-base"><option value="general">Portal general</option>${
         linksCompra.map(x => `<option value="link:${Number(x.id)}">${hesc(nombreLink(x))}</option>`).join('')}</select>
         <div class="lk-ayuda">Se copia. Después lo cambias sin tocar el original.</div></div>`}
     </div>
+    ${hayV83() ? `<label class="lk-si" id="lk-stock-caja"><input type="checkbox" id="lk-stock"${l && l.stock_visible ? ' checked' : ''}>
+      <span><b>El cliente ve cuánto queda de cada producto</b><small id="lk-stock-txt"></small></span></label>` : ''}
     <div class="pcl-acc"><button class="btn bmora bsm" id="lk-guardar" onclick="lkGuardar()">${l ? 'Guardar cambios' : 'Crear link'}</button>
       <button class="btn-mini" onclick="lkForm(null)">Cancelar</button></div></div>`;
   pintarLinks();
-  if (cual) document.getElementById('lk-nombre').focus();
+  if (cual) { lkVerStock(); document.getElementById('lk-nombre').focus(); }
+}
+// v83 · mostrar el stock pide una bodega propia: la del camión abastece a
+// todos y su número no le dice nada al cliente de un link.
+function lkVerStock() {
+  const c = document.getElementById('lk-stock'), b = document.getElementById('lk-bod').value;
+  if (!c) return;
+  c.disabled = !b;
+  document.getElementById('lk-stock-caja').classList.toggle('off', !b);
+  document.getElementById('lk-stock-txt').textContent = b
+    ? 'Lo que hay en esa bodega menos lo ya comprometido. Aparece después del primer conteo, y puede pedir más de lo que hay.'
+    : 'Elige arriba una bodega propia de este link para poder mostrarlo.';
 }
 
 async function lkGuardar() {
   const v = id => document.getElementById(id).value.trim().replace(/\s+/g, ' ');
   const nombre = v('lk-nombre'), atiende = v('lk-atiende'), zona = document.getElementById('lk-zona').value,
-    bodega_id = Number(document.getElementById('lk-bod').value) || null;
+    bodega_id = Number(document.getElementById('lk-bod').value) || null, chk = document.getElementById('lk-stock'),
+    ver = chk ? { stock_visible: !!bodega_id && chk.checked } : {};
   if (!nombre) { document.getElementById('lk-nombre').focus(); return toastRojo('Ponle un nombre al link.'); }
   const b = document.getElementById('lk-guardar');
   b.disabled = true;
   try {
-    if (lkEdit !== 'nuevo') await sbSend(`portal_links?id=eq.${Number(lkEdit)}`, 'PATCH', { nombre, atiende, zona, bodega_id });
+    if (lkEdit !== 'nuevo') await sbSend(`portal_links?id=eq.${Number(lkEdit)}`, 'PATCH', { nombre, atiende, zona, bodega_id, ...ver });
     else {
       // El nombre más una parte al azar: así no se adivina un link cambiando
       // el nombre en la dirección.
       const base = sinTilde(atiende || nombre).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30) || 'link';
-      await sbSend('portal_links', 'POST', { slug: `${base}-${azarTxt(6, 'abcdefghjkmnpqrstuvwxyz23456789')}`, nombre, atiende, zona, bodega_id,
+      await sbSend('portal_links', 'POST', { slug: `${base}-${azarTxt(6, 'abcdefghjkmnpqrstuvwxyz23456789')}`, nombre, atiende, zona, bodega_id, ...ver,
         catalogo: { ...ptLista(document.getElementById('lk-base').value) }, activo: true });
     }
     const nuevo = lkEdit === 'nuevo';
@@ -10024,10 +10047,11 @@ function pintarRepartos() {
 
   const av = [];
   // Una bodega sin movimientos partiría en negativo con la primera entrega.
-  const vacias = bodListo ? repartos.filter(r => r.activo !== false && r.bodega_id && !bodSaldos.some(s => String(s.bodega_id) === String(r.bodega_id))) : [];
+  // (bodSaldos trae todas las bodegas con todos los productos: sin stock, en cero.)
+  const vacias = bodListo ? repartos.filter(r => r.activo !== false && r.bodega_id && !r.inventario_en && !bodSaldos.some(s => String(s.bodega_id) === String(r.bodega_id) && Number(s.saldo) > 0)) : [];
   if (vacias.length) av.push(`<div class="alert an" style="line-height:1.55">📦 <b>Falta cargar el stock de partida</b> de ${
     hesc(vacias.map(r => `${(bodBodegas.find(b => String(b.id) === String(r.bodega_id)) || {}).nombre || 'su bodega'} (${r.encargado})`).join(', '))}.
-    Se hace una vez, en <a href="bodega.html#conteo">Conteos</a>. Después, lo que les mandes va como <a href="bodega.html#traslados">traslado</a>.</div>`);
+    Se hace una vez, en <a href="bodega.html#conteo">Conteos</a>${vacias.some(r => r.maneja_stock) ? `, o lo cuenta ${hesc(vacias.filter(r => r.maneja_stock).map(r => r.encargado).join(' o '))} desde su link` : ''}. Después, lo que les mandes va como <a href="bodega.html#traslados">traslado</a>.</div>`);
   document.getElementById('rp-avisos').innerHTML = av.join('');
 
   caja.innerHTML = repartos.map(r => {
@@ -10038,7 +10062,8 @@ function pintarRepartos() {
     const off = r.activo === false, u = urlReparto(r), bod = r.bodega_id && bodBodegas.find(b => String(b.id) === String(r.bodega_id));
     const vio = r.ultimo_acceso ? 'Lo abrió ' + cuandoMarca(r.ultimo_acceso) : 'Todavía no lo abre';
     return `<div class="lk${off ? ' off' : ''}"><div><div class="lk-n">${hesc(r.encargado)}${off ? ' <span class="chip">desactivado</span>' : ''}</div>
-      <div class="lk-s">${r.propio ? 'Todo lo que no tiene chofer · ' : `${r.camion ? '🚚 ' + nombreCamion(r.camion) : 'Su vehículo'} · `}${bod ? 'Sale de ' + hesc(bod.nombre) + ' · ' : ''}${vio}</div></div>
+      <div class="lk-s">${r.propio ? 'Todo lo que no tiene chofer · ' : `${r.camion ? '🚚 ' + nombreCamion(r.camion) : 'Su vehículo'} · `}${bod ? 'Sale de ' + hesc(bod.nombre) + ' · ' : ''}${vio}</div>${
+        r.maneja_stock && bod ? `<div class="lk-s">📦 Maneja su stock · ${r.inventario_en ? 'último inventario ' + hesc(cuandoMarca(r.inventario_en)) : 'todavía no toma inventario'}</div>` : ''}</div>
       <div class="lk-acc"><button class="btn-mini" onclick="rpForm(${Number(r.id)})">Editar</button>
         <button class="btn-mini" onclick="rpCambiarLink(${Number(r.id)})">Cambiar link</button>
         <button class="btn-mini" onclick="rpActivar(${Number(r.id)}, ${off})">${off ? 'Activar' : 'Desactivar'}</button>
@@ -10060,14 +10085,25 @@ function rpForm(cual) {
       <div><label for="rp-enc">Nombre *</label><input type="text" id="rp-enc" maxlength="60" value="${hesc(r ? r.encargado : '')}" placeholder="Ej: Gabriela Ferrell"></div>
       <div${r && r.propio ? ' hidden' : ''}><label for="rp-cam">Sale normalmente en</label><select id="rp-cam">${opCamion(r && r.camion)}</select>
         <div class="lk-ayuda">Se puede cambiar cada vez que le asignes pedidos.</div></div>
-      <div><label for="rp-bod">De qué bodega sale lo que lleva</label><select id="rp-bod"><option value="">La del camión${bodCamion() ? ' (' + hesc(bodCamion().nombre) + ')' : ''}</option>${
+      <div><label for="rp-bod">De qué bodega sale lo que lleva</label><select id="rp-bod" onchange="rpVerStock()"><option value="">La del camión${bodCamion() ? ' (' + hesc(bodCamion().nombre) + ')' : ''}</option>${
         bodVivas().map(b => `<option value="${Number(b.id)}"${r && String(r.bodega_id) === String(b.id) ? ' selected' : ''}>${hesc(b.nombre)}</option>`).join('')}</select>
         <div class="lk-ayuda">Si tiene stock propio, elige su bodega: ahí se descuenta lo que entregue. Si no está, créala en Bodegas y productos.</div></div>
     </div>
+    ${hayV83() && !(r && r.propio) ? `<label class="lk-si" id="rp-stock-caja"><input type="checkbox" id="rp-stock"${r && r.maneja_stock ? ' checked' : ''}>
+      <span><b>Maneja el stock de su bodega</b><small id="rp-stock-txt"></small></span></label>` : ''}
     <div class="pcl-acc" style="margin-top:12px"><button class="btn bmora bsm" id="rp-guardar" onclick="rpGuardar()">Guardar cambios</button>
       <button class="btn-mini" onclick="rpForm(null)">Cancelar</button></div></div>`;
   pintarRepartos();
-  if (cual) document.getElementById('rp-enc').focus();
+  if (cual) { rpVerStock(); document.getElementById('rp-enc').focus(); }
+}
+function rpVerStock() {
+  const c = document.getElementById('rp-stock'), b = document.getElementById('rp-bod').value;
+  if (!c) return;
+  c.disabled = !b;
+  document.getElementById('rp-stock-caja').classList.toggle('off', !b);
+  document.getElementById('rp-stock-txt').textContent = b
+    ? 'Desde su link ve lo que tiene, toma inventario y fija sus alertas. Sus conteos quedan en Bodega › Conteos.'
+    : 'Elige arriba su bodega para poder encenderlo.';
 }
 
 const codigoReparto = () => azarTxt(32, '0123456789abcdef');
@@ -10077,6 +10113,8 @@ async function rpGuardar() {
   const otro = choferes().find(r => String(r.id) !== String(rpEdit) && nombreSimple(r.encargado) === nombreSimple(encargado));
   if (otro) return toastRojo(`Ya hay un chofer que se llama ${otro.encargado}.`);
   const fila = { encargado, bodega_id: Number(document.getElementById('rp-bod').value) || null, camion: document.getElementById('rp-cam').value || null };
+  const chk = document.getElementById('rp-stock');
+  if (chk) fila.maneja_stock = !!fila.bodega_id && chk.checked;
   const b = document.getElementById('rp-guardar');
   b.disabled = true;
   try {
@@ -11538,6 +11576,6 @@ window.addEventListener('hashchange', () => {
   if (TOKEN && (id !== 'pedidos')) cargar();
 })();
 </script>
-<div id="version-marca" style="position:fixed;bottom:4px;right:8px;font-size:10px;font-weight:700;color:#9b8ab0;opacity:.7;z-index:5;pointer-events:none;font-family:sans-serif">v82</div>
+<div id="version-marca" style="position:fixed;bottom:4px;right:8px;font-size:10px;font-weight:700;color:#9b8ab0;opacity:.7;z-index:5;pointer-events:none;font-family:sans-serif">v83</div>
 </body>
 </html>

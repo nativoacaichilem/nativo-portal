@@ -1,4 +1,4 @@
-// v79 a v82 · Las pantallas en un navegador de verdad, contra el Worker y una base
+// v79 a v83 · Las pantallas en un navegador de verdad, contra el Worker y una base
 // de mentira. Requiere Playwright y Chrome:  node pruebas/pantallas_v79.mjs
 // Con FOTOS=carpeta guarda capturas.
 import { readFileSync, existsSync, mkdirSync } from 'node:fs';
@@ -615,7 +615,7 @@ await p.context().close();
 // repartidor
 db.pedir('POST', 'rpc/pedido_anular', { p_id: ped('Surf Bowls Infiernillo').id, p_razon: 'Sin stock', p_detalle: '', p_quien: 'Otro', p_nota_credito: '' });
 p = await pagina(390, 844, true); await p.goto(SITIO + 'repartos.html#' + COD.jessie); await p.waitForSelector('.tj');
-ok('el repartidor ve que se anuló', /Pedido anulado: no lo entregues.*Surf Bowls Infiernillo/.test((await p.textContent('#anulados')).replace(/\s+/g, ' ')) && !/Sin stock/.test(await p.textContent('body')), await p.textContent('#anulados'));
+ok('el repartidor ve que se anuló', /Pedido anulado: no lo entregues.*Surf Bowls Infiernillo/.test((await p.textContent('#anulados')).replace(/\s+/g, ' ')) && !/Sin stock/.test(await p.innerText('body')), await p.textContent('#anulados'));
 ok('y cabe', await sinDesborde(p) && !p.errores.length, p.errores); await foto(p, '37-reparto-anulado');
 await p.context().close();
 
@@ -743,6 +743,122 @@ p = await pagina(390, 844, true); await p.goto(SITIO + 'repartos.html#' + COD.al
 ok('el chofer ve en su link lo que va en su camión', /2 pedidos por entregar/.test(await p.textContent('#saludo')) && /Mercado Verde/.test(await p.textContent('#lista')) && /Traslado/.test(await p.textContent('#lista')), await p.textContent('#lista'));
 await foto(p, '46-chofer-link'); await p.locator('.tj', { hasText: 'Mercado Verde' }).getByRole('button', { name: 'Poner en ruta' }).click(); await p.waitForTimeout(500);
 ok('y lo mueve, descontando de la bodega del camión', ped('Mercado Verde').estado === 'en-ruta' && netoDe('Mercado Verde') === '{"1/6":6}'); ok('sin errores', !p.errores.length, p.errores);
+await p.context().close();
+
+// ══ v83 · Jessie maneja su bodega ══
+console.log('Mi bodega (celular)');
+nueva();
+p = await pagina(390, 844, true); await p.goto(SITIO + 'repartos.html#' + COD.jessie); await p.waitForSelector('.tj');
+const B$ = s => p.locator('#bod ' + s), fila$ = n => p.locator('#bod .pr', { hasText: n }), saldoJ = id => db.saldo(3, id).saldo;
+ok('parte en Pedidos, con las dos secciones y sus alertas', /Pedidos.*Mi bodega.*1/.test((await p.textContent('#secc')).replace(/\s+/g, ' ')) && await p.isVisible('#rec') && !(await p.isVisible('#bod')), await p.textContent('#secc'));
+ok('y cabe', await sinDesborde(p)); await foto(p, '50-jessie-pedidos');
+await p.click('[data-secc=bodega]'); await p.waitForSelector('#bod .pr');
+ok('no se mezclan los pedidos con la bodega', !(await p.isVisible('#rec')) && !(await p.isVisible('#lista')) && /1 producto por acabarse/.test(await p.textContent('#saludo')) && /Jessie · Bodega Pichilemu/.test(await p.textContent('#zonas')));
+ok('lo que está por acabarse va primero', /Por acabarse/.test(await B$('.grupo').first().textContent()) && /Scoopable/.test(await B$('.pr').first().textContent()));
+ok('lo que viene en caja se lee en cajas y sueltas', /2 cajas \+ 6/.test((await fila$('Scoopable').innerText()).replace(/\s+/g, ' ')), await fila$('Scoopable').innerText());
+ok('dice lo comprometido y lo libre', /16 para pedidos · quedan 14 libres/.test(await fila$('Açaí Nativo 3,6').innerText()), await fila$('Açaí Nativo 3,6').innerText());
+ok('y la alerta de cada uno', /Avisa con 5/.test(await fila$('Açaí Nativo 3,6').innerText()) && /Poner alerta/.test(await fila$('Granola').innerText()));
+ok('no aparece lo que no vende', !(await fila$('Saco').count()));
+ok('cuándo fue el último inventario', /Último inventario: .+ a las 18:20/.test(await B$('.bod-cab').innerText()));
+ok('se alcanza con el dedo', (await p.$$eval('#bod button, #secc button', x => Math.min(...x.map(e => e.getBoundingClientRect().height)))) >= 44, await p.$$eval('#bod button, #secc button', x => x.map(e => [e.textContent, e.getBoundingClientRect().height])));
+ok('cabe', await sinDesborde(p)); await foto(p, '51-jessie-bodega', { fullPage: true });
+
+await p.click('[data-modo=contar]'); await p.waitForSelector('#bod .cas');
+ok('el inventario trae sus productos y espera que cuente', /0 de 6 contados/.test(await p.textContent('#barra')) && await p.isDisabled('[data-barra=si]'), await p.textContent('#barra'));
+const casilla = (n, i = 0) => fila$(n).locator('input').nth(i);
+await casilla('Açaí Nativo 3,6').fill('28'); ok('muestra la diferencia al escribir', /Faltan 2/.test(await fila$('Açaí Nativo 3,6').innerText()));
+await casilla('Scoopable').fill('2'); await casilla('Scoopable', 1).fill('6'); ok('cajas más sueltas', /Calza/.test(await fila$('Scoopable').innerText()), await fila$('Scoopable').innerText());
+await casilla('Pitaya').fill('siete'); ok('si no es un número, lo dice y no deja seguir', /Escribe solo números/.test(await fila$('Pitaya').innerText()) && await p.isDisabled('[data-barra=si]')); await casilla('Pitaya').fill('7');
+ok('Sobran', /Sobran 1/.test(await fila$('Pitaya').innerText()));
+await p.fill('#busca', 'saco'); await p.waitForSelector('#halla button'); await p.click('#halla button'); await casilla('Saco').fill('3');
+ok('agrega un producto que no estaba, sin perder lo escrito', await casilla('Açaí Nativo 3,6').inputValue() === '28' && /4 de 7 contados/.test(await p.textContent('#barra')), await p.textContent('#barra'));
+ok('cabe', await sinDesborde(p)); await foto(p, '52-jessie-contar', { fullPage: true });
+await p.reload(); await p.waitForSelector('.tj'); await p.click('[data-secc=bodega]'); await p.click('[data-modo=contar]'); await p.waitForSelector('#bod .cas');
+ok('si se recarga la página, sigue donde iba', await casilla('Açaí Nativo 3,6').inputValue() === '28' && await casilla('Saco').inputValue() === '3' && /Seguimos con lo que llevabas/.test(await p.textContent('#toast')));
+await p.click('[data-barra=si]');
+ok('antes de guardar muestra qué cambia', /Revisa antes de guardar/.test(await p.textContent('#saludo')) && await B$('.pr').count() === 3 && /El sistema decía 30/.test(await fila$('Açaí Nativo 3,6').innerText()) && /1 producto calza/.test(await p.innerText('#bod')) && /Dejaste 3 productos en blanco/.test(await p.innerText('#bod')), await p.innerText('#bod'));
+await foto(p, '53-jessie-revisar', { fullPage: true });
+await p.click('[data-barra=no]'); ok('se puede seguir contando', await casilla('Pitaya').inputValue() === '7'); await p.click('[data-barra=si]');
+// mientras contaba salió un pedido con pitaya y Blue Monkey
+await llamarWorker('/reparto', { codigo: COD.jessie, accion: 'mover', id: ped('Surf Bowls Infiernillo').id, a: 'ruta' });
+await p.click('[data-barra=si]'); await p.waitForFunction(() => /vuelve a contar/.test(document.getElementById('toast').textContent));
+ok('si salió producto mientras contaba, no guarda y pide ese de nuevo', saldoJ(4) === 30 && saldoJ(5) === 4 && /Se movió mientras contabas/.test(await fila$('Pitaya').innerText()) && await casilla('Pitaya').inputValue() === '' && await casilla('Açaí Nativo 3,6').inputValue() === '28', await fila$('Pitaya').innerText());
+await foto(p, '54-jessie-movido');
+await casilla('Pitaya').fill('4'); await p.click('[data-barra=si]'); await p.click('[data-barra=si]'); await p.waitForFunction(() => /Inventario guardado/.test(document.getElementById('toast').textContent));
+await p.waitForSelector('.bod-cab');
+ok('guarda, y el stock queda en lo contado', saldoJ(4) === 28 && saldoJ(5) === 4 && saldoJ(90) === 3 && saldoJ(10) === 30 && /2 productos corregidos/.test(await p.textContent('#toast')), [saldoJ(4), saldoJ(5), saldoJ(90), await p.textContent('#toast')]);
+ok('la fecha se actualiza y lo nuevo aparece', /Último inventario: hoy/.test(await B$('.bod-cab').innerText()) && await fila$('Saco').count() === 1);
+ok('no queda borrador', await p.evaluate(() => localStorage.getItem('nativo_conteo')) === null);
+
+await fila$('Granola').locator('[data-alerta]').click(); await p.waitForSelector('#bod [data-aviso]');
+ok('tocar una alerta abre la suya', await p.evaluate(() => document.activeElement.closest('[data-prod]').textContent.includes('Granola')));
+await p.keyboard.type('4'); await casilla('Açaí Nativo 3,6').fill('30'); await casilla('Pitaya').fill('');
+await foto(p, '55-jessie-alertas', { fullPage: true });
+await p.click('[data-barra=si]'); await p.waitForFunction(() => /Alertas guardadas/.test(document.getElementById('toast').textContent)); await p.waitForSelector('.bod-cab');
+ok('las alertas quedan', JSON.stringify(db.tablas.bod_minimos.filter(m => m.bodega_id === 3).map(m => [m.producto_id, m.minimo]).sort((a, b) => a[0] - b[0])) === '[[4,30],[6,2],[7,4],[10,3]]', db.tablas.bod_minimos);
+ok('y se reflejan al tiro', /3 productos por acabarse/.test(await p.textContent('#saludo')) && /3/.test(await p.textContent('#secc')), await p.textContent('#saludo'));
+await p.click('[data-secc=pedidos]'); ok('vuelve a sus pedidos', await p.isVisible('.tj') && /por entregar/.test(await p.textContent('#saludo')));
+await p.click('[data-secc=bodega]'); await p.waitForSelector('.bod-cab'); await p.click('[data-modo=contar]'); await p.waitForSelector('.cas'); await casilla('Granola').fill('2'); await p.click('[data-barra=no]');
+ok('Cancelar no guarda nada', saldoJ(7) === 0 && await p.isVisible('.bod-cab') && await p.evaluate(() => localStorage.getItem('nativo_conteo')) === null);
+cortado = true; await p.click('#act'); await p.waitForSelector('.aviso.mal'); ok('sin señal, sigue viendo lo último', await fila$('Granola').count() === 1); cortado = false;
+ok('sin errores', !p.errores.length, p.errores); await p.context().close();
+p = await pagina(1360, 860); await p.goto(SITIO + 'bodega.html'); await p.evaluate(() => { sessionStorage.setItem('nativo_token', 'clave'); localStorage.setItem('nativo_bodega_quien', 'Martín'); }); await p.goto(SITIO + 'bodega.html#conteo'); await p.reload(); await p.waitForFunction(() => /Inventario/.test((document.getElementById('tabla-cuadraturas') || {}).textContent || ''));
+const cua = (await p.innerText('#tabla-cuadraturas')).replace(/\s+/g, ' ');
+ok('la oficina ve su inventario en Conteos, con su nombre y las diferencias', /Inventario Bodega Pichilemu .*Jessie Bodega Pichilemu 2 1 faltó · 1 sobró/.test(cua), cua); await foto(p, '59c-oficina-conteos'); await p.context().close();
+
+console.log('Mi bodega: primera vez, y quien no la tiene');
+nueva(); db.tablas.bod_movimientos = db.tablas.bod_movimientos.filter(m => m.tipo !== 'ajuste'); db.tablas.repartos[2].inventario_en = null; db.tablas.bod_saldos.forEach(s => { if (s.bodega_id === 3) { s.saldo = 0; s.minimo = null; } });
+p = await pagina(390, 844, true); await p.goto(SITIO + 'repartos.html#' + COD.jessie); await p.waitForSelector('.tj'); await p.click('[data-secc=bodega]'); await p.waitForSelector('[data-modo=contar]');
+ok('la primera vez invita a contar y explica qué pasa después', /Parte contando tu bodega/.test(await p.textContent('#saludo')) && /va a ver cuánto queda/.test(await p.innerText('#bod')) && !(await B$('.pr').count())); await foto(p, '56-jessie-primera');
+await p.click('[data-modo=contar]'); await p.waitForSelector('.cas'); await casilla('Açaí Nativo 3,6').fill('40'); await p.click('[data-barra=si]');
+ok('avisa cómo se verá lo que deja en blanco', /Dejaste 5 productos en blanco: tus clientes los verán «sin stock»/.test(await p.innerText('#bod')) && /Primer conteo/.test(await p.innerText('#bod')), await p.innerText('#bod')); await foto(p, '57-jessie-primera-revisar');
+await p.click('[data-barra=si]'); await p.waitForSelector('.bod-cab'); ok('queda contada', saldoJ(4) === 40); await p.context().close();
+p = await pagina(390, 844, true); await p.goto(SITIO + 'repartos.html#' + COD.gabriela); await p.waitForSelector('.tj');
+ok('Gabriela ve lo mismo de siempre', !(await p.isVisible('#secc')) && await p.isVisible('#rec') && !p.errores.length); await foto(p, '58-gabriela'); await p.context().close();
+nueva(); p = await pagina(1360, 860); await p.goto(SITIO + 'repartos.html#' + COD.jessie); await p.waitForSelector('.tj'); await p.click('[data-secc=bodega]'); await p.waitForSelector('#bod .pr');
+await foto(p, '59-jessie-ancha'); await p.click('[data-modo=contar]'); await p.waitForSelector('.cas'); await foto(p, '59b-jessie-ancha-contar'); await p.context().close();
+
+console.log('El cliente ve el stock en el link de Jessie');
+nueva();
+const entrarPortal = async (slug, w = 390, h = 844, m = true) => { const q = await pagina(w, h, m); await q.goto(SITIO + 'index.html' + (slug ? '?l=' + slug : '')); await q.click('text=Ya tengo mis datos'); await q.fill('#r-rut', '76.543.210-3'); await q.fill('#r-pin', '1234'); await q.click('#b-rut');
+  await q.locator('text=Local Pichilemu').first().click(); await q.waitForSelector('#screen-catalogo', { state: 'visible' }); await q.evaluate(() => document.querySelectorAll('.sec-body').forEach(x => { if (!x.classList.contains('open')) toggleSec(x.id.replace('body-', '')); })); return q; };
+p = await entrarPortal('jessie-m4q7r');
+const card = n => p.locator(`.prod-card[data-prod="${n}"]`);
+ok('cada producto dice cuánto queda', /Quedan 14/.test(await card('Balde Açaí Nativo 3,6 L').innerText()) && /Quedan 2 cajas/.test(await card('Scoopable Açaí Nativo 500 ml').innerText()), await card('Balde Açaí Nativo 3,6 L').innerText());
+ok('lo que no tiene', /Sin stock por ahora/.test(await card('Granola Zero 1 kg').innerText()));
+ok('lo agotado por la oficina no lo repite', /No disponible por ahora/.test(await card('Nutella 3 kg').innerText()) && !/stock/i.test(await card('Nutella 3 kg').innerText()));
+ok('de lo que no se sabe, no inventa', !/stock|Quedan/i.test(await card('Miel 1 kg').innerText()));
+ok('cabe', await sinDesborde(p)); await card('Balde Açaí Nativo 3,6 L').scrollIntoViewIfNeeded(); await foto(p, '60-portal-stock');
+await card('Balde Açaí Nativo 3,6 L').locator('input').fill('20'); await card('Balde Açaí Nativo 3,6 L').locator('input').blur();
+await card('Granola Zero 1 kg').locator('[data-mas]').click();
+ok('si pide más, avisa ahí mismo', /Quedan 14[^]*Jessie te confirma el resto/.test(await card('Balde Açaí Nativo 3,6 L').innerText()) && /Jessie te confirma cuándo llega/.test(await card('Granola Zero 1 kg').innerText()), await card('Balde Açaí Nativo 3,6 L').innerText());
+await card('Balde Açaí Nativo 3,6 L').scrollIntoViewIfNeeded(); await foto(p, '61-portal-pasa'); await p.click('#btn-oc'); await p.waitForSelector('#oc-stock:not([hidden])');
+ok('y en la orden', /Pides más de lo que hay/.test(await p.innerText('#oc-stock')) && /pides 20, hay 14/.test(await p.innerText('#oc-stock')) && /Granola Zero 1 kg: pides 1, sin stock/.test(await p.innerText('#oc-stock')), await p.innerText('#oc-stock')); await foto(p, '62-portal-orden');
+await p.click('#btn-enviar'); await p.waitForTimeout(200); await p.click('#btn-enviar'); await p.waitForSelector('text=Número de pedido');
+ok('el pedido entra igual', /Açaí Nativo 3,6 L \(3,6 L\) x20/.test(db.tablas.pedidos.at(-1).detalle));
+await p.getByRole('button', { name: /nuevo pedido|otro pedido/i }).first().click(); await p.waitForFunction(() => /Sin stock/.test(document.querySelector('.prod-card[data-prod="Balde Açaí Nativo 3,6 L"] .st').textContent));
+ok('en el siguiente pedido ya está descontado', true); ok('sin errores', !p.errores.length, p.errores); await p.context().close();
+for (const [q, n] of [['gabriela-x8k2p', 'Gabriela'], ['', 'general']]) { p = await entrarPortal(q); ok(`en el portal ${n} no se ve ningún stock`, !/Quedan|Sin stock/.test(await p.innerText('#catalogo-wrap')) && !p.errores.length); await p.context().close(); }
+p = await entrarPortal('jessie-m4q7r', 1360, 860, false); await foto(p, '63-portal-ancho'); await p.context().close();
+
+console.log('Panel · encender y apagar');
+nueva(); p = await pagina(1360, 860); await p.goto(SITIO + 'admin.html'); await p.fill('#login-pass, input[type=password]', 'clave'); await p.keyboard.press('Enter'); await p.waitForSelector('.lat-item[data-sec=repartos]', { state: 'visible' });
+await p.click('.lat-item[data-sec=repartos]'); await p.waitForSelector('#rp-lista .lk'); await p.waitForTimeout(500);
+const rj = n => p.locator('#rp-lista .lk', { hasText: n });
+ok('dice quién maneja su stock y cuándo contó', /Maneja su stock · último inventario/.test(await rj('Jessie').innerText()) && !/Maneja su stock/.test(await rj('Gabriela').innerText()), await rj('Jessie').innerText()); await foto(p, '64-panel-choferes');
+await rj('Gabriela').getByRole('button', { name: 'Editar' }).click(); ok('viene apagado en los demás', !(await p.isChecked('#rp-stock'))); await foto(p, '65-panel-editar-stock');
+await p.selectOption('#rp-bod', ''); ok('sin bodega no se puede encender', await p.isDisabled('#rp-stock') && /Elige arriba su bodega/.test(await p.textContent('#rp-stock-txt'))); await p.click('#rp-form >> text=Cancelar');
+await rj('Jessie').getByRole('button', { name: 'Editar' }).click(); await p.uncheck('#rp-stock'); await p.click('#rp-guardar'); await p.waitForTimeout(400); ok('se apaga', db.tablas.repartos[2].maneja_stock === false && db.tablas.repartos[2].bodega_id === 3); db.tablas.repartos[2].maneja_stock = true;
+await p.click('.lat-item:has-text("Portal de clientes")'); await p.click('#ptv-links'); await p.waitForSelector('#lk-lista .lk');
+const lk = n => p.locator('#lk-lista .lk', { hasText: n });
+ok('el link de Jessie dice que muestra el stock', /el cliente ve el stock/.test(await lk('Atiende Jessie').innerText()) && !/el cliente ve/.test(await lk('Atiende Gabriela').innerText()));
+await lk('Atiende Jessie').getByRole('button', { name: 'Editar datos' }).click(); await foto(p, '66-panel-link-stock'); await p.uncheck('#lk-stock'); await p.click('#lk-guardar'); await p.waitForTimeout(400); ok('y se apaga desde ahí', db.tablas.portal_links[1].stock_visible === false && db.tablas.portal_links[1].bodega_id === 3);
+ok('sin errores', !p.errores.length, p.errores); await p.context().close();
+// sin el SQL de la v83, el panel no ofrece ni manda lo nuevo
+nueva(); db.tablas.repartos.forEach(x => { delete x.maneja_stock; delete x.inventario_en; }); db.tablas.portal_links.forEach(x => { delete x.stock_visible; });
+db.columnas = { repartos: ['encargado', 'bodega_id', 'camion', 'activo', 'codigo', 'propio'], portal_links: ['nombre', 'atiende', 'zona', 'bodega_id', 'catalogo', 'activo', 'slug'] };
+p = await pagina(1360, 860); await p.goto(SITIO + 'admin.html'); await p.fill('#login-pass, input[type=password]', 'clave'); await p.keyboard.press('Enter'); await p.waitForSelector('.lat-item[data-sec=repartos]', { state: 'visible' });
+await p.click('.lat-item[data-sec=repartos]'); await p.waitForSelector('#rp-lista .lk'); await rj('Jessie').getByRole('button', { name: 'Editar' }).click(); ok('sin el SQL no aparece la casilla', !(await p.locator('#rp-stock').count())); await p.fill('#rp-enc', 'Jessie P'); await p.click('#rp-guardar'); await p.waitForTimeout(400); ok('y se guarda como siempre', db.tablas.repartos[2].encargado === 'Jessie P');
 await p.context().close();
 
 await nav.close();

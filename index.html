@@ -274,6 +274,13 @@ body{font-family:'Nunito',sans-serif;background:var(--crema);color:var(--text);m
 .prod-card.agotado .qty-btn,.prod-card.agotado .qty-inp{cursor:not-allowed}
 .prod-card.agotado .qty-btn{background:#c9bfd6}
 .prod-agotado{font-size:10.5px;font-weight:800;color:var(--rd);margin-top:2px}
+/* ── LO QUE QUEDA (v83) ── solo en los links que lo muestran */
+.prod-stock{font-size:11.5px;font-weight:800;color:#047857;margin-top:3px}
+.prod-stock.poco{color:#9a3412}
+.prod-stock.nada{color:var(--rd)}
+.prod-pasa{font-size:11.5px;font-weight:700;color:#713f12;background:#fef9c3;border-radius:7px;padding:4px 8px;margin-top:5px;line-height:1.35}
+.oc-stock{background:#fef9c3;color:#713f12;border-radius:12px;padding:11px 14px;font-size:13.5px;font-weight:700;line-height:1.45;margin-bottom:14px}
+.oc-stock b{display:block;font-weight:900}
 .pich-nota{background:rgba(255,255,255,.12);color:#fff;border-radius:10px;padding:8px 14px;
   font-size:13px;font-weight:800;margin-top:14px;display:none}
 .pich-chip{background:var(--am);color:var(--mora-d);border-radius:20px;padding:4px 10px;
@@ -555,6 +562,7 @@ body{font-family:'Nunito',sans-serif;background:var(--crema);color:var(--text);m
   </div>
   <div class="oc-wrap">
     <div id="oc-alert"></div>
+    <div class="oc-stock" id="oc-stock" role="status" hidden></div>
     <div class="cal-rec" id="cal-rec" hidden></div>
 
     <div class="entrega-card" id="entrega-card">
@@ -763,14 +771,24 @@ function totalNeto() {
 //
 //  Si no se puede leer, todo queda disponible, como antes: la oficina revisa
 //  cada pedido antes de facturarlo.
+//
+//  v83 · en un link que muestra stock (hoy, el de Jessie) cada producto dice
+//  cuánto queda en su bodega, ya sin lo comprometido en otros pedidos. Es una
+//  referencia, no un tope: si alguien pide más, se le avisa que el resto queda
+//  por confirmar, y el pedido entra igual.
 // ══════════════════════════════════════════════════════════════
 const PARAMS_URL = new URLSearchParams(location.search);
 const SLUG_LINK = (PARAMS_URL.get('l') || PARAMS_URL.get('pichilemu') || '').trim().slice(0, 60);
 let estados = {};   // nombre del producto en minúsculas → 'agotado' | 'oculto'
 let linkPortal = null;   // { nombre, atiende } si se entró por un link
 let linkInvalido = '';
+let stock = null;   // nombre en minúsculas → cuánto queda; null: este link no lo muestra
+let stockLeido = 0;
 const normTxt = t => String(t == null ? '' : t).toLowerCase().trim().replace(/\s+/g, ' ');
 const estadoDe = n => estados[normTxt(n)] || '';
+// null si no se muestra o no se sabe.
+const stockDe = n => { const v = stock ? stock[normTxt(n)] : null; return Number.isInteger(v) ? v : null; };
+const ponerStock = d => { stock = d.stock && typeof d.stock === 'object' && !Array.isArray(d.stock) ? d.stock : null; stockLeido = Date.now(); };
 
 async function cargarDisponibilidad() {
   try {
@@ -786,6 +804,7 @@ async function cargarDisponibilidad() {
     else if (d.canal === 'pichilemu') linkPortal = { nombre: 'Pichilemu', atiende: String(d.vendedora || '') };
     estados = (d.estados && typeof d.estados === 'object') ? d.estados : {};
     precios = (d.precios && typeof d.precios === 'object' && !Array.isArray(d.precios)) ? d.precios : {};
+    ponerStock(d);
     // v73 · los productos que creó la oficina y activó en este portal. Se
     // suman a su categoría, una sola vez.
     //
@@ -1210,6 +1229,7 @@ async function elegirDireccion(id) {
   poner('d-fecha', sess.fecha);
   if (!catalogoListo) { buildCatalogo(); catalogoListo = true; }
   showScreen('screen-catalogo');
+  refrescarStock();
 }
 
 // Vuelve al perfil para elegir otra dirección; lo que ya eligió se mantiene.
@@ -1262,6 +1282,43 @@ const formatoVisible = (f, u, n) => {
   return base;
 };
 
+// ── lo que queda (v83) ──
+const enCajas = (n, u) => Number(u) > 1 ? `${n} caja${n === 1 ? '' : 's'}` : String(n);
+function textoStock(n, u) {
+  const v = stockDe(n);
+  if (v === null || estadoDe(n) === 'agotado') return '';
+  return `<div class="prod-stock${v === 0 ? ' nada' : v <= 3 ? ' poco' : ''}">${v === 0 ? 'Sin stock por ahora' : `${v === 1 ? 'Queda' : 'Quedan'} ${enCajas(v, u)}`}</div>`;
+}
+const confirma = () => quienAtiende() || 'Nativo';
+// Lo pedido por sobre lo que hay: [{ n, u, q, hay }]
+const sobreStock = () => CATS.flatMap(c => c.items).filter(({ n }) => qtys[n] && stockDe(n) !== null && qtys[n] > stockDe(n))
+  .map(({ n, u }) => ({ n, u, q: qtys[n], hay: stockDe(n) }));
+function pintarStock(n) {
+  const card = document.getElementById('pc-' + slug(n)), it = CATS.flatMap(c => c.items).find(x => x.n === n);
+  if (!card || !it) return;
+  card.querySelector('.st').innerHTML = textoStock(n, it.u);
+  const hay = stockDe(n), q = qtys[n] || 0;
+  card.querySelector('.pasa').innerHTML = hay !== null && q > hay
+    ? `<div class="prod-pasa">${esc(confirma())} te confirma ${hay ? 'el resto' : 'cuándo llega'}.</div>` : '';
+}
+function pintarSobreStock() {
+  const l = sobreStock(), c = document.getElementById('oc-stock');
+  c.hidden = !l.length;
+  c.innerHTML = l.length ? `<b>Pides más de lo que hay en stock hoy</b>${l.map(x => `${esc(x.n)}: pides ${enCajas(x.q, x.u)}, ${x.hay ? `hay ${enCajas(x.hay, x.u)}` : 'sin stock'}`).join('<br>')}<br>Puedes enviarlo igual: ${esc(confirma())} te confirma lo que falta.` : '';
+}
+// El stock cambia mientras el cliente elige. Se vuelve a leer al entrar al
+// catálogo y al revisar la orden, si lo que hay tiene más de un minuto.
+async function refrescarStock() {
+  if (!stock || Date.now() - stockLeido < 60000) return;
+  try {
+    const r = await fetch(`${PROXY}/portal?v=${encodeURIComponent(SLUG_LINK)}`);
+    if (!r.ok) return;
+    ponerStock(await r.json());
+    CATS.forEach(c => c.items.forEach(({ n }) => pintarStock(n)));
+    pintarSobreStock();
+  } catch (_) { /* queda lo que ya se veía */ }
+}
+
 function buildCatalogo() {
   // Lo oculto no se dibuja; una categoría que queda vacía, tampoco.
   const visibles = CATS.map(cat => ({ ...cat, items: cat.items.filter(it => estadoDe(it.n) !== 'oculto') }))
@@ -1287,6 +1344,7 @@ function buildCatalogo() {
                 <div class="prod-format">${esc(formatoVisible(f, u, n))}</div>
                 ${precioDe(n) ? `<div class="prod-precio">${fmtPeso(precioDe(n))} <span>neto</span></div>` : ''}
                 ${ag ? '<div class="prod-agotado">No disponible por ahora</div>' : ''}
+                <div class="st">${textoStock(n, u)}</div><div class="pasa" aria-live="polite"></div>
               </div>
               <div class="qty-row">
                 <button class="qty-btn" data-menos="${slug(n)}"${off}>−</button>
@@ -1333,6 +1391,7 @@ function upd(id, name, v) {
   // Si cambia el pedido, cambia el folio: el anterior podría estar ya guardado
   // y no queremos que la base confunda dos pedidos distintos.
   sess.folio = null;
+  pintarStock(name);
   updateCart();
 }
 function updateCart() {
@@ -1412,7 +1471,9 @@ function contarMensaje() {
 function irAOC() {
   if (!Object.keys(qtys).length) return;
   cambiarEntrega();
+  pintarSobreStock();
   showScreen('screen-oc');
+  refrescarStock();
 }
 
 // Se separa del cambio de pantalla para poder redibujar el documento cuando
@@ -1664,7 +1725,9 @@ function nuevosPedido() {
   document.getElementById('mensaje').value = '';
   contarMensaje();
   document.querySelectorAll('.qty-inp').forEach(i => i.value = 0);
-  document.querySelectorAll('.prod-card').forEach(c => c.classList.remove('sel'));
+  document.querySelectorAll('.prod-card').forEach(c => { c.classList.remove('sel'); c.querySelector('.pasa').innerHTML = ''; });
+  // Lo que se acaba de pedir ya está comprometido.
+  stockLeido = 0; refrescarStock();
   cancelarConfirmacion();
   avisoOC('');
   updateCart();

@@ -685,29 +685,51 @@ const repartoDePedido = (p, repartos) =>
   repartos.find(r => r.activo !== false && p.reparto_id != null && String(r.id) === String(p.reparto_id)) ||
   repartos.find(r => r.activo !== false && r.propio) || null;
 
-// Los pedidos que todavía no salen de bodega y ya comprometen producto de la
-// bodega `bodId`. Cada pedido sale de la bodega de quien lo entrega; si esa
-// persona no tiene una propia o el pedido va en un camión de Nativo, de
-// la del camión.
-async function pedidosQueReservan(leer, bodId, bodCamion, repartos) {
+// v83 · la bodega propia de cada link de compra, si tiene.
+const leerBodegasDeLinks = leer => leer('portal_links?select=id,bodega_id').catch(() => []);
+// La bodega de la que va a salir un pedido que todavía no sale (id), si nadie
+// eligió otra para sus productos: la de quien lo entrega; en un camión nuestro
+// o si esa persona no tiene, la del camión.
+//
+// v83 · si todavía no se le asigna a nadie, la del link por el que entró: lo
+// que se pide en el link de Jessie está comprometido en su bodega desde que
+// llega, y el siguiente cliente no lo ve como disponible. Es solo para
+// reservar: de dónde se descuenta lo sigue decidiendo a quién se le asigna.
+const bodegaQueReserva = (p, repartos, links) => {
+  if (p.ruta_id) return null;
+  const asignado = repartos.some(r => r.activo !== false && p.reparto_id != null && String(r.id) === String(p.reparto_id));
+  const link = !asignado && p.link_id != null && links.find(l => String(l.id) === String(p.link_id));
+  return (link && link.bodega_id) || (repartoDePedido(p, repartos) || {}).bodega_id || null;
+};
+
+// Lo comprometido de la bodega `bodId`: cada línea de los pedidos que todavía
+// no salen y que van a salir de ahí. Devuelve [{ L, id }].
+async function lineasReservadas(leer, bodId, bodCamion, repartos, links) {
   let filas;
-  try { filas = await leer('pedidos?select=id,detalle,tipo,emp,reparto_id,ruta_id&estado=in.(pendiente,facturado)&limit=2000'); }
+  try { filas = await leer('pedidos?select=id,detalle,tipo,emp,reparto_id,ruta_id,link_id,salida_bodegas&estado=in.(pendiente,facturado)&limit=2000'); }
   catch (_) { return []; }
-  const bodegaDe = p => { const r = p.ruta_id ? null : repartoDePedido(p, repartos); return (r && r.bodega_id) || bodCamion; };
-  filas = filas.filter(p => String(bodegaDe(p)) === String(bodId));
   // Reservan las ventas, las muestras y la materia prima que se lleva a la
   // sala: todo eso sale de bodega. No reservan las tareas (no llevan
   // producto), el retiro de un lote (trae producto en vez de llevárselo) ni
   // los traslados entre bodegas (v71): esos se cuentan en el libro cuando la
   // oficina registra la recepción.
   const retiroLote = p => p.tipo === 'produccion' && /·\s*RETIRO$/i.test(String(p.emp || ''));
-  filas = filas.filter(p => !['tarea', 'merma', 'traslado'].includes(String(p.tipo || 'venta')) && !retiroLote(p));
-  if (!filas.length) return [];
+  const salen = [];
+  filas.filter(p => !['tarea', 'merma', 'traslado'].includes(String(p.tipo || 'venta')) && !retiroLote(p)).forEach(p => {
+    const suya = bodegaQueReserva(p, repartos, links) || bodCamion;
+    const elegidas = p.salida_bodegas && typeof p.salida_bodegas === 'object' ? p.salida_bodegas : {};
+    separarDetalle(p.detalle).forEach(txt => {
+      if (String(elegidas[claveLinea(txt)] || suya) !== String(bodId)) return;
+      const L = leerLinea(txt);
+      if (L && L.cantidad) salen.push({ L, id: p.id });
+    });
+  });
+  if (!salen.length) return [];
 
   // Un pedido al que ya se le descontó bodega a mano no reserva: su producto
   // ya salió del saldo, y restarlo otra vez lo contaría dos veces.
   const conMov = new Set();
-  const ids = filas.map(p => p.id);
+  const ids = [...new Set(salen.map(x => x.id))];
   for (let i = 0; i < ids.length; i += 150) {
     try {
       const mv = await leer(`bod_movimientos?select=pedido_id,tipo,bodega_id,producto_id,cantidad,medida&pedido_id=in.(${ids.slice(i, i + 150).join(',')})`);
@@ -716,8 +738,43 @@ async function pedidosQueReservan(leer, bodId, bodCamion, repartos) {
       porPedido.forEach((l, id) => { if (estaAfuera(l)) conMov.add(id); });
     } catch (_) { /* sin el libro, se reserva igual: es lo conservador */ }
   }
-  return filas.filter(p => !conMov.has(String(p.id)));
+  return salen.filter(x => !conMov.has(String(x.id)));
 }
+
+// Cada producto activo en una bodega: lo que hay y lo que ya está
+// comprometido, en unidades, más su mínimo (en cajas).
+async function productosDeBodega(leer, conf, bodId, camionId) {
+  const [saldos, productos, repartos, links] = await Promise.all([
+    leer(`bod_saldos?select=producto_id,saldo,unidades_caja,minimo&bodega_id=eq.${encodeURIComponent(bodId)}`),
+    // `select=*` y no la lista de columnas: así, si el SQL de la v78 (la
+    // columna `sku`) todavía no se corrió, esto sigue funcionando por nombre.
+    leer('bod_productos?select=*'),
+    leerRepartos(leer), leerBodegasDeLinks(leer)
+  ]);
+  const vivos = productos.filter(p => p.activo !== false);
+  const saldoPor = new Map(saldos.map(s => [String(s.producto_id), s]));
+  const dic = diccionarioSku(conf.productos_sku);
+  const reservado = new Map();
+  (await lineasReservadas(leer, bodId, camionId, repartos, links)).forEach(({ L }) => {
+    const prod = buscarProducto(vivos, L.nombre, L.formato, dic);
+    if (!prod) return;
+    const u = L.medida === 'unidad' ? L.cantidad : L.cantidad * factorCaja(prod, saldoPor.get(String(prod.id)));
+    reservado.set(String(prod.id), (reservado.get(String(prod.id)) || 0) + u);
+  });
+  return { dic, productos: vivos.map(p => {
+    const s = saldoPor.get(String(p.id));
+    return { p, caja: factorCaja(p, s), saldo: s ? Number(s.saldo) || 0 : 0, reservado: reservado.get(String(p.id)) || 0,
+             minimo: s && Number(s.minimo) > 0 ? Number(s.minimo) : null };
+  }) };
+}
+// Cajas completas (o unidades) que quedan sin comprometer.
+const libresDe = x => Math.max(0, Math.floor((x.saldo - x.reservado + 1e-9) / x.caja));
+
+// La bodega del camión: la elegida en Bodegas y productos, o la que se llama
+// «Oficina».
+const bodegaCamion = (conf, bodegas) =>
+  bodegas.find(b => conf.bodega_clientes && String(b.id) === String(conf.bodega_clientes)) ||
+  bodegas.find(b => b.activa !== false && normTxt(b.nombre).includes('oficina')) || null;
 
 // v68 · los días de reparto que el portal muestra arriba. Los escribe la
 // oficina en el panel (Portal de clientes › Días de reparto) y se guardan en
@@ -805,7 +862,8 @@ async function linkPorSlug(leer, slug) {
 }
 
 // Lo que ve el portal al abrir: de quién es el link y qué productos están
-// agotados u ocultos. Nada de cantidades: el stock no se le muestra al público.
+// agotados u ocultos. Las cantidades no se le muestran al público, salvo en
+// un link con `stock_visible` (v83).
 async function disponibilidadPortal(SB_URL, SB_KEY, slug) {
   const leer = ruta => leerSB(SB_URL, SB_KEY, ruta);
   const [conf, link] = await Promise.all([leerConfigPortal(leer), linkPorSlug(leer, slug)]);
@@ -829,6 +887,8 @@ async function disponibilidadPortal(SB_URL, SB_KEY, slug) {
            estados,
            extra: extrasVisibles(conf.productos_extra, crudo),
            precios: preciosLimpios(conf.portal_precios),
+           // Si el stock no se puede leer, el portal abre igual, sin mostrarlo.
+           stock: await stockParaCliente(leer, conf, link, estados).catch(() => null),
            calendario: link ? null : calendarioLimpio(conf.portal_calendario) };
 }
 
@@ -853,58 +913,69 @@ async function zonaDeComuna(leer, comuna) {
 // unidades). v80 · cada link dice qué bodega mirar; el resto, la del camión.
 async function stockBodega(SB_URL, SB_KEY, linkId) {
   const leer = ruta => leerSB(SB_URL, SB_KEY, ruta);
-  const [conf, bodegas, repartos, links] = await Promise.all([
+  const [conf, bodegas, links] = await Promise.all([
     leerConfigPortal(leer),
     leer('bod_bodegas?select=id,nombre,activa'),
-    leerRepartos(leer),
     linkId ? leer(`portal_links?select=id,bodega_id&id=eq.${linkId}`).catch(() => []) : []
   ]);
-  const camion = bodegas.find(b => conf.bodega_clientes && String(b.id) === String(conf.bodega_clientes)) ||
-                 bodegas.find(b => b.activa !== false && normTxt(b.nombre).includes('oficina'));
+  const camion = bodegaCamion(conf, bodegas);
   const bod = (links[0] && links[0].bodega_id && bodegas.find(b => String(b.id) === String(links[0].bodega_id))) || camion;
   const canal = linkId ? 'link' : 'general';
   if (!bod) return { canal, bodega: '', productos: [], aviso: 'No hay bodega elegida para este portal.' };
-
-  const [saldos, productos, pendientes] = await Promise.all([
-    leer(`bod_saldos?select=producto_id,saldo,unidades_caja&bodega_id=eq.${encodeURIComponent(bod.id)}`),
-    // `select=*` y no la lista de columnas: así, si el SQL de la v78 (la
-    // columna `sku`) todavía no se corrió, esto sigue funcionando por nombre.
-    leer('bod_productos?select=*'),
-    pedidosQueReservan(leer, bod.id, camion && camion.id, repartos)
-  ]);
-
-  const vivos = productos.filter(p => p.activo !== false);
-  const saldoPor = new Map(saldos.map(s => [String(s.producto_id), s]));
-  const dic = diccionarioSku(conf.productos_sku);
-
-  const reservado = new Map();   // producto → unidades base comprometidas
-  pendientes.forEach(p => separarDetalle(p.detalle).forEach(txt => {
-    const L = leerLinea(txt);
-    if (!L || !L.cantidad) return;
-    const prod = buscarProducto(vivos, L.nombre, L.formato, dic);
-    if (!prod) return;
-    const s = saldoPor.get(String(prod.id));
-    const u = L.medida === 'unidad' ? L.cantidad : L.cantidad * factorCaja(prod, s);
-    reservado.set(String(prod.id), (reservado.get(String(prod.id)) || 0) + u);
+  const propia = !!(camion && String(bod.id) !== String(camion.id));
+  const [{ productos }, tuvo] = await Promise.all([productosDeBodega(leer, conf, bod.id, camion && camion.id), propia ? pasaronPor(leer, bod.id) : null]);
+  const lista = productos.map(x => ({
+    // v78 · el panel une cada producto del catálogo con esta lista por SKU.
+    id: x.p.id,
+    sku: x.p.sku || '',
+    nombre: x.p.nombre,
+    formato: x.p.formato || '',
+    disponible: libresDe(x),
+    // Si el producto alguna vez pasó por esta bodega: sirve para ocultar de
+    // un viaje, en un link, lo que su bodega nunca ha tenido.
+    enBodega: !tuvo || tuvo.has(String(x.p.id)) || x.saldo !== 0
   }));
+  return { canal, bodega: bod.nombre, propia, productos: lista, actualizado: new Date().toISOString() };
+}
 
-  const lista = vivos.map(p => {
-    const s = saldoPor.get(String(p.id));
-    const f = factorCaja(p, s);
-    const neto = (s ? Number(s.saldo) || 0 : 0) - (reservado.get(String(p.id)) || 0);
-    return {
-      // v78 · el panel une cada producto del catálogo con esta lista por SKU.
-      id: p.id,
-      sku: p.sku || '',
-      nombre: p.nombre,
-      formato: p.formato || '',
-      disponible: Math.max(0, Math.floor((neto + 1e-9) / f)),
-      // Si el producto alguna vez pasó por esta bodega: sirve para ocultar de
-      // un viaje, en un link, lo que su bodega nunca ha tenido.
-      enBodega: !!s
-    };
-  });
-  return { canal, bodega: bod.nombre, propia: !!(camion && String(bod.id) !== String(camion.id)), productos: lista, actualizado: new Date().toISOString() };
+// v83 · los productos con algún movimiento en una bodega. La lista de saldos
+// no sirve para esto: trae todos los productos en todas las bodegas, en cero.
+async function pasaronPor(leer, bodId) {
+  const filas = await leer(`bod_movimientos?select=producto_id&or=(bodega_id.eq.${Number(bodId)},bodega_destino_id.eq.${Number(bodId)})&order=id.desc&limit=1000`).catch(() => []);
+  return new Set(filas.map(f => String(f.producto_id)));
+}
+// ¿Se ha contado alguna vez? Antes de eso su saldo no dice nada.
+const bodegaContada = async (leer, bodId) =>
+  (await leer(`bod_movimientos?select=id&bodega_id=eq.${Number(bodId)}&tipo=eq.ajuste&limit=1`)).length > 0;
+
+// Los nombres con que el catálogo conoce a un producto: el suyo y los que
+// llevan su SKU, entre los del diccionario.
+function nombresDeCatalogo(p, dic) {
+  const sku = normSku(p.sku), out = new Set([normTxt(p.nombre)]);
+  if (sku) dic.forEach((s, n) => { if (s === sku) out.add(n); });
+  return [...out].filter(n => dic.has(n));
+}
+// ¿Se ofrece en alguno de estos catálogos (los `catalogo` de los links)? Manda
+// el nombre actual; los antiguos solo sirven si el actual no está. Un producto
+// sin SKU no está en el diccionario: no se puede saber, así que no.
+function seOfrece(p, dic, catalogos) {
+  const ns = nombresDeCatalogo(p, dic), propio = normTxt(p.nombre);
+  return (ns.includes(propio) ? [propio] : ns).some(n => catalogos.some(c => (c || {})[n] !== 'oculto'));
+}
+
+// v83 · lo que ve el cliente en un link con `stock_visible`: cuánto queda de
+// cada producto que ese link ofrece, ya sin lo comprometido, en lo que se
+// vende (cajas o unidades). Null si ese link no lo muestra o si su bodega
+// todavía no se cuenta: diría «sin stock» en todo.
+async function stockParaCliente(leer, conf, link, estados) {
+  if (!link || link.stock_visible !== true || !link.bodega_id) return null;
+  const [contada, bodegas] = await Promise.all([bodegaContada(leer, link.bodega_id), leer('bod_bodegas?select=id,nombre,activa')]);
+  if (!contada) return null;
+  const camion = bodegaCamion(conf, bodegas);
+  const { dic, productos } = await productosDeBodega(leer, conf, link.bodega_id, camion && camion.id);
+  const hay = {};
+  productos.filter(x => seOfrece(x.p, dic, [estados])).forEach(x => nombresDeCatalogo(x.p, dic).forEach(n => { hay[n] = libresDe(x); }));
+  return hay;
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -1302,6 +1373,10 @@ async function stockDePedido(SB_URL, SB_KEY, id, { quien = 'panel', rehacer = fa
 //  desaparecería de «Por documentar» y quedaría sin su papel. Si la oficina lo mandó a ruta sin factura y se entrega, queda
 //  «entregado sin facturar», que es lo primero que se ve al facturar.
 //
+//  SU BODEGA (v83). Quien tiene `maneja_stock` (hoy, Jessie) además ve el
+//  stock de su bodega, toma inventario y fija sus alertas. Solo de esa bodega:
+//  cuál es la dice su fila en `repartos`, no lo que mande la página.
+//
 //  El código es la llave. Tiene 32 caracteres al azar, así que no se adivina;
 //  si se filtra, se cambia en el panel y el anterior deja de servir.
 // ══════════════════════════════════════════════════════════════
@@ -1393,6 +1468,53 @@ function pedidoReparto(p, rep) {
 const hoyChile = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago',
   year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 
+// v83 · lo que hace con su bodega quien maneja su stock.
+//   bodega      cada producto con lo que hay, lo comprometido y su alerta
+//   inventario  { lineas: [{ id, contado, visto }] }, en unidades
+//   alertas     { filas: [{ id, minimo }] }, en cajas; sin mínimo, se quita
+async function rutaSuBodega(cuerpo, rep, leer, rpc) {
+  const bodId = Number(rep.bodega_id), quien = cuerpo.oficina === true ? 'Oficina' : String(rep.encargado).slice(0, 80);
+  const numero = (v, tope) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= tope;
+  const lista = v => Array.isArray(v) && v.length > 0 && v.length <= 400 && v.every(x => x && typeof x === 'object' && /^\d+$/.test(String(x.id))) ? v : null;
+
+  if (cuerpo.accion === 'inventario') {
+    const ls = lista(cuerpo.lineas);
+    if (!ls || !ls.every(l => numero(l.contado, 1e6) && l.contado >= 0 && numero(l.visto, 1e7)))
+      return { status: 400, datos: { error: 'Hay una cantidad que no se entiende. Revísala y vuelve a guardar.' } };
+    const r = await rpc('reparto_inventario', { p_reparto: Number(rep.id), p_quien: quien,
+      p_lineas: ls.map(l => ({ id: Number(l.id), contado: l.contado, visto: l.visto })) });
+    if (!r.ok) return { status: 409, datos: { movidos: (r.movidos || []).map(Number),
+      error: 'Mientras contabas salió o llegó producto. No se guardó nada: vuelve a contar lo marcado.' } };
+    return { status: 200, datos: { contados: r.contados, cambios: r.cambios } };
+  }
+  if (cuerpo.accion === 'alertas') {
+    const fs = lista(cuerpo.filas);
+    if (!fs || !fs.every(f => f.minimo == null || (numero(f.minimo, 1e5) && f.minimo >= 0)))
+      return { status: 400, datos: { error: 'Hay una alerta que no se entiende. Escribe solo números.' } };
+    return { status: 200, datos: { puestas: await rpc('reparto_alertas', { p_reparto: Number(rep.id),
+      p_filas: fs.map(f => ({ id: Number(f.id), minimo: f.minimo == null ? null : f.minimo })) }) } };
+  }
+
+  const [conf, bodegas, links, contada, tuvo] = await Promise.all([
+    leerConfigPortal(leer), leer('bod_bodegas?select=id,nombre,activa'),
+    leer(`portal_links?select=*&bodega_id=eq.${bodId}`).catch(() => []),
+    bodegaContada(leer, bodId), pasaronPor(leer, bodId)
+  ]);
+  const camion = bodegaCamion(conf, bodegas), vivos = links.filter(l => l.activo !== false);
+  const { dic, productos } = await productosDeBodega(leer, conf, bodId, camion && camion.id);
+  const catalogos = vivos.map(l => l.catalogo);
+  return { status: 200, datos: {
+    nombre: String((bodegas.find(b => String(b.id) === String(bodId)) || {}).nombre || 'Tu bodega'),
+    contada, inventario: rep.inventario_en || null,
+    // Si sus clientes ven el stock en el link de compra.
+    clientes: vivos.some(l => l.stock_visible === true),
+    productos: productos.map(x => ({ id: x.p.id, nombre: x.p.nombre, formato: x.p.formato || '', familia: x.p.familia || '',
+      caja: x.caja, saldo: x.saldo, reservado: x.reservado, minimo: x.minimo,
+      // Lo que parte en su lista. El resto lo agrega ella al contar.
+      suyo: x.saldo !== 0 || x.reservado !== 0 || x.minimo != null || tuvo.has(String(x.p.id)) || seOfrece(x.p, dic, catalogos) }))
+  } };
+}
+
 // Atiende /reparto. Devuelve { status, datos }.
 async function rutaReparto(cuerpo, SB_URL, SB_KEY) {
   const leer = ruta => leerSB(SB_URL, SB_KEY, ruta);
@@ -1410,17 +1532,25 @@ async function rutaReparto(cuerpo, SB_URL, SB_KEY) {
   const suyos = rep.propio ? `or=(reparto_id.is.null,reparto_id.eq.${Number(rep.id)})`
     : rep.rutas.length ? `or=(reparto_id.eq.${Number(rep.id)},ruta_id.in.(${rep.rutas.join(',')}))` : `reparto_id=eq.${Number(rep.id)}`;
 
+  // ── su bodega (v83) ──
+  const conBodega = rep.maneja_stock === true && !!rep.bodega_id;
+  if (['bodega', 'inventario', 'alertas'].includes(cuerpo.accion)) {
+    if (!conBodega) return { status: 403, datos: { cambio: true, error: 'Este link no maneja el stock de una bodega. Escríbele a la oficina de Nativo.' } };
+    return rutaSuBodega(cuerpo, rep, leer, (fn, a) => rpcSB(SB_URL, SB_KEY, fn, a));
+  }
+
   // ── ver ──
   if (cuerpo.accion === 'ver') {
     const desde = new Date(Date.now() - REP_DIAS_ENTREGADOS * 86400_000).toISOString();
     const desdeAnul = new Date(Date.now() - REP_DIAS_ANULADOS * 86400_000).toISOString();
-    const [filasZ, abiertos, entregados, anulados] = await Promise.all([
+    const [filasZ, abiertos, entregados, anulados, conMinimo] = await Promise.all([
       leer('zonas?select=id,nombre,color').catch(() => []),
       leer(`pedidos?select=${REP_COLUMNAS}&${suyos}&estado=in.(pendiente,facturado,en-ruta)&order=created_at.asc&limit=500`),
       leer(`pedidos?select=${REP_COLUMNAS}&${suyos}&estado=in.(entregado,entregado-sin-facturar)&created_at=gte.${desde}&order=created_at.desc&limit=300`),
       // v81 · lo que la oficina anuló hace poco y esta persona tenía por
       // entregar: puede que ya lo lleve encima.
-      leer(`pedidos?select=id,folio,emp,tipo,anulado_en,anulado_desde&${suyos}&estado=eq.anulado&anulado_en=gte.${desdeAnul}&order=anulado_en.desc&limit=20`).catch(() => [])
+      leer(`pedidos?select=id,folio,emp,tipo,anulado_en,anulado_desde&${suyos}&estado=eq.anulado&anulado_en=gte.${desdeAnul}&order=anulado_en.desc&limit=20`).catch(() => []),
+      conBodega ? leer(`bod_saldos?select=saldo,minimo,unidades_caja&bodega_id=eq.${Number(rep.bodega_id)}&minimo=gt.0&producto_activo=is.true`).catch(() => []) : []
     ]);
     const lista = [...abiertos, ...entregados].filter(p => loVe(p, rep));
     const usadas = new Set(lista.map(p => String(p.zona || '')).filter(Boolean));
@@ -1430,6 +1560,8 @@ async function rutaReparto(cuerpo, SB_URL, SB_KEY) {
       await escribir(`repartos?id=eq.${rep.id}`, { ultimo_acceso: new Date().toISOString() }).catch(() => {});
     return { status: 200, datos: {
       encargado: rep.encargado,
+      // Cuántas alertas de stock tiene encendidas. Null: no maneja bodega.
+      bodega: conBodega ? { alertas: conMinimo.filter(s => Number(s.saldo) <= Number(s.minimo) * (Number(s.unidades_caja) || 1)).length } : null,
       // Las zonas de sus pedidos, para el nombre: solo dicen a dónde va cada uno.
       zonas: filasZ.filter(z => usadas.has(String(z.id))).map(z => ({ id: String(z.id), nombre: z.nombre, color: z.color || '' })),
       pedidos: lista.map(p => pedidoReparto(p, rep)),
@@ -1550,7 +1682,7 @@ export default {
       return json({
         // Qué versión está desplegada. Varias veces el problema fue que lo
         // que corría no era lo que se creía: con esto se ve de un vistazo.
-        version: 'v82 · choferes, por asignar y asignados',
+        version: 'v83 · Jessie maneja el stock de su bodega',
         ok: !!key && !!env.ADMIN_TOKEN,
         supabase_url: !!(env.SUPABASE_URL || env.SB_URL || env.SUPABASE_PROJECT_URL) ? 'configurada' : 'por omisión',
         supabase_key: key ? 'configurada' : 'FALTA',
@@ -1596,8 +1728,8 @@ export default {
     // ── lo que el portal puede ofrecer (v65) ──
     //
     // Pública, como el envío de pedidos, y con las mismas dos cercas: solo
-    // desde el dominio del portal y con freno por IP. Devuelve solo qué está
-    // agotado u oculto: ninguna cantidad.
+    // desde el dominio del portal y con freno por IP. Devuelve qué está
+    // agotado u oculto, y cantidades solo en los links que las muestran.
     if (url.pathname === '/portal') {
       if (metodo !== 'GET') return json({ error: 'Método no permitido.' }, 405, origin);
       if (!origenConocido(origin))
@@ -1688,7 +1820,7 @@ export default {
       const { url: SB_URL, key: SB_KEY } = llaves(env);
       if (!SB_KEY) return json({ error: 'Falta la variable SUPABASE_KEY en este Worker.' }, 500, origin);
       const crudo = await req.text();
-      if (crudo.length > 2000) return json({ error: 'Datos demasiado largos.' }, 413, origin);
+      if (crudo.length > 30_000) return json({ error: 'Datos demasiado largos.' }, 413, origin);
       let cuerpo;
       try { cuerpo = JSON.parse(crudo || '{}'); } catch { return json({ error: 'JSON inválido.' }, 400, origin); }
       if (!cuerpo || typeof cuerpo !== 'object' || Array.isArray(cuerpo)) return json({ error: 'Cuerpo inválido.' }, 400, origin);
@@ -1696,6 +1828,8 @@ export default {
         const r = await rutaReparto(cuerpo, SB_URL, SB_KEY);
         return json(r.datos, r.status, origin);
       } catch (e) {
+        if (sinFuncion(e)) return json({ error: 'El manejo de tu bodega se está instalando. Intenta en unos minutos.' }, 503, origin);
+        if (reclamoBase(e)) return json({ error: e.message }, 409, origin);
         if (sinTabla(e)) return json({ error: 'La ventana de repartos se está instalando. Intenta en unos minutos.' }, 503, origin);
         return json({ error: 'No se pudo conectar con la base de datos. Intenta de nuevo.' }, 502, origin);
       }
